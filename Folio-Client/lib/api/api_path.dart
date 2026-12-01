@@ -26,6 +26,10 @@ class _Auth {
   final me = '$_base/me';
   final posters = '$_base/posters';
   final account = '$_base/account';
+  final devices = '$_base/devices';
+  final loginLogs = '$_base/login-logs';
+
+  String device(int id) => '$devices/$id';
 }
 
 class _Libraries {
@@ -85,8 +89,15 @@ class _Users {
   static const _base = '/api/users';
 
   final list = _base;
+  final loginLogs = '/api/login-logs';
 
   String one(int id) => '$_base/$id';
+
+  String devices(int id) => '$_base/$id/devices';
+
+  String device(int userId, int deviceId) => '$_base/$userId/devices/$deviceId';
+
+  String userLoginLogs(int id) => '$_base/$id/login-logs';
 }
 
 class _Server {

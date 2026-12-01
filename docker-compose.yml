@@ -14,8 +14,9 @@ services:
       JAVA_OPTS: ${JAVA_OPTS:--Xms256m -Xmx512m}
       TZ: ${TZ:-Asia/Shanghai}
     volumes:
-      - folio_data:/data
-      # 按群晖实际共享文件夹修改左侧路径
+      # 默认命名卷 folio_data；本机可在 .env 设 DATA_HOST_PATH 绑定到主机目录
+      - ${DATA_HOST_PATH:-folio_data}:/data
+      # 按实际片库路径修改；也可在 .env 设 MEDIA_HOST_PATH
       - ${MEDIA_HOST_PATH:-/volume1/video}:/media:ro
     restart: unless-stopped
 

@@ -5,6 +5,7 @@ import 'package:folio/api/api_path.dart';
 import 'package:folio/api/entity/models.dart';
 import 'package:folio/http/api_client.dart';
 import 'package:folio/http/scrape_events.dart';
+import 'package:folio/session/device_identity.dart';
 import 'package:folio/session/session_ui_state.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -22,6 +23,7 @@ class SessionViewModel extends Notifier<SessionUiState> {
   ScrapeEventClient? _events;
   StreamSubscription<dynamic>? _statsSub;
   StreamSubscription<dynamic>? _doneSub;
+  StreamSubscription<DeviceRevokedEvent>? _deviceRevokedSub;
   Timer? _batchSettle;
   bool _batchOpen = false;
   int _batchReview = 0;
@@ -109,10 +111,15 @@ class SessionViewModel extends Notifier<SessionUiState> {
     if (_api.baseUrl != connection.baseUrl) {
       await _api.clearCookies();
     }
+    final device = await DeviceIdentity.load(prefs);
     final user = await _api.postWithConfig(
       config: connection,
       apiPath: ApiPath.auth.login,
-      data: {'username': username.trim(), 'password': password},
+      data: {
+        'username': username.trim(),
+        'password': password,
+        ...device.toLoginFields(),
+      },
       parser: jsonParser(AuthUser.fromJson),
     );
     _api.use(connection);
@@ -217,6 +224,14 @@ class SessionViewModel extends Notifier<SessionUiState> {
       if (job.matchStatus == 'needs_review') noteReviewArrived();
       _onBatchDone(job);
     });
+    _deviceRevokedSub = next.deviceRevoked.stream.listen((event) async {
+      final prefs = _prefs;
+      if (prefs == null || !ref.mounted || !state.signedIn) return;
+      if (state.userId != null && event.userId != state.userId) return;
+      final device = await DeviceIdentity.load(prefs);
+      if (!ref.mounted || event.deviceId != device.id) return;
+      await signOut();
+    });
     _events = ScrapeEventClient(client, next)..start();
   }
 
@@ -271,8 +286,10 @@ class SessionViewModel extends Notifier<SessionUiState> {
     _events = null;
     _statsSub?.cancel();
     _doneSub?.cancel();
+    _deviceRevokedSub?.cancel();
     _statsSub = null;
     _doneSub = null;
+    _deviceRevokedSub = null;
     bus?.close();
     bus = null;
   }

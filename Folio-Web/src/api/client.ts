@@ -35,7 +35,10 @@ import type {
   WorkView,
   ServerLogContent,
   ServerLogList,
+  AuthDevice,
+  AuthLoginLogPage,
 } from './types'
+import { folioDeviceHeaders } from '../auth/deviceIdentity'
 
 interface ApiResponse<T> {
   code: number
@@ -49,11 +52,24 @@ export function setUnauthorizedHandler(handler: (() => void) | null) {
   unauthorizedHandler = handler
 }
 
+async function apiHeaders(
+  initHeaders?: HeadersInit,
+  options?: { skipDevice?: boolean },
+): Promise<Record<string, string>> {
+  const deviceHeaders = options?.skipDevice ? {} : await folioDeviceHeaders()
+  return {
+    Accept: 'application/json',
+    ...deviceHeaders,
+    ...(initHeaders as Record<string, string> | undefined),
+  }
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const { headers: initHeaders, ...rest } = init ?? {}
   const res = await fetch(path, {
     credentials: 'include',
-    headers: { Accept: 'application/json', ...(init?.headers ?? {}) },
-    ...init,
+    ...rest,
+    headers: await apiHeaders(initHeaders, { skipDevice: path.startsWith('/api/auth/login') }),
   })
 
   let body: ApiResponse<T> | null = null
@@ -83,10 +99,11 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 async function requestNullable<T>(path: string, init?: RequestInit): Promise<T | null> {
+  const { headers: initHeaders, ...rest } = init ?? {}
   const res = await fetch(path, {
     credentials: 'include',
-    headers: { Accept: 'application/json', ...(init?.headers ?? {}) },
-    ...init,
+    ...rest,
+    headers: await apiHeaders(initHeaders),
   })
 
   let body: ApiResponse<T> | null = null
@@ -476,7 +493,7 @@ export async function getAuthMe(): Promise<AuthUser | null> {
   try {
     const res = await fetch('/api/auth/me', {
       credentials: 'include',
-      headers: { Accept: 'application/json' },
+      headers: await apiHeaders(),
     })
     if (res.status === 401) return null
     let body: ApiResponse<AuthUser> | null = null
@@ -511,12 +528,45 @@ export async function getLoginPosters(): Promise<string[]> {
   }
 }
 
-export function login(username: string, password: string) {
+export function login(
+  username: string,
+  password: string,
+  device?: { deviceId: string; deviceName: string; platform: string },
+) {
   return request<AuthUser>('/api/auth/login', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username, password }),
+    body: JSON.stringify({
+      username,
+      password,
+      deviceId: device?.deviceId,
+      deviceName: device?.deviceName,
+      platform: device?.platform,
+    }),
   })
+}
+
+export function listMyDevices() {
+  return request<AuthDevice[]>('/api/auth/devices')
+}
+
+export function revokeMyDevice(id: number) {
+  return request<{ ok: boolean; current: boolean }>(`/api/auth/devices/${id}`, {
+    method: 'DELETE',
+  })
+}
+
+export function listMyLoginLogs(page = 0, size = 20, success?: boolean) {
+  const query = new URLSearchParams({ page: String(page), size: String(size) })
+  if (success !== undefined) query.set('success', String(success))
+  return request<AuthLoginLogPage>(`/api/auth/login-logs?${query}`)
+}
+
+export function listAllLoginLogs(page = 0, size = 20, username?: string, success?: boolean) {
+  const query = new URLSearchParams({ page: String(page), size: String(size) })
+  if (username?.trim()) query.set('username', username.trim())
+  if (success !== undefined) query.set('success', String(success))
+  return request<AuthLoginLogPage>(`/api/login-logs?${query}`)
 }
 
 export function logout() {

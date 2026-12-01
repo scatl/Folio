@@ -181,9 +181,9 @@ class _LoginPageState extends ConsumerState<LoginPage>
                               begin: Alignment.topCenter,
                               end: Alignment.bottomCenter,
                               colors: [
-                                Color(0xC4080A0E),
-                                Color(0x99080A0E),
-                                Color(0xE6080A0E),
+                                Color(0xCC080A0E),
+                                Color(0xA8080A0E),
+                                Color(0xEC080A0E),
                               ],
                               stops: [0, 0.45, 1],
                             ),
@@ -403,7 +403,6 @@ class _LoginPageState extends ConsumerState<LoginPage>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _serverLine(),
           _stepIn(
             _span(t, 0.0, 0.62),
             _LineField(
@@ -458,20 +457,6 @@ class _LoginPageState extends ConsumerState<LoginPage>
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _serverLine() {
-    final address = _server.text.trim();
-    if (address.isEmpty) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 22),
-      child: Text(
-        address,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: const TextStyle(color: FolioColors.inkFaint, fontSize: 13),
       ),
     );
   }

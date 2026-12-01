@@ -206,47 +206,29 @@ class AccountSettingsViewModel extends Notifier<AccountSettingsState> {
   }
 }
 
-class AccountSettingsPage extends ConsumerStatefulWidget {
+class AccountSettingsPage extends ConsumerWidget {
   const AccountSettingsPage({super.key});
 
   @override
-  ConsumerState<AccountSettingsPage> createState() => _AccountSettingsPageState();
-}
-
-class _AccountSettingsPageState extends ConsumerState<AccountSettingsPage> with SingleTickerProviderStateMixin {
-  late final TabController _tabs;
-
-  @override
-  void initState() {
-    super.initState();
-    _tabs = TabController(length: 2, vsync: this);
-    _tabs.addListener(_onTab);
-  }
-
-  void _onTab() {
-    if (_tabs.indexIsChanging || !mounted) return;
-    setState(() {});
-  }
-
-  @override
-  void dispose() {
-    _tabs.removeListener(_onTab);
-    _tabs.dispose();
-    super.dispose();
-  }
-
-  bool get _adminTab => _tabs.index == 0;
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final ui = ref.watch(accountSettingsProvider);
     final session = ref.watch(sessionProvider);
     final admins = ui.users.where((user) => user.isAdmin).toList();
     final members = ui.users.where((user) => !user.isAdmin).toList();
-    final visible = !session.isAdmin
-        ? ui.users
-        : (_adminTab ? admins : members);
     final activeAdmins = admins.where((user) => !user.disabled).length;
+    final rows = <_UserListRow>[
+      if (session.isAdmin) ...[
+        if (admins.isNotEmpty) ...[
+          const _UserListRow.header('管理员'),
+          for (final user in admins) _UserListRow.user(user),
+        ],
+        if (members.isNotEmpty) ...[
+          const _UserListRow.header('普通用户'),
+          for (final user in members) _UserListRow.user(user),
+        ],
+      ] else
+        for (final user in ui.users) _UserListRow.user(user),
+    ];
     return FolioBackdrop(
       child: Scaffold(
         backgroundColor: Colors.transparent,
@@ -266,7 +248,7 @@ class _AccountSettingsPageState extends ConsumerState<AccountSettingsPage> with 
                 child: Row(
                   children: [
                     IconButton(onPressed: () => context.pop(), icon: const Icon(Icons.arrow_back)),
-                    Expanded(child: Text('账号', style: folioDisplay(size: 22, weight: FontWeight.w400))),
+                    Expanded(child: Text('用户管理', style: folioDisplay(size: 22, weight: FontWeight.w400))),
                   ],
                 ),
               ),
@@ -275,36 +257,50 @@ class _AccountSettingsPageState extends ConsumerState<AccountSettingsPage> with 
                   padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
                   child: Text(ui.error!, style: const TextStyle(color: FolioColors.danger, fontSize: 13)),
                 ),
-              if (session.isAdmin) _roleTabBar(const ['管理员', '普通用户']),
               Expanded(
                 child: ui.loading
                     ? const Center(child: Text('加载中…', style: TextStyle(color: FolioColors.inkMuted)))
-                    : visible.isEmpty
-                        ? Center(
-                            child: Text(
-                              _adminTab ? '还没有管理员。' : '还没有普通用户。',
-                              style: const TextStyle(color: FolioColors.inkMuted),
-                            ),
+                    : rows.isEmpty
+                        ? const Center(
+                            child: Text('还没有用户。', style: TextStyle(color: FolioColors.inkMuted)),
                           )
-                        : ListView.separated(
+                        : ListView.builder(
                             padding: EdgeInsets.fromLTRB(16, 4, 16, session.isAdmin ? 88 : 24),
-                            itemCount: visible.length,
-                            separatorBuilder: (_, _) => const SizedBox(height: 8),
+                            itemCount: rows.length,
                             itemBuilder: (context, index) {
-                              final user = visible[index];
+                              final row = rows[index];
+                              final title = row.title;
+                              if (title != null) {
+                                return Padding(
+                                  padding: EdgeInsets.fromLTRB(4, index == 0 ? 4 : 18, 4, 10),
+                                  child: Text(
+                                    title,
+                                    style: const TextStyle(
+                                      color: FolioColors.inkFaint,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      letterSpacing: 0.4,
+                                    ),
+                                  ),
+                                );
+                              }
+                              final user = row.user!;
                               final lastAdmin = user.isAdmin && !user.disabled && activeAdmins <= 1;
                               final canModerate = session.isAdmin && user.id != session.userId && !lastAdmin;
                               final isSelf = user.id == session.userId;
-                              return _UserTile(
-                                user: user,
-                                isSelf: isSelf,
-                                saving: ui.saving,
-                                onEdit: isSelf ? () => _edit(context, ref, user) : null,
-                                onLibraries: session.isAdmin && !user.isAdmin
-                                    ? () => _editLibraries(context, ref, user)
-                                    : null,
-                                onToggle: canModerate ? () => _toggle(context, ref, user) : null,
-                                onDelete: canModerate ? () => _delete(context, ref, user) : null,
+                              return Padding(
+                                padding: const EdgeInsets.only(bottom: 8),
+                                child: _UserTile(
+                                  user: user,
+                                  isSelf: isSelf,
+                                  saving: ui.saving,
+                                  onEdit: isSelf ? () => _edit(context, ref, user) : null,
+                                  onLibraries: session.isAdmin && !user.isAdmin
+                                      ? () => _editLibraries(context, ref, user)
+                                      : null,
+                                  onToggle: canModerate ? () => _toggle(context, ref, user) : null,
+                                  onDelete: canModerate ? () => _delete(context, ref, user) : null,
+                                ),
                               );
                             },
                           ),
@@ -313,34 +309,6 @@ class _AccountSettingsPageState extends ConsumerState<AccountSettingsPage> with 
           ),
         ),
       ),
-    );
-  }
-
-  Widget _roleTabBar(List<String> labels) {
-    return TabBar(
-      controller: _tabs,
-      isScrollable: true,
-      tabAlignment: TabAlignment.start,
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      indicatorSize: TabBarIndicatorSize.tab,
-      indicatorWeight: 0,
-      indicatorPadding: const EdgeInsets.symmetric(vertical: 6),
-      indicator: BoxDecoration(
-        borderRadius: BorderRadius.circular(999),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0x38D4A574), Color(0x2E5FB3A8)],
-        ),
-      ),
-      splashFactory: NoSplash.splashFactory,
-      overlayColor: const WidgetStatePropertyAll(Colors.transparent),
-      labelColor: FolioColors.ink,
-      unselectedLabelColor: FolioColors.inkMuted,
-      labelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
-      unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
-      dividerColor: Colors.transparent,
-      tabs: [for (final label in labels) Tab(text: label)],
     );
   }
 
@@ -446,6 +414,15 @@ void _showMessage(BuildContext context, String? message) {
   final messenger = ScaffoldMessenger.of(context);
   messenger.hideCurrentSnackBar();
   messenger.showSnackBar(SnackBar(content: Text(message)));
+}
+
+class _UserListRow {
+  const _UserListRow.header(this.title) : user = null;
+
+  const _UserListRow.user(this.user) : title = null;
+
+  final String? title;
+  final AuthUser? user;
 }
 
 enum _UserAction { edit, libraries, toggle, delete }

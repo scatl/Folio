@@ -22,6 +22,7 @@ import org.springframework.security.web.authentication.session.RegisterSessionAu
 import org.springframework.security.web.authentication.session.SessionAuthenticationStrategy
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository
 import org.springframework.security.web.context.SecurityContextRepository
+import org.springframework.security.web.context.SecurityContextHolderFilter
 import org.springframework.security.web.session.HttpSessionEventPublisher
 
 @Configuration
@@ -53,6 +54,9 @@ class SecurityConfig {
     fun httpSessionEventPublisher(): HttpSessionEventPublisher = HttpSessionEventPublisher()
 
     @Bean
+    fun deviceGuardFilter(devices: DeviceService): DeviceGuardFilter = DeviceGuardFilter(devices)
+
+    @Bean
     fun authenticationEntryPoint(): AuthenticationEntryPoint =
         AuthenticationEntryPoint { _, response, _ ->
             response.status = HttpServletResponse.SC_UNAUTHORIZED
@@ -68,6 +72,7 @@ class SecurityConfig {
         contextRepository: SecurityContextRepository,
         sessionRegistry: SessionRegistry,
         sessionAuthenticationStrategy: SessionAuthenticationStrategy,
+        deviceGuardFilter: DeviceGuardFilter,
     ): SecurityFilterChain =
         http
             .csrf { it.disable() }
@@ -88,11 +93,13 @@ class SecurityConfig {
                     }
                 }
             }
+            .addFilterAfter(deviceGuardFilter, SecurityContextHolderFilter::class.java)
             .authorizeHttpRequests { auth ->
                 auth.requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
                 auth.requestMatchers(HttpMethod.GET, "/api/auth/posters").permitAll()
                 auth.requestMatchers(HttpMethod.GET, "/api/server/identity").permitAll()
                 auth.requestMatchers("/api/users", "/api/users/**").hasRole("ADMIN")
+                auth.requestMatchers("/api/login-logs", "/api/login-logs/**").hasRole("ADMIN")
                 auth.requestMatchers("/api/settings", "/api/settings/**").hasRole("ADMIN")
                 auth.requestMatchers(HttpMethod.POST, "/api/libraries").hasRole("ADMIN")
                 auth.requestMatchers(HttpMethod.PUT, "/api/libraries/order").hasRole("ADMIN")

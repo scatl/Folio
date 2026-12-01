@@ -19,6 +19,20 @@ class PlaybackProgressEvent {
   }
 }
 
+class DeviceRevokedEvent {
+  const DeviceRevokedEvent({required this.userId, required this.deviceId});
+
+  final int userId;
+  final String deviceId;
+
+  factory DeviceRevokedEvent.fromJson(Map<String, dynamic> json) {
+    return DeviceRevokedEvent(
+      userId: asInt(json['userId']),
+      deviceId: json['deviceId']?.toString() ?? '',
+    );
+  }
+}
+
 class ScrapeBus {
   final stats = StreamController<ScrapeJobStats>.broadcast();
   final jobs = StreamController<ScrapeJobRow>.broadcast();
@@ -26,6 +40,7 @@ class ScrapeBus {
   final deleted = StreamController<int>.broadcast();
   final workRemoved = StreamController<int>.broadcast();
   final playback = StreamController<PlaybackProgressEvent>.broadcast();
+  final deviceRevoked = StreamController<DeviceRevokedEvent>.broadcast();
 
   void add(String event, Map<String, dynamic> data) {
     switch (event) {
@@ -43,6 +58,9 @@ class ScrapeBus {
         if (workId != null) workRemoved.add(workId);
       case 'playback.progress':
         playback.add(PlaybackProgressEvent.fromJson(data));
+      case 'auth.device-revoked':
+        final revoked = DeviceRevokedEvent.fromJson(data);
+        if (revoked.deviceId.isNotEmpty) deviceRevoked.add(revoked);
     }
   }
 
@@ -53,6 +71,7 @@ class ScrapeBus {
     deleted.close();
     workRemoved.close();
     playback.close();
+    deviceRevoked.close();
   }
 }
 
