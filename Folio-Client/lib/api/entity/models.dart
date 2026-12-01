@@ -1391,12 +1391,14 @@ class WorkKeyword {
 
 class WorkCompany {
   const WorkCompany({
+    required this.externalId,
     required this.name,
     required this.originCountry,
     required this.logoUrl,
     required this.role,
   });
 
+  final String externalId;
   final String name;
   final String? originCountry;
   final String? logoUrl;
@@ -1415,8 +1417,16 @@ class WorkCompany {
     }
   }
 
+  String? get href {
+    final id = externalId.trim();
+    if (id.isEmpty) return null;
+    if (id.startsWith('http://') || id.startsWith('https://')) return id;
+    return 'https://www.themoviedb.org/company/$id';
+  }
+
   factory WorkCompany.fromJson(Map<String, dynamic> json) {
     return WorkCompany(
+      externalId: json['externalId']?.toString() ?? '',
       name: json['name']?.toString() ?? '',
       originCountry: json['originCountry']?.toString(),
       logoUrl: json['logoUrl']?.toString(),
@@ -1500,6 +1510,14 @@ class WorkVideo {
     final host = (site ?? '').toLowerCase();
     if (host.contains('youtube')) return 'https://www.youtube.com/watch?v=$id';
     if (host.contains('vimeo')) return 'https://vimeo.com/$id';
+    return null;
+  }
+
+  String? get thumbnailUrl {
+    final id = key?.trim();
+    if (id == null || id.isEmpty) return null;
+    final host = (site ?? '').toLowerCase();
+    if (host.contains('youtube')) return 'https://img.youtube.com/vi/$id/hqdefault.jpg';
     return null;
   }
 

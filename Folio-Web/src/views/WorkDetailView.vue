@@ -5,6 +5,7 @@ import { confirmManualMatch, getCollection, getSeason, getWork, getWorkByExterna
 import { subscribeScrapeEvents } from '../api/events'
 import type { ArtworkView, CollectionPart, CreditView, MatchCandidate, PersonView, PlaybackProgress, RatingView, ReviewFileRow, ScrapeJobRow, WorkView } from '../api/types'
 import ArtworkRail from '../components/ArtworkRail.vue'
+import CompanyRail from '../components/CompanyRail.vue'
 import ManualMatchDialog from '../components/ManualMatchDialog.vue'
 import PlaylistPickerDialog from '../components/PlaylistPickerDialog.vue'
 import VideoInfoDialog from '../components/VideoInfoDialog.vue'
@@ -341,6 +342,24 @@ function providerTitle(provider: string) {
     freebase: 'Freebase',
   }
   return labels[provider] ?? provider.toUpperCase()
+}
+
+function providerLogo(provider: string) {
+  const files: Record<string, string> = {
+    tmdb: 'tmdb.svg',
+    tvdb: 'tvdb.png',
+    imdb: 'imdb.svg',
+    rottentomatoes: 'rt.svg',
+    rt_audience: 'rt-audience.svg',
+    metacritic: 'metacritic.svg',
+    wikidata: 'wikidata.svg',
+    facebook: 'facebook.svg',
+    instagram: 'instagram.svg',
+    twitter: 'twitter.svg',
+    freebase: 'freebase.svg',
+  }
+  const file = files[provider]
+  return file ? `/providers/${file}` : null
 }
 
 function externalUrl(provider: string, id: string) {
@@ -1052,6 +1071,8 @@ onUnmounted(() => {
         <p>{{ overview }}</p>
       </section>
 
+      <PeopleRail title="演员" :items="castItems" />
+
       <section v-if="facts.length" class="block">
         <h2>基本信息</h2>
         <dl class="facts">
@@ -1103,59 +1124,53 @@ onUnmounted(() => {
 
       <section v-if="work.externalIds.length" class="block">
         <h2>外部 ID</h2>
-        <dl class="facts">
-          <div v-for="ext in work.externalIds" :key="`${ext.provider}-${ext.externalId}`" class="fact">
-            <dt>{{ providerTitle(ext.provider) }}</dt>
-            <dd>
-              <a
-                v-if="externalUrl(ext.provider, ext.externalId)"
-                :href="externalUrl(ext.provider, ext.externalId)!"
-                target="_blank"
-                rel="noreferrer"
-              >{{ ext.externalId }}</a>
-              <template v-else>{{ ext.externalId }}</template>
-            </dd>
-          </div>
-        </dl>
+        <div class="external-grid">
+          <component
+            :is="externalUrl(ext.provider, ext.externalId) ? 'a' : 'div'"
+            v-for="ext in work.externalIds"
+            :key="`${ext.provider}-${ext.externalId}`"
+            class="external-card"
+            :href="externalUrl(ext.provider, ext.externalId) || undefined"
+            :target="externalUrl(ext.provider, ext.externalId) ? '_blank' : undefined"
+            :rel="externalUrl(ext.provider, ext.externalId) ? 'noreferrer' : undefined"
+          >
+            <span class="external-logo">
+              <img
+                v-if="providerLogo(ext.provider)"
+                :src="providerLogo(ext.provider)!"
+                :alt="providerTitle(ext.provider)"
+              />
+              <span v-else>{{ providerTitle(ext.provider).slice(0, 1) }}</span>
+            </span>
+            <span class="external-meta">
+              <small>{{ providerTitle(ext.provider) }}</small>
+              <strong>{{ ext.externalId }}</strong>
+            </span>
+          </component>
+        </div>
       </section>
 
       <section v-if="work.countries.length" class="block">
         <h2>国家 / 地区</h2>
-        <ul class="plain-list">
-          <li v-for="c in work.countries" :key="`${c.code}-${c.kind}`">
+        <div class="chip-rail">
+          <div v-for="c in work.countries" :key="`${c.code}-${c.kind}`" class="meta-chip">
             <strong>{{ c.name || c.code }}</strong>
-            <span class="dim">{{ c.code }} · {{ c.kind }}</span>
-          </li>
-        </ul>
+            <small>{{ c.code }} · {{ c.kind }}</small>
+          </div>
+        </div>
       </section>
 
       <section v-if="work.spokenLanguages.length" class="block">
         <h2>对白语言</h2>
-        <ul class="plain-list">
-          <li v-for="lang in work.spokenLanguages" :key="lang.code">
+        <div class="chip-rail">
+          <div v-for="lang in work.spokenLanguages" :key="lang.code" class="meta-chip">
             <strong>{{ lang.name || lang.code }}</strong>
-            <span class="dim">{{ lang.code }}</span>
-          </li>
-        </ul>
+            <small v-if="lang.code && lang.code !== (lang.name || '')">{{ lang.code }}</small>
+          </div>
+        </div>
       </section>
 
-      <section v-if="work.companies.length" class="block">
-        <h2>公司</h2>
-        <ul class="company-list">
-          <li v-for="company in work.companies" :key="`${company.externalId}-${company.role}`">
-            <div class="company-logo">
-              <PosterMedia :src="company.logoUrl" :alt="company.name" fit="contain" />
-            </div>
-            <div>
-              <strong>{{ company.name }}</strong>
-              <small>
-                {{ companyRoleLabel[company.role] || company.role }}
-                <template v-if="company.originCountry"> · {{ company.originCountry }}</template>
-              </small>
-            </div>
-          </li>
-        </ul>
-      </section>
+      <CompanyRail :items="work.companies" :role-label="companyRoleLabel" />
 
       <section v-if="work.videos.length" class="block">
         <h2>相关视频</h2>
@@ -1190,7 +1205,6 @@ onUnmounted(() => {
         />
       </section>
 
-      <PeopleRail title="演员" :items="castItems" />
       <PeopleRail title="制作人员" :items="crewItems" />
       <PeopleRail title="关联人物" :items="peopleItems" />
     </div>
@@ -1659,14 +1673,10 @@ onUnmounted(() => {
   font-weight: 500;
 }
 
-.plain-list,
-.company-list {
+.plain-list {
   list-style: none;
   margin: 0;
   padding: 0;
-}
-
-.plain-list {
   display: grid;
   gap: 0.55rem;
 }
@@ -1682,50 +1692,110 @@ onUnmounted(() => {
   color: var(--ink-faint);
 }
 
-.company-list {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 1.1rem;
+.chip-rail {
+  display: flex;
+  gap: 0.65rem;
+  overflow-x: auto;
+  padding-bottom: 0.15rem;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
 }
 
-.company-list li {
-  display: grid;
-  grid-template-columns: 52px 1fr;
-  gap: 0.75rem;
-  align-items: center;
+.chip-rail::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
-.company-logo {
-  width: 52px;
-  height: 36px;
+.meta-chip {
+  flex: 0 0 auto;
+  min-width: 7.5rem;
+  max-width: 12rem;
+  padding: 0.45rem 0.8rem;
+  border-radius: 12px;
+  background: rgba(242, 239, 232, 0.04);
+  border: 1px solid var(--line-strong);
+  display: grid;
+  gap: 0.15rem;
+}
+
+.meta-chip strong {
+  color: var(--ink);
+  font-size: 0.88rem;
+  font-weight: 600;
+  white-space: nowrap;
   overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.company-logo :deep(.poster-media) {
-  width: 100%;
-  height: 100%;
-  background: transparent;
-}
-
-.company-logo :deep(.poster-media-img) {
-  padding: 0.25rem;
-  box-sizing: border-box;
-}
-
-.company-logo :deep(.poster-mark) {
-  width: 48%;
-  min-width: 14px;
-}
-
-.company-list strong {
-  display: block;
-  font-size: 0.9rem;
-}
-
-.company-list small {
-  display: block;
+.meta-chip small {
   color: var(--ink-faint);
-  font-size: 0.78rem;
+  font-size: 0.75rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.external-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 0.75rem;
+}
+
+.external-card {
+  display: grid;
+  grid-template-columns: 28px 1fr;
+  gap: 0.7rem;
+  align-items: center;
+  padding: 0.7rem 0.85rem;
+  border-radius: 12px;
+  background: rgba(242, 239, 232, 0.04);
+  border: 1px solid var(--line-strong);
+  text-decoration: none;
+  color: inherit;
+}
+
+a.external-card:hover {
+  border-color: rgba(212, 165, 116, 0.45);
+}
+
+.external-logo {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+}
+
+.external-logo img {
+  max-width: 22px;
+  max-height: 18px;
+  object-fit: contain;
+}
+
+.external-logo span {
+  color: var(--ink);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.external-meta {
+  min-width: 0;
+  display: grid;
+  gap: 0.12rem;
+}
+
+.external-meta small {
+  color: var(--ink-faint);
+  font-size: 0.75rem;
+}
+
+.external-meta strong {
+  color: var(--teal);
+  font-size: 0.9rem;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .art-grid.tiny {

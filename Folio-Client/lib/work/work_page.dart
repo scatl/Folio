@@ -1,4 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:folio/api/api_path.dart';
@@ -58,6 +59,42 @@ TextStyle _body({Color color = FolioColors.ink, double height = 1.55}) {
 
 TextStyle _caption({Color color = FolioColors.inkMuted, double size = 13, FontStyle? style}) {
   return TextStyle(fontFamily: folioSystemFont(), fontSize: size, color: color, fontStyle: style);
+}
+
+String? _firstLogoUrl(WorkDetail work) {
+  for (final art in work.artworks) {
+    if (art.kind == 'logo' && art.remoteUrl.isNotEmpty) return art.remoteUrl;
+  }
+  return null;
+}
+
+class _TitleMark extends StatelessWidget {
+  const _TitleMark({required this.title, required this.logoUrl});
+
+  final String title;
+  final String? logoUrl;
+
+  Widget _text() => Text(title, textAlign: TextAlign.center, style: folioDisplay(size: 26));
+
+  @override
+  Widget build(BuildContext context) {
+    final url = logoUrl;
+    if (url == null) return _text();
+    final maxWidth = MediaQuery.sizeOf(context).width - 48;
+    return CachedNetworkImage(
+      imageUrl: url,
+      fadeInDuration: Duration.zero,
+      fadeOutDuration: Duration.zero,
+      imageBuilder: (context, image) {
+        return ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: maxWidth, maxHeight: 84),
+          child: Image(image: image, fit: BoxFit.contain),
+        );
+      },
+      placeholder: (_, _) => _text(),
+      errorWidget: (_, _, _) => _text(),
+    );
+  }
 }
 
 class _Status extends StatelessWidget {
@@ -195,7 +232,7 @@ class _DetailBodyState extends State<_DetailBody> {
                         padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
                         child: Column(
                           children: [
-                            Text(work.displayTitle, textAlign: TextAlign.center, style: folioDisplay(size: 26)),
+                            _TitleMark(title: work.displayTitle, logoUrl: _firstLogoUrl(work)),
                             if (showOriginal)
                               Padding(
                                 padding: const EdgeInsets.only(top: 6),
@@ -212,6 +249,17 @@ class _DetailBodyState extends State<_DetailBody> {
                               ),
                             const SizedBox(height: 10),
                             _MetaLine(work: work),
+                            if (work.sortedRatings.isNotEmpty) ...[
+                              const SizedBox(height: 10),
+                              Wrap(
+                                alignment: WrapAlignment.center,
+                                spacing: 4,
+                                runSpacing: 4,
+                                children: [
+                                  for (final rating in work.sortedRatings) RatingChip(rating: rating, compact: true),
+                                ],
+                              ),
+                            ],
                             if ((!work.isSeries && work.files.isNotEmpty) ||
                                 (work.isSeries &&
                                     work.seasons.any((s) => s.localEpisodeCount > 0))) ...[
@@ -254,15 +302,6 @@ class _DetailBodyState extends State<_DetailBody> {
                                 },
                               ),
                             ],
-                            if (work.sortedRatings.isNotEmpty) ...[
-                              const SizedBox(height: 10),
-                              Wrap(
-                                alignment: WrapAlignment.center,
-                                spacing: 6,
-                                runSpacing: 6,
-                                children: [for (final rating in work.sortedRatings) RatingChip(rating: rating)],
-                              ),
-                            ],
                           ],
                         ),
                       ),
@@ -288,38 +327,6 @@ class _DetailBodyState extends State<_DetailBody> {
                         ),
                       if (work.seasons.isNotEmpty) _Block(title: '季（${work.seasons.length}）', child: _SeasonRail(workId: work.id, seasons: work.seasons)),
                       if (work.overview != null) _Block(title: '简介', child: Text(work.overview!, style: _body())),
-                      if (work.facts.isNotEmpty) _Block(title: '基本信息', child: _Facts(facts: work.facts)),
-                      if (work.keywords.isNotEmpty) _Block(title: '关键词', child: _KeywordWrap(keywords: work.keywords)),
-                      if (work.sortedRatings.isNotEmpty)
-                        _Block(
-                          title: '评分',
-                          child: _Facts(
-                            facts: [
-                              for (final rating in work.sortedRatings)
-                                WorkFact(
-                                  rating.kindLabel != null && rating.kindLabel != rating.label
-                                      ? '${rating.label} · ${rating.kindLabel}'
-                                      : rating.label,
-                                  '${rating.display}${rating.votes != null ? rating.votesLabel : ''}',
-                                ),
-                            ],
-                          ),
-                        ),
-                      if (work.externalIds.isNotEmpty)
-                        _Block(
-                          title: '外部 ID',
-                          child: _Facts(
-                            facts: [
-                              for (final item in work.externalIds)
-                                WorkFact(item.title, item.externalId, href: item.urlFor(work.kind)),
-                            ],
-                          ),
-                        ),
-                      if (work.countries.isNotEmpty) _Block(title: '国家 / 地区', child: _CountryList(countries: work.countries)),
-                      if (work.spokenLanguages.isNotEmpty) _Block(title: '对白语言', child: _LanguageList(languages: work.spokenLanguages)),
-                      if (work.companies.isNotEmpty) _Block(title: '公司', child: _CompanyList(companies: work.companies)),
-                      if (work.videos.isNotEmpty) _Block(title: '相关视频', child: _VideoList(videos: work.videos)),
-                      if (work.artworksByKind.isNotEmpty) _Block(title: '图片素材（${work.artworks.length}）', child: _ArtworkGroups(groups: work.artworksByKind)),
                       if (work.cast.isNotEmpty)
                         _Block(
                           title: '演员',
@@ -336,6 +343,42 @@ class _DetailBodyState extends State<_DetailBody> {
                             ],
                           ),
                         ),
+                      if (work.facts.isNotEmpty) _Block(title: '基本信息', child: _BasicInfo(facts: work.facts)),
+                      if (work.countries.isNotEmpty)
+                        _Block(
+                          title: '国家 / 地区',
+                          child: _ChipRail(
+                            items: [
+                              for (final item in work.countries)
+                                (
+                                  label: item.label,
+                                  subtitle: [
+                                    item.code.trim(),
+                                    item.kind.trim(),
+                                  ].where((part) => part.isNotEmpty).join(' · '),
+                                ),
+                            ],
+                          ),
+                        ),
+                      if (work.spokenLanguages.isNotEmpty)
+                        _Block(
+                          title: '对白语言',
+                          child: _ChipRail(
+                            items: [
+                              for (final item in work.spokenLanguages) (label: item.label, subtitle: item.code.trim()),
+                            ],
+                          ),
+                        ),
+                      if (work.companies.isNotEmpty)
+                        _Block(title: '公司', child: _CompanyRail(companies: work.companies)),
+                      if (work.videos.isNotEmpty) _Block(title: '相关视频', child: _VideoRail(videos: work.videos)),
+                      if (work.keywords.isNotEmpty) _Block(title: '关键词', child: _KeywordWrap(keywords: work.keywords)),
+                      if (work.externalIds.isNotEmpty)
+                        _Block(
+                          title: '外部 ID',
+                          child: _ExternalIdGrid(items: work.externalIds, kind: work.kind),
+                        ),
+                      if (work.artworksByKind.isNotEmpty) _Block(title: '图片素材（${work.artworks.length}）', child: _ArtworkGroups(groups: work.artworksByKind)),
                       if (work.crew.isNotEmpty)
                         _Block(
                           title: '制作人员',
@@ -824,8 +867,46 @@ Future<void> _openExternal(String url) async {
   await launchUrl(uri, mode: LaunchMode.externalApplication);
 }
 
-class _Facts extends StatelessWidget {
-  const _Facts({required this.facts});
+class _BasicInfo extends StatelessWidget {
+  const _BasicInfo({required this.facts});
+
+  final List<WorkFact> facts;
+
+  @override
+  Widget build(BuildContext context) {
+    final byLabel = {for (final fact in facts) fact.label: fact};
+    final used = <String>{};
+
+    WorkFact? take(String label, {String? asLabel}) {
+      final fact = byLabel[label];
+      if (fact == null) return null;
+      used.add(label);
+      return asLabel == null ? fact : WorkFact(asLabel, fact.value, href: fact.href);
+    }
+
+    // 剧集常无片长：缺省时用季数 / 集数顶上，尽量凑满四格。
+    final duration = take('片长') ?? take('季数') ?? take('集数');
+    final spotlight = <WorkFact>[
+      ?take('年份'),
+      ?duration,
+      ?take('状态'),
+      ?take('原始语言', asLabel: '语言'),
+    ];
+    final rest = <WorkFact>[for (final fact in facts) if (!used.contains(fact.label)) fact];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (spotlight.isNotEmpty) _MetricStrip(facts: spotlight),
+        if (spotlight.isNotEmpty && rest.isNotEmpty) const SizedBox(height: 14),
+        if (rest.isNotEmpty) _FactRows(facts: rest),
+      ],
+    );
+  }
+}
+
+class _MetricStrip extends StatelessWidget {
+  const _MetricStrip({required this.facts});
 
   final List<WorkFact> facts;
 
@@ -833,36 +914,168 @@ class _Facts extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        const gap = 12.0;
+        // 正常手机先看一行；过窄再落成 2×2。半透明底 + 描边，跟着页面 tint 走。
+        final singleRow = constraints.maxWidth >= 320 && facts.length <= 4;
+        const columns = 2;
+        return DecoratedBox(
+          decoration: BoxDecoration(
+            color: const Color(0x14F2EFE8),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: FolioColors.lineStrong),
+          ),
+          child: IntrinsicHeight(
+            child: singleRow
+                ? Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (var i = 0; i < facts.length; i++) ...[
+                        if (i > 0) const VerticalDivider(width: 1, thickness: 1, color: Color(0x0AF2EFE8)),
+                        Expanded(child: _MetricCell(fact: facts[i])),
+                      ],
+                    ],
+                  )
+                : Column(
+                    children: [
+                      for (var row = 0; row < facts.length; row += columns) ...[
+                        if (row > 0) const Divider(height: 1, thickness: 1, color: Color(0x0AF2EFE8)),
+                        IntrinsicHeight(
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              for (var col = 0; col < columns; col++) ...[
+                                if (col > 0) const VerticalDivider(width: 1, thickness: 1, color: Color(0x0AF2EFE8)),
+                                Expanded(
+                                  child: row + col < facts.length
+                                      ? _MetricCell(fact: facts[row + col])
+                                      : const SizedBox.shrink(),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _MetricCell extends StatelessWidget {
+  const _MetricCell({required this.fact});
+
+  final WorkFact fact;
+
+  @override
+  Widget build(BuildContext context) {
+    final status = fact.label == '状态';
+    final valueStyle = _body(
+      color: status
+          ? FolioColors.teal
+          : fact.href != null
+              ? FolioColors.teal
+              : FolioColors.ink,
+      height: 1.2,
+    );
+    final value = Text(
+      fact.value,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      textAlign: TextAlign.center,
+      style: valueStyle,
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text(
+            fact.label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: _caption(size: 11, color: FolioColors.inkMuted),
+          ),
+          const SizedBox(height: 6),
+          if (fact.href != null)
+            GestureDetector(onTap: () => _openExternal(fact.href!), child: value)
+          else
+            value,
+        ],
+      ),
+    );
+  }
+}
+
+class _FactRows extends StatelessWidget {
+  const _FactRows({required this.facts});
+
+  final List<WorkFact> facts;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        for (var i = 0; i < facts.length; i++) ...[
+          if (i > 0) const Divider(height: 1, thickness: 1, color: Color(0x0AF2EFE8)),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: 96,
+                  child: Text(facts[i].label, style: _caption(size: 14, color: FolioColors.ink)),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: facts[i].href != null
+                      ? GestureDetector(
+                          onTap: () => _openExternal(facts[i].href!),
+                          child: Text(
+                            facts[i].value,
+                            textAlign: TextAlign.right,
+                            style: _body(color: FolioColors.teal, height: 1.4).copyWith(fontSize: 16),
+                          ),
+                        )
+                      : Text(
+                          facts[i].value,
+                          textAlign: TextAlign.right,
+                          style: _body(height: 1.4).copyWith(fontSize: 16),
+                        ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _ExternalIdGrid extends StatelessWidget {
+  const _ExternalIdGrid({required this.items, required this.kind});
+
+  final List<WorkExternalId> items;
+  final String kind;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const gap = 10.0;
         final columns = constraints.maxWidth >= 340 ? 2 : 1;
         final width = (constraints.maxWidth - gap * (columns - 1)) / columns;
         return Wrap(
           spacing: gap,
           runSpacing: gap,
           children: [
-            for (final fact in facts)
+            for (final item in items)
               SizedBox(
                 width: width,
-                child: DecoratedBox(
-                  decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: FolioColors.line))),
-                  child: Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(fact.label, style: _caption(size: 11, color: FolioColors.inkFaint)),
-                        const SizedBox(height: 2),
-                        if (fact.href != null)
-                          GestureDetector(
-                            onTap: () => _openExternal(fact.href!),
-                            child: Text(fact.value, style: _body(color: FolioColors.teal)),
-                          )
-                        else
-                          Text(fact.value, style: _body()),
-                      ],
-                    ),
-                  ),
-                ),
+                child: _ExternalIdTile(item: item, kind: kind),
               ),
           ],
         );
@@ -871,6 +1084,133 @@ class _Facts extends StatelessWidget {
   }
 }
 
+class _ExternalIdTile extends StatelessWidget {
+  const _ExternalIdTile({required this.item, required this.kind});
+
+  final WorkExternalId item;
+  final String kind;
+
+  @override
+  Widget build(BuildContext context) {
+    final href = item.urlFor(kind);
+    final logo = item.logoAsset;
+    final tile = Container(
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      decoration: BoxDecoration(
+        color: const Color(0x0AF2EFE8),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: FolioColors.lineStrong),
+      ),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 28,
+            height: 28,
+            child: Center(
+              child: logo == null
+                  ? Text(
+                      item.title.characters.isEmpty ? '?' : item.title.characters.first,
+                      style: _caption(color: FolioColors.ink, size: 14),
+                    )
+                  : logo.endsWith('.svg')
+                      ? SvgPicture.asset(logo, height: 18)
+                      : Image.asset(logo, height: 18),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: _caption(size: 12)),
+                const SizedBox(height: 2),
+                Text(
+                  item.externalId,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: _caption(
+                    color: href != null ? FolioColors.teal : FolioColors.ink,
+                    size: 13,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+    if (href == null) return tile;
+    return GestureDetector(
+      onTap: () => _openExternal(href),
+      child: tile,
+    );
+  }
+}
+
+class _ChipRail extends StatelessWidget {
+  const _ChipRail({required this.items});
+
+  final List<({String label, String subtitle})> items;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 54,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: items.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 8),
+        itemBuilder: (context, index) {
+          final item = items[index];
+          final subtitle = item.subtitle.trim();
+          final showSubtitle = subtitle.isNotEmpty && subtitle != item.label;
+          return Align(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: const Color(0x0AF2EFE8),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: FolioColors.lineStrong),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(item.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: _caption(size: 13, color: FolioColors.ink)),
+                  if (showSubtitle)
+                    Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: _caption(size: 11)),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _Chip extends StatelessWidget {
+  const _Chip(this.label, {this.accent = false});
+
+  final String label;
+  final bool accent;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: accent ? const Color(0x145FB3A8) : const Color(0x0AF2EFE8),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: accent ? const Color(0x665FB3A8) : FolioColors.lineStrong),
+      ),
+      child: Text(label, style: _caption(size: 13, color: accent ? FolioColors.teal : FolioColors.inkMuted)),
+    );
+  }
+}
+
+const _keywordPreviewLimit = 10;
+
 class _KeywordWrap extends StatelessWidget {
   const _KeywordWrap({required this.keywords});
 
@@ -878,166 +1218,243 @@ class _KeywordWrap extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final overflow = keywords.length > _keywordPreviewLimit;
+    final visible = overflow ? keywords.take(_keywordPreviewLimit).toList() : keywords;
     return Wrap(
       spacing: 8,
       runSpacing: 8,
       children: [
-        for (final keyword in keywords)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            decoration: BoxDecoration(
-              color: const Color(0x0AF2EFE8),
-              borderRadius: BorderRadius.circular(999),
-              border: Border.all(color: FolioColors.lineStrong),
-            ),
-            child: Text(keyword.name, style: _caption(size: 13)),
+        for (final keyword in visible) _Chip(keyword.name),
+        if (overflow)
+          GestureDetector(
+            onTap: () => _showKeywordsSheet(context, keywords),
+            child: const _Chip('更多', accent: true),
           ),
       ],
     );
   }
 }
 
-class _CountryList extends StatelessWidget {
-  const _CountryList({required this.countries});
-
-  final List<WorkCountry> countries;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        for (final country in countries)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Row(
-              children: [
-                Text(country.label, style: _body()),
-                const SizedBox(width: 8),
-                Expanded(child: Text('${country.code} · ${country.kind}', style: _caption())),
-              ],
-            ),
+void _showKeywordsSheet(BuildContext context, List<WorkKeyword> keywords) {
+  showFolioSheet<void>(
+    context: context,
+    builder: (context) {
+      final maxH = MediaQuery.sizeOf(context).height * 0.55;
+      return SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('关键词（${keywords.length}）', style: folioDisplay(size: 20, color: FolioColors.copper)),
+              const SizedBox(height: 14),
+              ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: maxH),
+                child: SingleChildScrollView(
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [for (final keyword in keywords) _Chip(keyword.name)],
+                  ),
+                ),
+              ),
+            ],
           ),
-      ],
-    );
-  }
+        ),
+      );
+    },
+  );
 }
 
-class _LanguageList extends StatelessWidget {
-  const _LanguageList({required this.languages});
-
-  final List<WorkLanguage> languages;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        for (final language in languages)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Row(
-              children: [
-                Text(language.label, style: _body()),
-                const SizedBox(width: 8),
-                Text(language.code, style: _caption()),
-              ],
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-class _CompanyList extends StatelessWidget {
-  const _CompanyList({required this.companies});
+class _CompanyRail extends StatelessWidget {
+  const _CompanyRail({required this.companies});
 
   final List<WorkCompany> companies;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        for (final company in companies)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: Row(
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(6),
-                  child: SizedBox(
-                    width: 42,
-                    height: 42,
-                    child: company.logoUrl == null || company.logoUrl!.isEmpty
-                        ? PosterImage.placeholder()
-                        : CachedNetworkImage(
-                            imageUrl: company.logoUrl!,
-                            fit: BoxFit.contain,
-                            memCacheWidth: folioMemCachePx(context, 42),
-                            fadeInDuration: Duration.zero,
-                            fadeOutDuration: Duration.zero,
-                            placeholder: (_, _) => PosterImage.placeholder(),
-                            errorWidget: (_, _, _) => PosterImage.placeholder(),
-                          ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(company.name, style: _body()),
-                      Text(
-                        [
-                          company.roleLabel,
-                          if (company.originCountry != null && company.originCountry!.trim().isNotEmpty) company.originCountry!.trim(),
-                        ].join(' · '),
-                        style: _caption(size: 12),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-      ],
+    return SizedBox(
+      height: 56,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: companies.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 10),
+        itemBuilder: (context, index) => _CompanyTile(company: companies[index]),
+      ),
     );
   }
 }
 
-class _VideoList extends StatelessWidget {
-  const _VideoList({required this.videos});
+class _CompanyTile extends StatelessWidget {
+  const _CompanyTile({required this.company});
+
+  final WorkCompany company;
+
+  @override
+  Widget build(BuildContext context) {
+    final hasLogo = company.logoUrl != null && company.logoUrl!.trim().isNotEmpty;
+    final initial = company.name.characters.isEmpty ? '·' : company.name.characters.first;
+    final href = company.href;
+    final tile = Container(
+      width: 176,
+      padding: const EdgeInsets.fromLTRB(8, 8, 12, 8),
+      decoration: BoxDecoration(
+        color: const Color(0x0AF2EFE8),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: FolioColors.lineStrong),
+      ),
+      child: Row(
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: ColoredBox(
+              color: const Color(0x0AF2EFE8),
+              child: SizedBox(
+                width: 40,
+                height: 40,
+                child: hasLogo
+                    ? Padding(
+                        padding: const EdgeInsets.all(5),
+                        child: CachedNetworkImage(
+                          imageUrl: company.logoUrl!,
+                          fit: BoxFit.contain,
+                          memCacheWidth: folioMemCachePx(context, 40),
+                          fadeInDuration: Duration.zero,
+                          fadeOutDuration: Duration.zero,
+                          placeholder: (_, _) => PosterImage.placeholder(),
+                          errorWidget: (_, _, _) => Center(
+                            child: Text(initial, style: _caption(color: FolioColors.ink, size: 15)),
+                          ),
+                        ),
+                      )
+                    : Center(child: Text(initial, style: _caption(color: FolioColors.ink, size: 15))),
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  company.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: _caption(color: FolioColors.ink, size: 13),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  [
+                    company.roleLabel,
+                    if (company.originCountry != null && company.originCountry!.trim().isNotEmpty)
+                      company.originCountry!.trim(),
+                  ].join(' · '),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: _caption(size: 11),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+    if (href == null) return tile;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () => _openExternal(href),
+        borderRadius: BorderRadius.circular(12),
+        child: tile,
+      ),
+    );
+  }
+}
+
+class _VideoRail extends StatelessWidget {
+  const _VideoRail({required this.videos});
 
   final List<WorkVideo> videos;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        for (final video in videos)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: Row(
+    return SizedBox(
+      height: 128,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: videos.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 10),
+        itemBuilder: (context, index) {
+          final video = videos[index];
+          final thumb = video.thumbnailUrl;
+          final card = SizedBox(
+            width: 196,
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(video.heading, style: _body()),
-                      Text(video.meta, style: _caption(size: 12)),
-                    ],
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        ColoredBox(
+                          color: FolioColors.bgPanel,
+                          child: thumb == null
+                              ? const Center(child: Icon(Icons.play_circle_outline, color: FolioColors.inkMuted, size: 36))
+                              : CachedNetworkImage(
+                                  imageUrl: thumb,
+                                  fit: BoxFit.cover,
+                                  memCacheWidth: folioMemCachePx(context, 196),
+                                  fadeInDuration: Duration.zero,
+                                  fadeOutDuration: Duration.zero,
+                                  placeholder: (_, _) => PosterImage.placeholder(),
+                                  errorWidget: (_, _, _) => const Center(
+                                    child: Icon(Icons.play_circle_outline, color: FolioColors.inkMuted, size: 36),
+                                  ),
+                                ),
+                        ),
+                        const DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [Color(0x00080A0E), Color(0x88080A0E)],
+                            ),
+                          ),
+                        ),
+                        const Center(
+                          child: Icon(Icons.play_circle_fill, color: Color(0xE6F2EFE8), size: 40),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-                if (video.url != null)
-                  GestureDetector(
-                    onTap: () => _openExternal(video.url!),
-                    child: Text('打开', style: _caption(color: FolioColors.teal, size: 13)),
-                  )
-                else if (video.key != null && video.key!.isNotEmpty)
-                  Text(video.key!, style: _caption(size: 12)),
+                const SizedBox(height: 6),
+                Text(
+                  video.heading,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: _caption(color: FolioColors.ink, size: 13),
+                ),
+                Text(
+                  video.meta,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: _caption(size: 11),
+                ),
               ],
             ),
-          ),
-      ],
+          );
+          if (video.url == null) return card;
+          return GestureDetector(
+            onTap: () => _openExternal(video.url!),
+            child: card,
+          );
+        },
+      ),
     );
   }
 }
@@ -1063,18 +1480,25 @@ class _ArtworkGroups extends StatelessWidget {
               separatorBuilder: (_, _) => const SizedBox(width: 8),
               itemBuilder: (context, index) {
                 final art = group.items[index];
+                final logo = group.kind == 'logo';
                 return ClipRRect(
                   borderRadius: BorderRadius.circular(8),
-                  child: SizedBox(
-                    width: _artWidth(group.kind),
-                    child: CachedNetworkImage(
-                      imageUrl: art.remoteUrl,
-                      fit: group.kind == 'logo' ? BoxFit.contain : BoxFit.cover,
-                      memCacheWidth: folioMemCachePx(context, _artWidth(group.kind)),
-                      fadeInDuration: Duration.zero,
-                      fadeOutDuration: Duration.zero,
-                      placeholder: (_, _) => PosterImage.placeholder(),
-                      errorWidget: (_, _, _) => PosterImage.placeholder(),
+                  child: ColoredBox(
+                    color: logo ? const Color(0x1AF2EFE8) : Colors.transparent,
+                    child: SizedBox(
+                      width: _artWidth(group.kind),
+                      child: Padding(
+                        padding: EdgeInsets.all(logo ? 8 : 0),
+                        child: CachedNetworkImage(
+                          imageUrl: art.remoteUrl,
+                          fit: logo ? BoxFit.contain : BoxFit.cover,
+                          memCacheWidth: folioMemCachePx(context, _artWidth(group.kind)),
+                          fadeInDuration: Duration.zero,
+                          fadeOutDuration: Duration.zero,
+                          placeholder: (_, _) => PosterImage.placeholder(),
+                          errorWidget: (_, _, _) => PosterImage.placeholder(),
+                        ),
+                      ),
                     ),
                   ),
                 );
