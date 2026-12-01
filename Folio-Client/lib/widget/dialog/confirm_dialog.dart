@@ -55,10 +55,18 @@ class _ConfirmBody extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(title, style: folioDisplay(size: 20)),
+        Text(title, style: folioDisplay(size: 22)),
         if (message != null) ...[
-          const SizedBox(height: 12),
-          Text(message!, style: const TextStyle(color: FolioColors.inkMuted, height: 1.4)),
+          const SizedBox(height: 6),
+          Text(
+            message!,
+            style: const TextStyle(
+              color: FolioColors.inkFaint,
+              fontSize: 12,
+              height: 1.4,
+              fontWeight: FontWeight.w400,
+            ),
+          ),
         ],
         const SizedBox(height: 20),
         FolioDialogActions(

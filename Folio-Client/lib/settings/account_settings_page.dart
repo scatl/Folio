@@ -687,7 +687,7 @@ class _AccountDialogState extends State<_AccountDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(widget.creating ? '新建用户' : '修改账号', style: folioDisplay(size: 20)),
+            Text(widget.creating ? '新建用户' : '修改账号', style: folioDisplay(size: 22)),
             const SizedBox(height: 16),
             TextField(
               controller: _username,
@@ -792,7 +792,7 @@ class _LibraryPermissionDialogState extends State<_LibraryPermissionDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('资料库权限 · ${widget.username}', style: folioDisplay(size: 20)),
+          Text('资料库权限 · ${widget.username}', style: folioDisplay(size: 22)),
           const SizedBox(height: 16),
           SingleChildScrollView(
             child: _LibraryPermissionList(

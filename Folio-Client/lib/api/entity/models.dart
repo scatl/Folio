@@ -991,6 +991,11 @@ class AppSettings {
     required this.tmdbApiKeyConfigured,
     required this.tmdbBaseUrl,
     required this.tmdbImageBaseUrl,
+    required this.tmdbPosterSize,
+    required this.tmdbBackdropSize,
+    required this.tmdbStillSize,
+    required this.tmdbProfileSize,
+    required this.tmdbLogoSize,
     required this.tmdbLanguage,
     required this.tmdbSearchLanguage,
     required this.tmdbRequestsPerSecond,
@@ -1016,6 +1021,11 @@ class AppSettings {
   final bool tmdbApiKeyConfigured;
   final String tmdbBaseUrl;
   final String tmdbImageBaseUrl;
+  final String tmdbPosterSize;
+  final String tmdbBackdropSize;
+  final String tmdbStillSize;
+  final String tmdbProfileSize;
+  final String tmdbLogoSize;
   final String tmdbLanguage;
   final String tmdbSearchLanguage;
   final double tmdbRequestsPerSecond;
@@ -1042,6 +1052,11 @@ class AppSettings {
       tmdbApiKeyConfigured: asBool(json['tmdbApiKeyConfigured']),
       tmdbBaseUrl: json['tmdbBaseUrl']?.toString() ?? '',
       tmdbImageBaseUrl: json['tmdbImageBaseUrl']?.toString() ?? '',
+      tmdbPosterSize: json['tmdbPosterSize']?.toString() ?? 'w500',
+      tmdbBackdropSize: json['tmdbBackdropSize']?.toString() ?? 'w780',
+      tmdbStillSize: json['tmdbStillSize']?.toString() ?? 'w300',
+      tmdbProfileSize: json['tmdbProfileSize']?.toString() ?? 'w185',
+      tmdbLogoSize: json['tmdbLogoSize']?.toString() ?? 'original',
       tmdbLanguage: json['tmdbLanguage']?.toString() ?? '',
       tmdbSearchLanguage: json['tmdbSearchLanguage']?.toString() ?? '',
       tmdbRequestsPerSecond: asDouble(json['tmdbRequestsPerSecond']) ?? 30,
@@ -1062,6 +1077,44 @@ class AppSettings {
       watchEnabled: asBool(json['watchEnabled']),
       playbackIgnoreBelowSeconds: asIntOrNull(json['playbackIgnoreBelowSeconds']) ?? 10,
       playbackCompleteRemainingSeconds: asIntOrNull(json['playbackCompleteRemainingSeconds']) ?? 30,
+    );
+  }
+}
+
+class TmdbImageSizes {
+  const TmdbImageSizes({
+    required this.source,
+    required this.poster,
+    required this.backdrop,
+    required this.still,
+    required this.profile,
+    required this.logo,
+  });
+
+  final String source;
+  final List<String> poster;
+  final List<String> backdrop;
+  final List<String> still;
+  final List<String> profile;
+  final List<String> logo;
+
+  List<String> forKind(String kind) => switch (kind) {
+        'poster' => poster,
+        'backdrop' => backdrop,
+        'still' => still,
+        'profile' => profile,
+        'logo' => logo,
+        _ => const [],
+      };
+
+  factory TmdbImageSizes.fromJson(Map<String, dynamic> json) {
+    return TmdbImageSizes(
+      source: json['source']?.toString() ?? 'fallback',
+      poster: _stringList(json['poster']),
+      backdrop: _stringList(json['backdrop']),
+      still: _stringList(json['still']),
+      profile: _stringList(json['profile']),
+      logo: _stringList(json['logo']),
     );
   }
 }

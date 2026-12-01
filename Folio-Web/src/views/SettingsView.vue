@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, reactive, ref } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   createUser,
   deleteUser,
   getSettings,
+  getTmdbImageSizes,
   listAllLoginLogs,
   listLibraries,
   listMyDevices,
@@ -14,7 +15,7 @@ import {
   updateSettings,
   updateUser,
 } from '../api/client'
-import type { AppSettings, AuthDevice, AuthLoginLog, AuthUser, MediaLibrary } from '../api/types'
+import type { AppSettings, AuthDevice, AuthLoginLog, AuthUser, MediaLibrary, TmdbImageSizes } from '../api/types'
 import { changeAccount, currentUser, loadSession, signOut } from '../auth/session'
 import FolioCheck from '../components/FolioCheck.vue'
 import { confirmDialog } from '../lib/confirm'
@@ -71,6 +72,11 @@ const tvdbPin = ref('')
 const form = reactive({
   tmdbBaseUrl: '',
   tmdbImageBaseUrl: '',
+  tmdbPosterSize: 'w500',
+  tmdbBackdropSize: 'w780',
+  tmdbStillSize: 'w300',
+  tmdbProfileSize: 'w185',
+  tmdbLogoSize: 'original',
   tmdbLanguage: '',
   tmdbSearchLanguage: '',
   tmdbRequestsPerSecond: 30,
@@ -87,6 +93,69 @@ const form = reactive({
   watchEnabled: true,
   playbackIgnoreBelowSeconds: 10,
   playbackCompleteRemainingSeconds: 30,
+})
+
+type ImageSizeKind = 'poster' | 'backdrop' | 'still' | 'profile' | 'logo'
+const imageSizeFields: { kind: ImageSizeKind; label: string; key: 'tmdbPosterSize' | 'tmdbBackdropSize' | 'tmdbStillSize' | 'tmdbProfileSize' | 'tmdbLogoSize' }[] = [
+  { kind: 'poster', label: '海报尺寸', key: 'tmdbPosterSize' },
+  { kind: 'backdrop', label: '背景尺寸', key: 'tmdbBackdropSize' },
+  { kind: 'still', label: '剧照尺寸', key: 'tmdbStillSize' },
+  { kind: 'profile', label: '头像尺寸', key: 'tmdbProfileSize' },
+  { kind: 'logo', label: 'Logo 尺寸', key: 'tmdbLogoSize' },
+]
+const imageSizeOptions = ref<TmdbImageSizes | null>(null)
+const imageSizeLoading = ref(false)
+const sizeDialog = ref<{ kind: ImageSizeKind; label: string; key: (typeof imageSizeFields)[number]['key'] } | null>(null)
+
+const FALLBACK_IMAGE_SIZES: TmdbImageSizes = {
+  source: 'fallback',
+  poster: ['w92', 'w154', 'w185', 'w342', 'w500', 'w780', 'original'],
+  backdrop: ['w300', 'w780', 'w1280', 'original'],
+  still: ['w92', 'w185', 'w300', 'original'],
+  profile: ['w45', 'w185', 'h632', 'original'],
+  logo: ['w45', 'w92', 'w154', 'w185', 'w300', 'w500', 'original'],
+}
+
+function sizeOptionsFor(kind: ImageSizeKind, current: string): string[] {
+  const base = imageSizeOptions.value?.[kind] ?? FALLBACK_IMAGE_SIZES[kind]
+  if (!current || base.includes(current)) return base
+  return [current, ...base]
+}
+
+function isOrphanSize(kind: ImageSizeKind, current: string): boolean {
+  const base = imageSizeOptions.value?.[kind] ?? FALLBACK_IMAGE_SIZES[kind]
+  return !!current && !base.includes(current)
+}
+
+async function ensureImageSizeOptions() {
+  if (imageSizeOptions.value || imageSizeLoading.value) return
+  imageSizeLoading.value = true
+  try {
+    imageSizeOptions.value = await getTmdbImageSizes()
+  } catch {
+    imageSizeOptions.value = FALLBACK_IMAGE_SIZES
+  } finally {
+    imageSizeLoading.value = false
+  }
+}
+
+function openSizeDialog(field: (typeof imageSizeFields)[number]) {
+  sizeDialog.value = field
+  void ensureImageSizeOptions()
+}
+
+function pickImageSize(size: string) {
+  if (!sizeDialog.value) return
+  form[sizeDialog.value.key] = size
+  sizeDialog.value = null
+}
+
+function onSizeDialogKey(e: KeyboardEvent) {
+  if (e.key === 'Escape' && sizeDialog.value) sizeDialog.value = null
+}
+
+watch(section, (value) => {
+  if (value === 'advanced') void ensureImageSizeOptions()
 })
 
 const allNav = [
@@ -226,6 +295,11 @@ function apply(data: AppSettings) {
   snapshot.value = data
   form.tmdbBaseUrl = data.tmdbBaseUrl
   form.tmdbImageBaseUrl = data.tmdbImageBaseUrl
+  form.tmdbPosterSize = data.tmdbPosterSize || 'w500'
+  form.tmdbBackdropSize = data.tmdbBackdropSize || 'w780'
+  form.tmdbStillSize = data.tmdbStillSize || 'w300'
+  form.tmdbProfileSize = data.tmdbProfileSize || 'w185'
+  form.tmdbLogoSize = data.tmdbLogoSize || 'original'
   form.tmdbLanguage = data.tmdbLanguage
   form.tmdbSearchLanguage = data.tmdbSearchLanguage
   form.tmdbRequestsPerSecond = data.tmdbRequestsPerSecond
@@ -525,6 +599,11 @@ async function save() {
       tmdbApiKey: secretPayload(tmdbApiKey.value, !!snapshot.value?.tmdbApiKeyConfigured),
       tmdbBaseUrl: form.tmdbBaseUrl,
       tmdbImageBaseUrl: form.tmdbImageBaseUrl,
+      tmdbPosterSize: form.tmdbPosterSize,
+      tmdbBackdropSize: form.tmdbBackdropSize,
+      tmdbStillSize: form.tmdbStillSize,
+      tmdbProfileSize: form.tmdbProfileSize,
+      tmdbLogoSize: form.tmdbLogoSize,
       tmdbLanguage: form.tmdbLanguage,
       tmdbSearchLanguage: form.tmdbSearchLanguage,
       tmdbRequestsPerSecond: Number(form.tmdbRequestsPerSecond),
@@ -561,9 +640,11 @@ function back() {
 
 onUnmounted(() => {
   if (toastTimer != null) window.clearTimeout(toastTimer)
+  window.removeEventListener('keydown', onSizeDialogKey)
 })
 
 onMounted(async () => {
+  window.addEventListener('keydown', onSizeDialogKey)
   await loadSession()
   if (!isAdmin.value) {
     section.value = 'account'
@@ -575,6 +656,7 @@ onMounted(async () => {
     void load()
   }
   void loadUsers()
+  if (section.value === 'advanced') void ensureImageSizeOptions()
 })
 </script>
 
@@ -971,6 +1053,16 @@ onMounted(async () => {
               wsrv 示例：https://wsrv.nl/?url=https://image.tmdb.org/t/p/original
             </small>
           </label>
+          <label v-for="field in imageSizeFields" :key="field.kind" class="size-field">
+            <span>{{ field.label }}</span>
+            <button type="button" class="size-input" @click="openSizeDialog(field)">
+              <span class="size-input-value">{{ form[field.key] }}</span>
+              <span class="size-input-chevron" aria-hidden="true">›</span>
+            </button>
+            <small v-if="isOrphanSize(field.kind, form[field.key])" class="hint warn">
+              当前尺寸已不在 TMDB 最新列表中，建议改选
+            </small>
+          </label>
           <label>
             <span>TMDB 每秒请求上限</span>
             <input v-model.number="form.tmdbRequestsPerSecond" type="number" min="0.1" step="0.1" />
@@ -1059,6 +1151,37 @@ onMounted(async () => {
           <button type="submit" class="primary" :disabled="saving">{{ saving ? '保存中…' : '保存' }}</button>
         </div>
       </form>
+    </div>
+    <div
+      v-if="sizeDialog"
+      class="size-overlay"
+      @click.self="sizeDialog = null"
+    >
+      <div class="size-dialog" role="dialog" aria-modal="true" :aria-label="sizeDialog.label">
+        <header class="size-dialog-head">
+          <div class="size-dialog-titles">
+            <h2>{{ sizeDialog.label }}</h2>
+            <p class="size-dialog-hint">
+              {{ imageSizeLoading ? '正在拉取 TMDB 尺寸列表…' : '只影响访问时展示；入库仍用官方 original，改后无需重刮。' }}
+            </p>
+          </div>
+          <button type="button" class="ghost" @click="sizeDialog = null">关闭</button>
+        </header>
+        <div class="size-dialog-rule" />
+        <ul class="size-options">
+          <li v-for="size in sizeOptionsFor(sizeDialog.kind, form[sizeDialog.key])" :key="size">
+            <button
+              type="button"
+              class="size-option"
+              :class="{ active: form[sizeDialog.key] === size }"
+              @click="pickImageSize(size)"
+            >
+              <span>{{ size }}</span>
+              <span v-if="form[sizeDialog.key] === size" class="size-check">✓</span>
+            </button>
+          </li>
+        </ul>
+      </div>
     </div>
     <p v-if="toast" class="toast" role="status">{{ toast }}</p>
   </div>
@@ -1211,6 +1334,151 @@ label .hint {
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 0.55rem;
   align-items: center;
+}
+
+.size-field {
+  margin: 0;
+}
+
+.size-input {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  height: 2.7rem;
+  padding: 0 0.85rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: rgba(18, 21, 28, 0.86);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+
+.size-input:hover {
+  border-color: rgba(212, 165, 116, 0.45);
+}
+
+.size-input:focus-visible {
+  outline: none;
+  border-color: var(--copper);
+}
+
+.size-input-value {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.95rem;
+}
+
+.size-input-chevron {
+  color: var(--ink-faint);
+  font-size: 1.15rem;
+  line-height: 1;
+}
+
+label .hint.warn {
+  color: var(--danger);
+}
+
+.size-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: 1.25rem;
+  background: rgba(8, 10, 14, 0.62);
+}
+
+.size-dialog {
+  width: min(20rem, 100%);
+  max-height: min(70vh, 32rem);
+  overflow: auto;
+  border: 1px solid var(--line-strong);
+  border-radius: 16px;
+  background: rgba(18, 21, 28, 0.96);
+  padding: 1rem 0.875rem 0.75rem;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+}
+
+.size-dialog-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.size-dialog-titles {
+  min-width: 0;
+  flex: 1;
+}
+
+.size-dialog-head h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.size-dialog-hint {
+  margin: 0.35rem 0 0;
+  color: var(--ink-faint);
+  font-size: 0.78rem;
+  line-height: 1.4;
+  font-weight: 400;
+}
+
+.size-dialog-rule {
+  height: 1px;
+  margin: 0.75rem 0 0.5rem;
+  background: var(--line);
+}
+
+.size-options {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.size-option {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  border-radius: 10px;
+  padding: 0.7rem 0.75rem;
+  cursor: pointer;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.9375rem;
+  line-height: 1.25;
+  font-weight: 400;
+}
+
+.size-option:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.size-option.active {
+  background: var(--copper-soft, rgba(212, 165, 116, 0.18));
+  color: var(--copper);
+  font-weight: 600;
+}
+
+.size-check {
+  flex: none;
+  width: 1.125rem;
+  color: var(--copper);
+  font-size: 1rem;
+  line-height: 1;
+  font-weight: 700;
 }
 
 .field-row .ghost {

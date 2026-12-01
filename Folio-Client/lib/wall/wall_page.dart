@@ -13,9 +13,9 @@ import 'package:folio/theme/folio_theme.dart';
 import 'package:folio/wall/wall_page_ui_state.dart';
 import 'package:folio/wall/wall_page_view_model.dart';
 import 'package:folio/widget/dialog/confirm_dialog.dart';
+import 'package:folio/widget/dialog/select_dialog.dart';
 import 'package:folio/widget/folio_nav_icon.dart';
 import 'package:folio/widget/folio_widgets.dart';
-import 'package:folio/widget/sheet/blur_modal_bottom_sheet.dart';
 import 'package:folio/widget/refresh/paged_refresh_list.dart';
 import 'package:folio/widget/refresh/paged_refresh_state.dart';
 import 'package:go_router/go_router.dart';
@@ -696,19 +696,13 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
   }
 
   Future<void> _markWork(WorkCard work) async {
-    final watched = await showBlurModalBottomSheet<bool>(
-      context: context,
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (work.watchState != 'watched')
-              ListTile(title: const Text('标为已看'), onTap: () => Navigator.pop(context, true)),
-            if (work.watchState != 'unwatched')
-              ListTile(title: const Text('标为未看'), onTap: () => Navigator.pop(context, false)),
-          ],
-        ),
-      ),
+    final watched = await FolioSelectDialog.show<bool>(
+      context,
+      title: '观看状态',
+      options: [
+        if (work.watchState != 'watched') const FolioSelectOption(value: true, label: '标为已看'),
+        if (work.watchState != 'unwatched') const FolioSelectOption(value: false, label: '标为未看'),
+      ],
     );
     if (watched == null || !mounted) return;
     await ref.read(wallPageProvider.notifier).markWork(work, watched);

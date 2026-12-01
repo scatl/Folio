@@ -21,6 +21,21 @@ open class AppSettings {
     @Column(name = "tmdb_image_base_url", nullable = false, length = 512)
     open var tmdbImageBaseUrl: String = "https://image.tmdb.org/t/p/original"
 
+    @Column(name = "tmdb_poster_size", nullable = false, length = 32)
+    open var tmdbPosterSize: String = "w500"
+
+    @Column(name = "tmdb_backdrop_size", nullable = false, length = 32)
+    open var tmdbBackdropSize: String = "w780"
+
+    @Column(name = "tmdb_still_size", nullable = false, length = 32)
+    open var tmdbStillSize: String = "w300"
+
+    @Column(name = "tmdb_profile_size", nullable = false, length = 32)
+    open var tmdbProfileSize: String = "w185"
+
+    @Column(name = "tmdb_logo_size", nullable = false, length = 32)
+    open var tmdbLogoSize: String = "original"
+
     @Column(name = "tmdb_language", nullable = false, length = 32)
     open var tmdbLanguage: String = "zh-CN"
 

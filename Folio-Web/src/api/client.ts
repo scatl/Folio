@@ -1,6 +1,7 @@
 import type {
   AppSettings,
   AppSettingsUpdate,
+  TmdbImageSizes,
   AuthUser,
   LibraryPermission,
   BrowseResult,
@@ -593,6 +594,10 @@ export function updateServerRemote(remoteUrl: string | null) {
 
 export function getSettings() {
   return request<AppSettings>('/api/settings')
+}
+
+export function getTmdbImageSizes() {
+  return request<TmdbImageSizes>('/api/settings/tmdb-image-sizes')
 }
 
 export function updateSettings(body: AppSettingsUpdate) {

@@ -67,6 +67,11 @@ export interface AppSettings {
   tmdbApiKeyConfigured: boolean
   tmdbBaseUrl: string
   tmdbImageBaseUrl: string
+  tmdbPosterSize: string
+  tmdbBackdropSize: string
+  tmdbStillSize: string
+  tmdbProfileSize: string
+  tmdbLogoSize: string
   tmdbLanguage: string
   tmdbSearchLanguage: string
   tmdbRequestsPerSecond: number
@@ -89,10 +94,24 @@ export interface AppSettings {
   playbackCompleteRemainingSeconds: number
 }
 
+export interface TmdbImageSizes {
+  source: 'tmdb' | 'fallback' | string
+  poster: string[]
+  backdrop: string[]
+  still: string[]
+  profile: string[]
+  logo: string[]
+}
+
 export interface AppSettingsUpdate {
   tmdbApiKey?: string | null
   tmdbBaseUrl: string
   tmdbImageBaseUrl: string
+  tmdbPosterSize: string
+  tmdbBackdropSize: string
+  tmdbStillSize: string
+  tmdbProfileSize: string
+  tmdbLogoSize: string
   tmdbLanguage: string
   tmdbSearchLanguage: string
   tmdbRequestsPerSecond: number

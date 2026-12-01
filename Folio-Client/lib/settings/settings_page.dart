@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:folio/settings/settings_ui_state.dart';
 import 'package:folio/settings/settings_view_model.dart';
 import 'package:folio/theme/folio_theme.dart';
+import 'package:folio/widget/dialog/select_dialog.dart';
 import 'package:folio/widget/folio_widgets.dart';
 import 'package:go_router/go_router.dart';
 
@@ -30,7 +31,7 @@ class SettingsSectionPage extends ConsumerWidget {
       'playback' => _playback(vm),
       'match' => _match(ui, vm),
       'worker' => _worker(vm),
-      'advanced' => _advanced(ui, vm),
+      'advanced' => _advanced(context, ui, vm),
       _ => const <Widget>[],
     };
     return FolioBackdrop(
@@ -187,7 +188,9 @@ class SettingsSectionPage extends ConsumerWidget {
         TextField(controller: vm.fields['workerMaxAttempts'], keyboardType: TextInputType.number),
       ];
 
-  List<Widget> _advanced(SettingsUiState ui, SettingsViewModel vm) => [
+  List<Widget> _advanced(BuildContext context, SettingsUiState ui, SettingsViewModel vm) {
+    Future.microtask(vm.ensureImageSizeOptions);
+    return [
         _label('TMDB API 地址'),
         TextField(controller: vm.fields['tmdbBaseUrl']),
         _label('TMDB 图片地址'),
@@ -220,6 +223,34 @@ class SettingsSectionPage extends ConsumerWidget {
           '入库始终用官方地址；此处只影响访问时展示。改前缀后无需重刮。',
           style: TextStyle(color: FolioColors.inkFaint, fontSize: 12, height: 1.4),
         ),
+        for (final field in _imageSizeFields) ...[
+          _label(field.label),
+          Material(
+            color: Colors.transparent,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: () => _pickImageSize(context, vm, field.kind, field.label),
+              child: InputDecorator(
+                decoration: const InputDecoration(
+                  isDense: true,
+                  suffixIcon: Icon(Icons.chevron_right, color: FolioColors.inkFaint),
+                ),
+                child: Text(
+                  vm.imageSizeValue(field.kind),
+                  style: const TextStyle(color: FolioColors.ink, fontSize: 16, height: 1.25),
+                ),
+              ),
+            ),
+          ),
+          if (vm.isOrphanSize(field.kind))
+            const Padding(
+              padding: EdgeInsets.only(top: 4),
+              child: Text(
+                '当前尺寸已不在 TMDB 最新列表中，建议改选',
+                style: TextStyle(color: FolioColors.danger, fontSize: 12, height: 1.4),
+              ),
+            ),
+        ],
         _label('TMDB 每秒请求上限'),
         TextField(controller: vm.fields['tmdbRequestsPerSecond'], keyboardType: const TextInputType.numberWithOptions(decimal: true)),
         _label('OMDb 地址'),
@@ -233,6 +264,30 @@ class SettingsSectionPage extends ConsumerWidget {
         _label('外部 API 超时（秒）'),
         TextField(controller: vm.fields['httpTimeoutSeconds'], keyboardType: TextInputType.number),
       ];
+  }
+
+  Future<void> _pickImageSize(
+    BuildContext context,
+    SettingsViewModel vm,
+    String kind,
+    String label,
+  ) async {
+    await vm.ensureImageSizeOptions();
+    if (!context.mounted) return;
+    final selected = await FolioSelectDialog.show<String>(
+      context,
+      title: label,
+      hint: vm.state.imageSizesLoading
+          ? '正在拉取 TMDB 尺寸列表…'
+          : '只影响访问时展示；入库仍用官方 original，改后无需重刮。',
+      selected: vm.imageSizeValue(kind),
+      options: [
+        for (final size in vm.sizeOptions(kind)) FolioSelectOption(value: size, label: size, mono: true),
+      ],
+    );
+    if (selected == null) return;
+    vm.setImageSize(kind, selected);
+  }
 
   Widget _label(String text) {
     return Padding(
@@ -241,3 +296,11 @@ class SettingsSectionPage extends ConsumerWidget {
     );
   }
 }
+
+const _imageSizeFields = [
+  (kind: 'poster', label: '海报尺寸'),
+  (kind: 'backdrop', label: '背景尺寸'),
+  (kind: 'still', label: '剧照尺寸'),
+  (kind: 'profile', label: '头像尺寸'),
+  (kind: 'logo', label: 'Logo 尺寸'),
+];

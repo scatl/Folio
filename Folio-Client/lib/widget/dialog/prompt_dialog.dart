@@ -83,7 +83,7 @@ class _PromptDialogState extends State<_PromptDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(widget.title, style: folioDisplay(size: 20)),
+          Text(widget.title, style: folioDisplay(size: 22)),
           const SizedBox(height: 16),
           TextField(
             controller: _controller,

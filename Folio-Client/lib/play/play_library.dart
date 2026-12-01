@@ -6,8 +6,7 @@ import 'package:folio/http/api_client.dart';
 import 'package:folio/play/playback_catalog_context.dart';
 import 'package:folio/play/playback_prepare_meta.dart';
 import 'package:folio/play/player_page.dart';
-import 'package:folio/theme/folio_theme.dart';
-import 'package:folio/widget/sheet/blur_modal_bottom_sheet.dart';
+import 'package:folio/widget/dialog/select_dialog.dart';
 
 export 'package:folio/play/playback_catalog_context.dart';
 export 'package:folio/play/playback_prepare_meta.dart';
@@ -83,20 +82,12 @@ Future<LibraryFileBrief?> chooseLibraryFile(
   BuildContext context,
   List<LibraryFileBrief> files,
 ) {
-  return showFolioSheet<LibraryFileBrief>(
-    context: context,
-    builder: (context) => SafeArea(
-      child: ListView(
-        shrinkWrap: true,
-        children: [
-          const ListTile(title: Text('选择要播放的文件', style: TextStyle(color: FolioColors.ink))),
-          for (final file in files)
-            ListTile(
-              title: Text(file.fileName, style: const TextStyle(color: FolioColors.ink)),
-              onTap: () => Navigator.pop(context, file),
-            ),
-        ],
-      ),
-    ),
+  return FolioSelectDialog.show<LibraryFileBrief>(
+    context,
+    title: '选择要播放的文件',
+    options: [
+      for (final file in files) FolioSelectOption(value: file, label: file.fileName),
+    ],
+    equals: (a, b) => a.id == b.id,
   );
 }
