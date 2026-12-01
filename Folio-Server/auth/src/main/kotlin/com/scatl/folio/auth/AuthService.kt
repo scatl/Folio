@@ -282,9 +282,9 @@ open class AuthService(
 
     @Transactional(readOnly = true)
     open fun loginPosters(): List<String> {
-        val base = appSettings.current().tmdbImageBaseUrl
+        val settings = appSettings.current()
         return artworks.findRandomWorkPosterUrls(OwnerType.work.name, ArtworkKind.poster.name)
-            .mapNotNull { TmdbImageUrls.resolve(it, base, size = "w342") }
+            .mapNotNull { TmdbImageUrls.resolve(it, settings.tmdbImageBaseUrl, settings.tmdbPosterSize) }
             .filter { it.isNotBlank() }
     }
 

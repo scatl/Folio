@@ -7,10 +7,24 @@ import jakarta.validation.constraints.Min
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.Positive
 
+data class TmdbImageSizesView(
+    val source: String,
+    val poster: List<String>,
+    val backdrop: List<String>,
+    val still: List<String>,
+    val profile: List<String>,
+    val logo: List<String>,
+)
+
 data class AppSettingsView(
     val tmdbApiKeyConfigured: Boolean,
     val tmdbBaseUrl: String,
     val tmdbImageBaseUrl: String,
+    val tmdbPosterSize: String,
+    val tmdbBackdropSize: String,
+    val tmdbStillSize: String,
+    val tmdbProfileSize: String,
+    val tmdbLogoSize: String,
     val tmdbLanguage: String,
     val tmdbSearchLanguage: String,
     val tmdbRequestsPerSecond: Double,
@@ -39,6 +53,16 @@ data class AppSettingsUpdateRequest(
     val tmdbBaseUrl: String,
     @field:NotBlank(message = "不能为空")
     val tmdbImageBaseUrl: String,
+    @field:NotBlank(message = "不能为空")
+    val tmdbPosterSize: String,
+    @field:NotBlank(message = "不能为空")
+    val tmdbBackdropSize: String,
+    @field:NotBlank(message = "不能为空")
+    val tmdbStillSize: String,
+    @field:NotBlank(message = "不能为空")
+    val tmdbProfileSize: String,
+    @field:NotBlank(message = "不能为空")
+    val tmdbLogoSize: String,
     @field:NotBlank(message = "不能为空")
     val tmdbLanguage: String,
     @field:NotBlank(message = "不能为空")

@@ -1,9 +1,16 @@
 package com.scatl.folio.settings
 
+import com.scatl.folio.catalog.ArtworkKind
+
 data class RuntimeSettings(
     val tmdbApiKey: String,
     val tmdbBaseUrl: String,
     val tmdbImageBaseUrl: String,
+    val tmdbPosterSize: String,
+    val tmdbBackdropSize: String,
+    val tmdbStillSize: String,
+    val tmdbProfileSize: String,
+    val tmdbLogoSize: String,
     val tmdbLanguage: String,
     val tmdbSearchLanguage: String,
     val tmdbRequestsPerSecond: Double,
@@ -30,6 +37,13 @@ data class RuntimeSettings(
     fun omdbConfigured(): Boolean = omdbApiKey.isNotBlank()
 
     fun tvdbConfigured(): Boolean = tvdbApiKey.isNotBlank()
+
+    fun tmdbSize(kind: ArtworkKind): String = when (kind) {
+        ArtworkKind.poster, ArtworkKind.collection_poster -> tmdbPosterSize
+        ArtworkKind.backdrop, ArtworkKind.collection_backdrop -> tmdbBackdropSize
+        ArtworkKind.still -> tmdbStillSize
+        ArtworkKind.logo -> tmdbLogoSize
+    }
 
     fun clientSignature(): String =
         listOf(

@@ -13,6 +13,7 @@ dependencyManagement {
 
 dependencies {
     api(project(":common"))
+    implementation(project(":provider"))
     implementation("org.springframework.boot:spring-boot-starter-data-jpa")
     implementation("org.springframework.boot:spring-boot-starter-validation")
     implementation("org.springframework:spring-web")

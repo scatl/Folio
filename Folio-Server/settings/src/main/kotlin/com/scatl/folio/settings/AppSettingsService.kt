@@ -58,6 +58,11 @@ class AppSettingsService(
         row.tmdbApiKey = mergeSecret(body.tmdbApiKey, row.tmdbApiKey)
         row.tmdbBaseUrl = trimUrl(body.tmdbBaseUrl, "TMDB API 地址")
         row.tmdbImageBaseUrl = trimUrl(body.tmdbImageBaseUrl, "TMDB 图片地址")
+        row.tmdbPosterSize = trimImageSize(body.tmdbPosterSize, "海报尺寸")
+        row.tmdbBackdropSize = trimImageSize(body.tmdbBackdropSize, "背景尺寸")
+        row.tmdbStillSize = trimImageSize(body.tmdbStillSize, "剧照尺寸")
+        row.tmdbProfileSize = trimImageSize(body.tmdbProfileSize, "头像尺寸")
+        row.tmdbLogoSize = trimImageSize(body.tmdbLogoSize, "Logo 尺寸")
         row.tmdbLanguage = body.tmdbLanguage.trim()
         row.tmdbSearchLanguage = body.tmdbSearchLanguage.trim()
         row.tmdbRequestsPerSecond = body.tmdbRequestsPerSecond
@@ -94,10 +99,23 @@ class AppSettingsService(
         return url
     }
 
+    private fun trimImageSize(raw: String, label: String): String {
+        val size = raw.trim()
+        if (!IMAGE_SIZE.matches(size)) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "$label 格式无效，应为 original / w数字 / h数字")
+        }
+        return size
+    }
+
     private fun toRuntime(row: AppSettings) = RuntimeSettings(
         tmdbApiKey = row.tmdbApiKey.orEmpty(),
         tmdbBaseUrl = row.tmdbBaseUrl,
         tmdbImageBaseUrl = row.tmdbImageBaseUrl,
+        tmdbPosterSize = row.tmdbPosterSize,
+        tmdbBackdropSize = row.tmdbBackdropSize,
+        tmdbStillSize = row.tmdbStillSize,
+        tmdbProfileSize = row.tmdbProfileSize,
+        tmdbLogoSize = row.tmdbLogoSize,
         tmdbLanguage = row.tmdbLanguage,
         tmdbSearchLanguage = row.tmdbSearchLanguage,
         tmdbRequestsPerSecond = row.tmdbRequestsPerSecond,
@@ -124,6 +142,11 @@ class AppSettingsService(
         tmdbApiKeyConfigured = settings.tmdbConfigured(),
         tmdbBaseUrl = settings.tmdbBaseUrl,
         tmdbImageBaseUrl = settings.tmdbImageBaseUrl,
+        tmdbPosterSize = settings.tmdbPosterSize,
+        tmdbBackdropSize = settings.tmdbBackdropSize,
+        tmdbStillSize = settings.tmdbStillSize,
+        tmdbProfileSize = settings.tmdbProfileSize,
+        tmdbLogoSize = settings.tmdbLogoSize,
         tmdbLanguage = settings.tmdbLanguage,
         tmdbSearchLanguage = settings.tmdbSearchLanguage,
         tmdbRequestsPerSecond = settings.tmdbRequestsPerSecond,
@@ -148,5 +171,6 @@ class AppSettingsService(
 
     companion object {
         private const val ROW_ID = 1L
+        private val IMAGE_SIZE = Regex("""^(original|[wh]\d+)$""", RegexOption.IGNORE_CASE)
     }
 }

@@ -215,10 +215,10 @@ open class LibraryQueryService(
             .map { (collectionId, members) ->
                 val poster = members.firstNotNullOfOrNull { member ->
                     arts[member.id].orEmpty().firstOrNull { it.kind == ArtworkKind.collection_poster }
-                        ?.let { imageUrl(it.remoteUrl) }
+                        ?.let { imageUrl(it.remoteUrl, it.kind) }
                 } ?: members.firstNotNullOfOrNull { member ->
                     arts[member.id].orEmpty().firstOrNull { it.kind == ArtworkKind.poster }
-                        ?.let { imageUrl(it.remoteUrl) }
+                        ?.let { imageUrl(it.remoteUrl, it.kind) }
                 }
                 val name = members.firstNotNullOfOrNull { it.collectionName?.trim()?.takeIf { value -> value.isNotEmpty() } }
                     ?: collectionId
@@ -275,8 +275,8 @@ open class LibraryQueryService(
                     overview = part.overview?.trim()?.takeIf { it.isNotEmpty() },
                     year = part.releaseDate?.year,
                     releaseDate = part.releaseDate?.toString(),
-                    posterUrl = imageUrl(part.posterUrl),
-                    backdropUrl = imageUrl(part.backdropUrl),
+                    posterUrl = imageUrl(part.posterUrl, ArtworkKind.poster),
+                    backdropUrl = imageUrl(part.backdropUrl, ArtworkKind.backdrop),
                     workId = workId,
                     hasLocalMedia = workId != null && workId in localMediaWorkIds,
                     rating = part.voteAverage,
@@ -289,8 +289,8 @@ open class LibraryQueryService(
                 id = remote.id.toString(),
                 name = remote.name,
                 overview = remote.overview?.trim()?.takeIf { it.isNotEmpty() },
-                posterUrl = imageUrl(remote.posterUrl),
-                backdropUrl = imageUrl(remote.backdropUrl),
+                posterUrl = imageUrl(remote.posterUrl, ArtworkKind.poster),
+                backdropUrl = imageUrl(remote.backdropUrl, ArtworkKind.backdrop),
                 parts = parts,
                 localCount = parts.count { it.hasLocalMedia },
             )
@@ -573,7 +573,7 @@ open class LibraryQueryService(
                     originalTitle = row.originalTitle,
                     year = row.releaseYear,
                     releaseDate = row.releaseDate?.toString(),
-                    posterUrl = imageUrl(row.posterUrl),
+                    posterUrl = imageUrl(row.posterUrl, ArtworkKind.poster),
                     character = row.characterName,
                     job = row.jobName,
                     department = row.department,
@@ -590,7 +590,7 @@ open class LibraryQueryService(
             birthday = person.birthday,
             deathday = person.deathday,
             placeOfBirth = person.placeOfBirth,
-            profileUrl = imageUrl(person.profileUrl),
+            profileUrl = profileImageUrl(person.profileUrl),
             knownForDepartment = person.knownForDepartment,
             alsoKnownAs = decodeAlsoKnownAs(person.alsoKnownAs),
             credits = creditViews,
@@ -655,7 +655,7 @@ open class LibraryQueryService(
             birthday = person.birthday,
             deathday = person.deathday,
             placeOfBirth = person.placeOfBirth,
-            profileUrl = imageUrl(person.profileUrl),
+            profileUrl = profileImageUrl(person.profileUrl),
             knownForDepartment = person.knownForDepartment,
             alsoKnownAs = decodeAlsoKnownAs(person.alsoKnownAs),
             credits = creditViews,
@@ -775,8 +775,8 @@ open class LibraryQueryService(
                 work.originalTitle,
                 preferred?.title ?: work.originalTitle,
                 work.releaseYear,
-                imageUrl(poster?.remoteUrl),
-                imageUrl(backdrop?.remoteUrl),
+                imageUrl(poster?.remoteUrl, ArtworkKind.poster),
+                imageUrl(backdrop?.remoteUrl, ArtworkKind.backdrop),
                 rating?.scoreValue,
                 rating?.votes,
                 genresByWork[id].orEmpty(),
@@ -866,7 +866,7 @@ open class LibraryQueryService(
                 person.provider.name,
                 person.providerPersonId,
                 person.name,
-                imageUrl(person.profileUrl),
+                profileImageUrl(person.profileUrl),
                 artworkViews(personArtworks[personId].orEmpty()),
             )
         }
@@ -875,7 +875,7 @@ open class LibraryQueryService(
         }
         val companyViews = workCompanies.findByWorkId(id).mapNotNull { link ->
             companies.findById(link.companyId).orElse(null)?.let {
-                CompanyView(it.externalId, it.name, it.originCountry, imageUrl(it.logoUrl), link.companyRole)
+                CompanyView(it.externalId, it.name, it.originCountry, imageUrl(it.logoUrl, ArtworkKind.logo), link.companyRole)
             }
         }
         return WorkView(
@@ -920,7 +920,7 @@ open class LibraryQueryService(
                     credit.person?.provider?.name ?: "",
                     credit.person?.providerPersonId ?: "",
                     credit.person?.name ?: "",
-                    imageUrl(credit.person?.profileUrl),
+                    profileImageUrl(credit.person?.profileUrl),
                     credit.department,
                     credit.jobName,
                     credit.characterName,
@@ -1055,7 +1055,7 @@ open class LibraryQueryService(
             ref.provider.name,
             ref.personId,
             ref.name,
-            imageUrl(ref.profileUrl),
+            profileImageUrl(ref.profileUrl),
             ref.department,
             ref.job,
             ref.character,
@@ -1074,7 +1074,7 @@ open class LibraryQueryService(
             merged += art
         }
         for (art in remote) {
-            val url = imageUrl(art.remoteUrl)?.trim().orEmpty()
+            val url = imageUrl(art.remoteUrl, art.kind)?.trim().orEmpty()
             if (url.isEmpty() || !seen.add(url)) continue
             merged += ArtworkView(art.provider.name, art.kind.name, art.locale, url)
         }
@@ -1147,10 +1147,24 @@ open class LibraryQueryService(
         artworkViews(artworks.findByOwnerTypeAndOwnerIdOrderByIdAsc(ownerType, ownerId))
 
     private fun artworkViews(rows: List<Artwork>) =
-        rows.map { ArtworkView(it.provider.name, it.kind.name, it.locale, imageUrl(it.remoteUrl) ?: it.remoteUrl) }
+        rows.map {
+            ArtworkView(
+                it.provider.name,
+                it.kind.name,
+                it.locale,
+                imageUrl(it.remoteUrl, it.kind) ?: it.remoteUrl,
+            )
+        }
 
-    private fun imageUrl(stored: String?): String? =
-        TmdbImageUrls.resolve(stored, appSettings.current().tmdbImageBaseUrl)
+    private fun profileImageUrl(stored: String?): String? {
+        val settings = appSettings.current()
+        return TmdbImageUrls.resolve(stored, settings.tmdbImageBaseUrl, settings.tmdbProfileSize)
+    }
+
+    private fun imageUrl(stored: String?, kind: ArtworkKind): String? {
+        val settings = appSettings.current()
+        return TmdbImageUrls.resolve(stored, settings.tmdbImageBaseUrl, settings.tmdbSize(kind))
+    }
 
     private fun maybeHydrateSeasonEpisodes(workId: Long, season: Season) {
         val seasonId = requireNotNull(season.id)

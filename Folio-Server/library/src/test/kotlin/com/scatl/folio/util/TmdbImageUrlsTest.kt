@@ -32,6 +32,17 @@ class TmdbImageUrlsTest {
     }
 
     @Test
+    fun rewritesWsrvBaseWithSize() {
+        val stored = "https://image.tmdb.org/t/p/original/abc123.jpg"
+        val resolved = TmdbImageUrls.resolve(
+            stored,
+            "https://wsrv.nl/?url=https://image.tmdb.org/t/p/original",
+            size = "w500",
+        )
+        assertEquals("https://wsrv.nl/?url=https://image.tmdb.org/t/p/w500/abc123.jpg", resolved)
+    }
+
+    @Test
     fun leavesNonTmdbUrlsAlone() {
         val stored = "https://artworks.thetvdb.com/banners/posters/123.jpg"
         assertEquals(stored, TmdbImageUrls.resolve(stored, "https://cdn.example.com/t/p/original"))

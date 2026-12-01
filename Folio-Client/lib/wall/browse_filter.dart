@@ -1,11 +1,9 @@
-import 'dart:math' as math;
-
 import 'package:material_ui/material_ui.dart';
 import 'package:folio/api/api_path.dart';
 import 'package:folio/api/entity/models.dart';
 import 'package:folio/http/api_client.dart';
 import 'package:folio/theme/folio_theme.dart';
-import 'package:folio/widget/dialog/blur_dialog_scaffold.dart';
+import 'package:folio/widget/dialog/select_dialog.dart';
 import 'package:folio/widget/sheet/blur_modal_bottom_sheet.dart';
 
 class FacetOption {
@@ -494,87 +492,14 @@ class _BrowseSheetState extends State<_BrowseSheet> {
   }
 
   Future<List<String>?> _pickMany(String title, List<(String, String)> items, List<String> current) {
-    final picked = List<String>.from(current);
-    return showFolioDialog<List<String>>(
-      context: context,
-      builder: (ctx, animation) {
-        final maxHeight = math.min(480.0, MediaQuery.sizeOf(ctx).height * 0.7);
-        final width = math.min(300.0, MediaQuery.sizeOf(ctx).width - 48);
-        return StatefulBuilder(
-          builder: (context, setLocal) {
-            return BlurDialogScaffold(
-              animation: animation,
-              onBarrierTap: () => Navigator.of(ctx).pop(),
-              panelConstraints: BoxConstraints.tightFor(width: width),
-              panelPadding: const EdgeInsets.fromLTRB(8, 12, 8, 8),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(maxHeight: maxHeight),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Padding(
-                            padding: const EdgeInsets.only(left: 16),
-                            child: Text(title, style: folioDisplay(size: 20)),
-                          ),
-                        ),
-                        TextButton(
-                          onPressed: () => Navigator.of(ctx).pop(List<String>.from(picked)),
-                          child: const Text('完成'),
-                        ),
-                      ],
-                    ),
-                    Flexible(
-                      child: ListView.builder(
-                        padding: EdgeInsets.zero,
-                        shrinkWrap: true,
-                        itemCount: items.length + 1,
-                        itemBuilder: (context, index) {
-                          if (index == 0) {
-                            final selected = picked.isEmpty;
-                            return ListTile(
-                              dense: true,
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-                              leading: _FolioCheck(checked: selected),
-                              title: Text('不限', style: TextStyle(color: selected ? FolioColors.copper : FolioColors.ink)),
-                              onTap: () => Navigator.of(ctx).pop(<String>[]),
-                            );
-                          }
-                          final item = items[index - 1];
-                          final selected = picked.contains(item.$1);
-                          return ListTile(
-                            dense: true,
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-                            leading: _FolioCheck(checked: selected),
-                            title: Text(
-                              item.$2,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(color: selected ? FolioColors.copper : FolioColors.ink),
-                            ),
-                            onTap: () {
-                              setLocal(() {
-                                if (selected) {
-                                  picked.remove(item.$1);
-                                } else {
-                                  picked.add(item.$1);
-                                }
-                              });
-                            },
-                          );
-                        },
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        );
-      },
+    return FolioSelectDialog.showMulti<String>(
+      context,
+      title: title,
+      selected: current,
+      clearLabel: '不限',
+      options: [
+        for (final item in items) FolioSelectOption(value: item.$1, label: item.$2),
+      ],
     );
   }
 
@@ -607,53 +532,13 @@ class _BrowseSheetState extends State<_BrowseSheet> {
   }
 
   Future<String?> _pickOption(String title, List<(String, String)> items, String current) {
-    return showFolioDialog<String>(
-      context: context,
-      builder: (ctx, animation) {
-        final maxHeight = math.min(480.0, MediaQuery.sizeOf(ctx).height * 0.7);
-        final width = math.min(300.0, MediaQuery.sizeOf(ctx).width - 48);
-        return BlurDialogScaffold(
-          animation: animation,
-          onBarrierTap: () => Navigator.of(ctx).pop(),
-          panelConstraints: BoxConstraints.tightFor(width: width),
-          panelPadding: const EdgeInsets.fromLTRB(8, 18, 8, 8),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxHeight: maxHeight),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 2),
-                  child: Text(title, style: folioDisplay(size: 20)),
-                ),
-                Flexible(
-                  child: ListView.builder(
-                    padding: EdgeInsets.zero,
-                    shrinkWrap: true,
-                    itemCount: items.length,
-                    itemBuilder: (context, index) {
-                      final item = items[index];
-                      final selected = item.$1 == current;
-                      return ListTile(
-                        dense: true,
-                        title: Text(
-                          item.$2,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(color: selected ? FolioColors.copper : FolioColors.ink),
-                        ),
-                        trailing: selected ? const Icon(Icons.check, color: FolioColors.copper, size: 20) : null,
-                        onTap: () => Navigator.of(ctx).pop(item.$1),
-                      );
-                    },
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
+    return FolioSelectDialog.show<String>(
+      context,
+      title: title,
+      selected: current,
+      options: [
+        for (final item in items) FolioSelectOption(value: item.$1, label: item.$2),
+      ],
     );
   }
 
@@ -679,65 +564,3 @@ List<String> _strings(dynamic raw) {
   return raw.map((item) => item.toString()).where((item) => item.isNotEmpty).toList();
 }
 
-class _FolioCheck extends StatelessWidget {
-  const _FolioCheck({required this.checked});
-
-  final bool checked;
-
-  @override
-  Widget build(BuildContext context) {
-    return TweenAnimationBuilder<double>(
-      tween: Tween(end: checked ? 1 : 0),
-      duration: const Duration(milliseconds: 220),
-      curve: Curves.easeOutBack,
-      builder: (context, t, _) {
-        final amount = t.clamp(0.0, 1.0);
-        final fill = Color.lerp(Colors.transparent, FolioColors.copper, amount)!;
-        final border = Color.lerp(FolioColors.lineStrong, FolioColors.copper, amount)!;
-        final scale = 0.86 + 0.14 * t.clamp(0.0, 1.12);
-        return Transform.scale(
-          scale: scale,
-          child: Container(
-            width: 20,
-            height: 20,
-            decoration: BoxDecoration(
-              color: fill,
-              borderRadius: BorderRadius.circular(6),
-              border: Border.all(color: border, width: 1.5),
-            ),
-            child: CustomPaint(
-              painter: _CheckPainter(amount, const Color(0xFF1A1208)),
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
-class _CheckPainter extends CustomPainter {
-  const _CheckPainter(this.t, this.color);
-
-  final double t;
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (t <= 0) return;
-    final path = Path()
-      ..moveTo(size.width * 0.24, size.height * 0.52)
-      ..lineTo(size.width * 0.43, size.height * 0.7)
-      ..lineTo(size.width * 0.76, size.height * 0.34);
-    final metric = path.computeMetrics().first;
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-    canvas.drawPath(metric.extractPath(0, metric.length * t), paint);
-  }
-
-  @override
-  bool shouldRepaint(covariant _CheckPainter oldDelegate) => oldDelegate.t != t || oldDelegate.color != color;
-}

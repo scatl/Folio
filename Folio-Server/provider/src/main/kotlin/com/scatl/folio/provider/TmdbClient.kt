@@ -21,6 +21,25 @@ class TmdbClient(
 
     fun configured(): Boolean = settings.tmdbConfigured()
 
+    /** TMDB `/configuration` 图片尺寸；未配置或失败时返回 null。 */
+    fun configurationImageSizes(): TmdbImageSizeLists? {
+        if (!configured()) return null
+        return try {
+            val root = getObject("图片配置", "/configuration", emptyMap())
+            val images = JsonBodies.map(root["images"])
+            TmdbImageSizeLists(
+                poster = sizeList(images["poster_sizes"]),
+                backdrop = sizeList(images["backdrop_sizes"]),
+                still = sizeList(images["still_sizes"]),
+                profile = sizeList(images["profile_sizes"]),
+                logo = sizeList(images["logo_sizes"]),
+            ).takeIf { it.poster.isNotEmpty() }
+        } catch (ex: RuntimeException) {
+            log.warn("拉取 TMDB 图片尺寸失败: {}", ex.message)
+            null
+        }
+    }
+
     fun searchMovies(query: String, year: Int?, language: String? = null): List<MediaHit> {
         val root = getObject(
             "搜索电影",
@@ -791,6 +810,14 @@ class TmdbClient(
 
     private fun image(path: String?): String? = TmdbImageUrls.store(path)
 
+    private fun sizeList(value: Any?): List<String> {
+        val list = value as? List<*> ?: return emptyList()
+        return list.mapNotNull { item ->
+            val text = item?.toString()?.trim().orEmpty()
+            text.takeIf { it.isNotEmpty() }
+        }
+    }
+
     private fun firstInteger(value: Any?): Int? {
         val list = value as? List<*> ?: return null
         return list.filterIsInstance<Number>().firstOrNull()?.toInt()
@@ -809,3 +836,11 @@ class TmdbClient(
             if (value.isNullOrBlank()) "" else value.removeSuffix("/")
     }
 }
+
+data class TmdbImageSizeLists(
+    val poster: List<String>,
+    val backdrop: List<String>,
+    val still: List<String>,
+    val profile: List<String>,
+    val logo: List<String>,
+)

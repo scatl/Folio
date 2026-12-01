@@ -19,6 +19,7 @@ class SettingsViewModel extends Notifier<SettingsUiState> {
   final tvdbKey = TextEditingController();
   final tvdbPin = TextEditingController();
   final fields = <String, TextEditingController>{};
+  var _fetchingImageSizes = false;
 
   @override
   SettingsUiState build() {
@@ -58,6 +59,67 @@ class SettingsViewModel extends Notifier<SettingsUiState> {
 
   void setWatchEnabled(bool value) => state = state.copyWith(watchEnabled: value);
 
+  void setImageSize(String kind, String size) {
+    state = switch (kind) {
+      'poster' => state.copyWith(tmdbPosterSize: size),
+      'backdrop' => state.copyWith(tmdbBackdropSize: size),
+      'still' => state.copyWith(tmdbStillSize: size),
+      'profile' => state.copyWith(tmdbProfileSize: size),
+      'logo' => state.copyWith(tmdbLogoSize: size),
+      _ => state,
+    };
+  }
+
+  String imageSizeValue(String kind) => switch (kind) {
+        'poster' => state.tmdbPosterSize,
+        'backdrop' => state.tmdbBackdropSize,
+        'still' => state.tmdbStillSize,
+        'profile' => state.tmdbProfileSize,
+        'logo' => state.tmdbLogoSize,
+        _ => '',
+      };
+
+  static const fallbackImageSizes = TmdbImageSizes(
+    source: 'fallback',
+    poster: ['w92', 'w154', 'w185', 'w342', 'w500', 'w780', 'original'],
+    backdrop: ['w300', 'w780', 'w1280', 'original'],
+    still: ['w92', 'w185', 'w300', 'original'],
+    profile: ['w45', 'w185', 'h632', 'original'],
+    logo: ['w45', 'w92', 'w154', 'w185', 'w300', 'w500', 'original'],
+  );
+
+  List<String> sizeOptions(String kind) {
+    final current = imageSizeValue(kind);
+    final base = (state.imageSizes ?? fallbackImageSizes).forKind(kind);
+    if (current.isEmpty || base.contains(current)) return base;
+    return [current, ...base];
+  }
+
+  bool isOrphanSize(String kind) {
+    final current = imageSizeValue(kind);
+    final base = (state.imageSizes ?? fallbackImageSizes).forKind(kind);
+    return current.isNotEmpty && !base.contains(current);
+  }
+
+  Future<void> ensureImageSizeOptions() async {
+    if (state.imageSizes != null || _fetchingImageSizes) return;
+    _fetchingImageSizes = true;
+    state = state.copyWith(imageSizesLoading: true);
+    try {
+      final data = await ref.read(apiClientProvider).get(
+            ApiPath.tmdbImageSizes,
+            parser: jsonParser(TmdbImageSizes.fromJson),
+          );
+      if (!ref.mounted) return;
+      state = state.copyWith(imageSizes: data, imageSizesLoading: false);
+    } on ApiFailure {
+      if (!ref.mounted) return;
+      state = state.copyWith(imageSizes: fallbackImageSizes, imageSizesLoading: false);
+    } finally {
+      _fetchingImageSizes = false;
+    }
+  }
+
   Future<void> load() async {
     state = state.copyWith(loading: true, error: null);
     try {
@@ -96,6 +158,11 @@ class SettingsViewModel extends Notifier<SettingsUiState> {
     state = state.copyWith(
       watchEnabled: data.watchEnabled,
       snapshot: data,
+      tmdbPosterSize: data.tmdbPosterSize,
+      tmdbBackdropSize: data.tmdbBackdropSize,
+      tmdbStillSize: data.tmdbStillSize,
+      tmdbProfileSize: data.tmdbProfileSize,
+      tmdbLogoSize: data.tmdbLogoSize,
     );
   }
 
@@ -110,6 +177,11 @@ class SettingsViewModel extends Notifier<SettingsUiState> {
         'tmdbApiKey': _secret(tmdbKey.text, snapshot.tmdbApiKeyConfigured),
         'tmdbBaseUrl': fields['tmdbBaseUrl']!.text,
         'tmdbImageBaseUrl': fields['tmdbImageBaseUrl']!.text,
+        'tmdbPosterSize': state.tmdbPosterSize,
+        'tmdbBackdropSize': state.tmdbBackdropSize,
+        'tmdbStillSize': state.tmdbStillSize,
+        'tmdbProfileSize': state.tmdbProfileSize,
+        'tmdbLogoSize': state.tmdbLogoSize,
         'tmdbLanguage': fields['tmdbLanguage']!.text,
         'tmdbSearchLanguage': fields['tmdbSearchLanguage']!.text,
         'tmdbRequestsPerSecond': _double('tmdbRequestsPerSecond'),
