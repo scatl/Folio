@@ -390,7 +390,12 @@ onUnmounted(() => {
   aspect-ratio: auto;
   min-height: 96px;
   padding: 1rem 1.1rem;
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(242, 239, 232, 0.04);
+}
+
+.kind-logo .art-frame :deep(.poster-media),
+.kind-logo .art-frame :deep(.poster-placeholder) {
+  background: transparent;
 }
 
 .kind-logo .art-frame :deep(.poster-media-img) {
@@ -436,7 +441,7 @@ onUnmounted(() => {
 .kind-logo .view-all-frame {
   aspect-ratio: auto;
   min-height: 96px;
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(242, 239, 232, 0.04);
   color: var(--copper);
 }
 
@@ -446,7 +451,7 @@ onUnmounted(() => {
 }
 
 .kind-logo .view-all:hover .view-all-frame {
-  background: rgba(255, 255, 255, 0.16);
+  background: rgba(242, 239, 232, 0.08);
 }
 
 .view-all strong {

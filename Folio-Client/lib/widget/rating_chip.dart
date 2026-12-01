@@ -5,15 +5,19 @@ import 'package:folio/theme/folio_theme.dart';
 
 /// 与作品详情页一致的评分胶囊。
 class RatingChip extends StatelessWidget {
-  const RatingChip({super.key, required this.rating});
+  const RatingChip({super.key, required this.rating, this.compact = false});
 
   final WorkRating rating;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
     final logo = rating.logoAsset;
+    final pad = compact ? 5.0 : 8.0;
+    final font = compact ? 10.0 : 12.0;
+    final gap = compact ? 3.0 : 5.0;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      padding: EdgeInsets.symmetric(horizontal: pad, vertical: compact ? 2 : 4),
       decoration: BoxDecoration(
         color: const Color(0x0AFFFFFF),
         borderRadius: BorderRadius.circular(999),
@@ -23,19 +27,19 @@ class RatingChip extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (logo != null) ...[
-            _ProviderLogo(asset: logo),
-            const SizedBox(width: 5),
+            _ProviderLogo(asset: logo, height: compact ? 10 : 14),
+            SizedBox(width: gap),
           ] else
             Padding(
-              padding: const EdgeInsets.only(right: 5),
+              padding: EdgeInsets.only(right: gap),
               child: Text(
                 rating.label,
-                style: const TextStyle(fontSize: 12, color: FolioColors.inkMuted),
+                style: TextStyle(fontSize: font, color: FolioColors.inkMuted),
               ),
             ),
           Text(
             rating.display,
-            style: const TextStyle(fontSize: 12, color: FolioColors.ink),
+            style: TextStyle(fontSize: font, color: FolioColors.ink),
           ),
         ],
       ),
@@ -44,15 +48,16 @@ class RatingChip extends StatelessWidget {
 }
 
 class _ProviderLogo extends StatelessWidget {
-  const _ProviderLogo({required this.asset});
+  const _ProviderLogo({required this.asset, required this.height});
 
   final String asset;
+  final double height;
 
   @override
   Widget build(BuildContext context) {
     if (asset.endsWith('.svg')) {
-      return SvgPicture.asset(asset, height: 14);
+      return SvgPicture.asset(asset, height: height);
     }
-    return Image.asset(asset, height: 14);
+    return Image.asset(asset, height: height);
   }
 }
