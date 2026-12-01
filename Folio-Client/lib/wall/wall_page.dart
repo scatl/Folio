@@ -369,9 +369,7 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
   Widget _appBar(WallPageUiState ui, WallPageViewModel vm) {
     // 以实际列表为准；加载中且列表仍空时不算「有资料库」，避免重试时右侧按钮闪现。
     final hasLibraries = ui.libraries.isNotEmpty;
-    final title = _isHome
-        ? (!hasLibraries && !ui.librariesLoading && ui.error == null ? '还没有资料库' : 'Folio')
-        : (ui.library?.name ?? 'Folio');
+    final title = _isHome ? '首页' : (ui.library?.name ?? 'Folio');
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
       child: SizedBox(
@@ -532,19 +530,9 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (admin && ui.tmdbConfigured == false) ...[
+          if (admin && ui.tmdbConfigured == false && !noLibraries) ...[
             const SizedBox(height: 8),
             _setupCard(),
-          ] else if (_isHome && noLibraries && ui.error == null && admin) ...[
-            const SizedBox(height: 16),
-            FilledButton(
-              onPressed: _createLibrary,
-              style: FilledButton.styleFrom(backgroundColor: FolioColors.copper, foregroundColor: const Color(0xFF1A1208)),
-              child: const Text('新建资料库'),
-            ),
-          ] else if (_isHome && noLibraries && ui.error == null) ...[
-            const SizedBox(height: 16),
-            const Text('还没有资料库。请管理员创建。', style: TextStyle(color: FolioColors.inkMuted, height: 1.4)),
           ],
           if (_showHeaderStatus(ui, noLibraries)) ...[
             const SizedBox(height: 12),
@@ -751,6 +739,7 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
 
   Widget _homePanel(WallPageUiState ui, WallPageViewModel vm) {
     final homeError = ui.libraries.isEmpty && ui.recent.isEmpty && ui.error != null;
+    final noLibraries = ui.homeLibrariesOk && ui.libraries.isEmpty && ui.error == null;
     return RefreshIndicator(
       key: const ValueKey('home-refresh'),
       color: FolioColors.copper,
@@ -760,7 +749,6 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
         controller: _homeScroll,
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
-          SliverToBoxAdapter(child: _header(ui, vm)),
           if (_homeBooting(ui))
             const SliverFillRemaining(
               hasScrollBody: false,
@@ -778,13 +766,40 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
                 ),
               ),
             )
+          else if (noLibraries)
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: Center(child: _noLibrariesHint(ui)),
+            )
           else ...[
+            SliverToBoxAdapter(child: _header(ui, vm)),
             SliverToBoxAdapter(child: _homeBody(ui)),
             const SliverToBoxAdapter(child: SizedBox(height: 28)),
           ],
         ],
       ),
     );
+  }
+
+  Widget _noLibrariesHint(WallPageUiState ui) {
+    final admin = ref.watch(sessionProvider.select((session) => session.isAdmin));
+    if (admin && ui.tmdbConfigured == false) {
+      return EmptyHint(
+        title: '先配置 TMDB API Key',
+        body: '只有 TMDB 用来搜索和建档。没有 Key 时无法刮削新的作品。',
+        action: EmptyHintAction(
+          label: '去配置',
+          onPressed: () => context.push('/settings/source?from=library'),
+        ),
+      );
+    }
+    if (admin) {
+      return EmptyHint(
+        title: '还没有资料库',
+        action: EmptyHintAction(label: '新建资料库', onPressed: _createLibrary),
+      );
+    }
+    return const EmptyHint(title: '还没有资料库', body: '请管理员创建。');
   }
 
   Widget _seriesLibrary(WallPageUiState ui, WallPageViewModel vm) {

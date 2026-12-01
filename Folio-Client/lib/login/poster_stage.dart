@@ -78,38 +78,33 @@ class _PosterStageState extends State<_PosterStage>
           return AnimatedBuilder(
             animation: Listenable.merge([_clock, _fadeIn]),
             builder: (context, _) {
+              // 清晰海报墙，略降透明度，靠上层渐变保可读性
               return Opacity(
-                opacity: 0.35 + 0.65 * _fadeIn.value,
-                child: ImageFiltered(
-                  imageFilter: ImageFilter.blur(
-                    sigmaX: 1.2 * (1 - _fadeIn.value),
-                    sigmaY: 1.2 * (1 - _fadeIn.value),
-                  ),
-                  child: OverflowBox(
-                    alignment: Alignment.center,
-                    minWidth: wallWidth,
-                    maxWidth: wallWidth,
-                    minHeight: wallHeight,
-                    maxHeight: wallHeight,
-                    child: Transform.rotate(
-                      angle: -6 * math.pi / 180,
-                      child: Transform.scale(
-                        scale: _clock.breath,
-                        child: Column(
-                          children: List.generate(_rowCount, (row) {
-                            return Expanded(
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(vertical: 4),
-                                child: _PosterRow(
-                                  urls: widget.urls,
-                                  row: row,
-                                  clock: _clock,
-                                  reverse: row.isOdd,
-                                ),
+                opacity: 0.34 + 0.32 * _fadeIn.value,
+                child: OverflowBox(
+                  alignment: Alignment.center,
+                  minWidth: wallWidth,
+                  maxWidth: wallWidth,
+                  minHeight: wallHeight,
+                  maxHeight: wallHeight,
+                  child: Transform.rotate(
+                    angle: -6 * math.pi / 180,
+                    child: Transform.scale(
+                      scale: _clock.breath,
+                      child: Column(
+                        children: List.generate(_rowCount, (row) {
+                          return Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 4),
+                              child: _PosterRow(
+                                urls: widget.urls,
+                                row: row,
+                                clock: _clock,
+                                reverse: row.isOdd,
                               ),
-                            );
-                          }),
-                        ),
+                            ),
+                          );
+                        }),
                       ),
                     ),
                   ),

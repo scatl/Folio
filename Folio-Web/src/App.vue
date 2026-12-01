@@ -2,7 +2,8 @@
 import { onBeforeUnmount, ref, watch } from 'vue'
 import { RouterView, useRoute, useRouter } from 'vue-router'
 import { subscribeScrapeEvents } from './api/events'
-import { currentUser, sessionEpoch } from './auth/session'
+import { currentDeviceId } from './auth/deviceIdentity'
+import { clearSession, currentUser, sessionEpoch } from './auth/session'
 import ConfirmDialog from './components/ConfirmDialog.vue'
 
 const route = useRoute()
@@ -52,31 +53,45 @@ function finishBatch() {
   }, 6000)
 }
 
-function start() {
+function onDeviceRevoked(payload: { userId: number; deviceId: string }) {
+  const localId = currentDeviceId()
+  if (!localId || payload.deviceId !== localId) return
+  clearSession()
+  if (router.currentRoute.value.name !== 'login') {
+    void router.replace({ name: 'login' })
+  }
+}
+
+function start(adminNotice: boolean) {
   if (unsubscribe) return
   unsubscribe = subscribeScrapeEvents({
-    onStats: (stats) => {
-      if (stats.active > 0) {
-        if (settleTimer != null) {
-          window.clearTimeout(settleTimer)
-          settleTimer = null
+    onDeviceRevoked,
+    onStats: adminNotice
+      ? (stats) => {
+          if (stats.active > 0) {
+            if (settleTimer != null) {
+              window.clearTimeout(settleTimer)
+              settleTimer = null
+            }
+            if (!batchOpen) {
+              batchOpen = true
+              resetBatch()
+            }
+            return
+          }
+          if (!batchOpen) return
+          if (settleTimer != null) window.clearTimeout(settleTimer)
+          settleTimer = window.setTimeout(finishBatch, 400)
         }
-        if (!batchOpen) {
-          batchOpen = true
-          resetBatch()
+      : undefined,
+    onDone: adminNotice
+      ? (job) => {
+          if (!batchOpen || seen.has(job.id)) return
+          seen.add(job.id)
+          if (job.matchStatus === 'needs_review') batchReview += 1
+          else if (job.matchStatus === 'failed' || job.status === 'failed') batchFailed += 1
         }
-        return
-      }
-      if (!batchOpen) return
-      if (settleTimer != null) window.clearTimeout(settleTimer)
-      settleTimer = window.setTimeout(finishBatch, 400)
-    },
-    onDone: (job) => {
-      if (!batchOpen || seen.has(job.id)) return
-      seen.add(job.id)
-      if (job.matchStatus === 'needs_review') batchReview += 1
-      else if (job.matchStatus === 'failed' || job.status === 'failed') batchFailed += 1
-    },
+      : undefined,
   })
 }
 
@@ -93,10 +108,12 @@ function stop() {
 }
 
 watch(
-  () => route.name,
-  (name) => {
-    if (name && name !== 'login' && currentUser.value?.role === 'ADMIN') start()
-    else stop()
+  () => [route.name, currentUser.value?.id, currentUser.value?.role] as const,
+  ([name, userId, role]) => {
+    stop()
+    if (name && name !== 'login' && userId != null) {
+      start(role === 'ADMIN')
+    }
   },
   { immediate: true },
 )

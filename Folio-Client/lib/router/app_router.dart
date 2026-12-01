@@ -3,7 +3,10 @@ import 'package:folio/login/login_page.dart';
 import 'package:folio/logs/logs_page.dart';
 import 'package:folio/router/router_path.dart';
 import 'package:folio/session/session_view_model.dart';
+import 'package:folio/settings/account_security_hub_page.dart';
 import 'package:folio/settings/account_settings_page.dart';
+import 'package:folio/settings/devices_page.dart';
+import 'package:folio/settings/login_logs_page.dart';
 import 'package:folio/settings/settings_hub_page.dart';
 import 'package:folio/settings/settings_page.dart';
 import 'package:folio/tasks/manual_match_page.dart';
@@ -47,7 +50,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             location.contains('/match')) {
           return RouterPath.home;
         }
-        if (location.startsWith('/settings/') && location != '/settings/account') {
+        if (location.startsWith('/settings/') &&
+            location != '/settings/account' &&
+            !location.startsWith('/settings/account/')) {
           return RouterPath.settings;
         }
       }
@@ -80,7 +85,21 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         routes: [
           GoRoute(
             path: 'account',
-            builder: (context, state) => const AccountSettingsPage(),
+            builder: (context, state) => const AccountSecurityHubPage(),
+            routes: [
+              GoRoute(
+                path: 'users',
+                builder: (context, state) => const AccountSettingsPage(),
+              ),
+              GoRoute(
+                path: 'devices',
+                builder: (context, state) => const DevicesPage(),
+              ),
+              GoRoute(
+                path: 'login-logs',
+                builder: (context, state) => const LoginLogsPage(),
+              ),
+            ],
           ),
           GoRoute(
             path: 'source',

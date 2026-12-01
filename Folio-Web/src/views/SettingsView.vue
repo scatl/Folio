@@ -1,8 +1,20 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { createUser, deleteUser, getSettings, listLibraries, listUsers, updateSettings, updateUser } from '../api/client'
-import type { AppSettings, AuthUser, MediaLibrary } from '../api/types'
+import {
+  createUser,
+  deleteUser,
+  getSettings,
+  listAllLoginLogs,
+  listLibraries,
+  listMyDevices,
+  listMyLoginLogs,
+  listUsers,
+  revokeMyDevice,
+  updateSettings,
+  updateUser,
+} from '../api/client'
+import type { AppSettings, AuthDevice, AuthLoginLog, AuthUser, MediaLibrary } from '../api/types'
 import { changeAccount, currentUser, loadSession, signOut } from '../auth/session'
 import FolioCheck from '../components/FolioCheck.vue'
 import { confirmDialog } from '../lib/confirm'
@@ -36,13 +48,8 @@ const section = ref<'account' | 'source' | 'playback' | 'match' | 'worker' | 'ad
 
 const users = ref<AuthUser[]>([])
 const usersLoading = ref(false)
-const userTab = ref<'ADMIN' | 'USER'>('ADMIN')
 const adminUsers = computed(() => users.value.filter((user) => user.role === 'ADMIN'))
 const memberUsers = computed(() => users.value.filter((user) => user.role !== 'ADMIN'))
-const visibleUsers = computed(() => {
-  if (!isAdmin.value) return users.value
-  return userTab.value === 'ADMIN' ? adminUsers.value : memberUsers.value
-})
 const allLibraries = ref<MediaLibrary[]>([])
 const editorOpen = ref(false)
 const editorMode = ref<'create' | 'edit' | 'libraries'>('edit')
@@ -83,7 +90,7 @@ const form = reactive({
 })
 
 const allNav = [
-  { id: 'account' as const, label: '账号' },
+  { id: 'account' as const, label: '账号与安全' },
   { id: 'source' as const, label: '元数据源' },
   { id: 'playback' as const, label: '播放' },
   { id: 'match' as const, label: '匹配与扫描' },
@@ -91,9 +98,123 @@ const allNav = [
   { id: 'advanced' as const, label: '高级' },
 ]
 const nav = computed(() => (isAdmin.value ? allNav : allNav.filter((item) => item.id === 'account')))
+const accountPanel = ref<'users' | 'devices' | 'login-logs'>('users')
+const devices = ref<AuthDevice[]>([])
+const devicesLoading = ref(false)
+const devicesError = ref<string | null>(null)
+const loginLogs = ref<AuthLoginLog[]>([])
+const loginLogsLoading = ref(false)
+const loginLogsError = ref<string | null>(null)
+const loginLogsPage = ref(0)
+const loginLogsTotalPages = ref(1)
+const loginLogsAdminAll = ref(false)
+const loginLogsUsername = ref('')
+/** '' = 全部，'true' / 'false' = 成功 / 失败 */
+const loginLogsSuccess = ref<'' | 'true' | 'false'>('')
+
+function loginLogsSuccessParam(): boolean | undefined {
+  if (loginLogsSuccess.value === 'true') return true
+  if (loginLogsSuccess.value === 'false') return false
+  return undefined
+}
 const activeAdminCount = computed(
   () => users.value.filter((user) => user.role === 'ADMIN' && !user.disabled).length,
 )
+
+function platformLabel(platform: string) {
+  const value = platform.trim().toLowerCase()
+  if (value === 'web') return 'Web'
+  if (value === 'android' || value.startsWith('android ')) {
+    const version = value.slice('android'.length).trim()
+    return version ? `Android ${version}` : 'Android'
+  }
+  if (value === 'ios' || value.startsWith('ios ')) {
+    const version = value.slice('ios'.length).trim()
+    return version ? `iOS ${version}` : 'iOS'
+  }
+  return '未知平台'
+}
+
+function formatLastSeen(raw: string) {
+  const time = new Date(raw)
+  if (Number.isNaN(time.getTime())) return '未知'
+  const delta = Date.now() - time.getTime()
+  const minutes = Math.floor(delta / 60_000)
+  if (minutes < 1) return '刚刚活跃'
+  if (minutes < 60) return `${minutes} 分钟前活跃`
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) return `${hours} 小时前活跃`
+  const days = Math.floor(hours / 24)
+  if (days < 7) return `${days} 天前活跃`
+  const two = (n: number) => String(n).padStart(2, '0')
+  return `${time.getFullYear()}-${two(time.getMonth() + 1)}-${two(time.getDate())} ${two(time.getHours())}:${two(time.getMinutes())}`
+}
+
+function formatLogTime(raw: string) {
+  const time = new Date(raw)
+  if (Number.isNaN(time.getTime())) return raw
+  const two = (n: number) => String(n).padStart(2, '0')
+  return `${time.getFullYear()}-${two(time.getMonth() + 1)}-${two(time.getDate())} ${two(time.getHours())}:${two(time.getMinutes())}:${two(time.getSeconds())}`
+}
+
+async function loadDevices() {
+  devicesLoading.value = true
+  devicesError.value = null
+  try {
+    devices.value = (await listMyDevices()).filter((item) => !item.revoked)
+  } catch (e) {
+    devicesError.value = e instanceof Error ? e.message : '加载设备失败'
+  } finally {
+    devicesLoading.value = false
+  }
+}
+
+async function revokeDevice(device: AuthDevice) {
+  const ok = await confirmDialog({
+    title: device.current ? '注销当前设备？' : `注销「${device.name}」？`,
+    message: device.current ? '注销后需要重新登录。' : '该设备上的登录会话会立即失效。',
+    confirmLabel: '注销',
+    danger: true,
+  })
+  if (!ok) return
+  try {
+    const result = await revokeMyDevice(device.id)
+    if (result.current) {
+      await signOut()
+      await router.push({ name: 'login' })
+      return
+    }
+    showToast('已注销该设备')
+    await loadDevices()
+  } catch (e) {
+    showToast(e instanceof Error ? e.message : '注销失败')
+  }
+}
+
+async function loadLoginLogs(page = 0, append = false) {
+  loginLogsLoading.value = true
+  loginLogsError.value = null
+  try {
+    const success = loginLogsSuccessParam()
+    const result =
+      isAdmin.value && loginLogsAdminAll.value
+        ? await listAllLoginLogs(page, 20, loginLogsUsername.value, success)
+        : await listMyLoginLogs(page, 20, success)
+    loginLogs.value = append ? [...loginLogs.value, ...result.items] : result.items
+    loginLogsPage.value = result.page
+    loginLogsTotalPages.value = result.totalPages
+  } catch (e) {
+    loginLogsError.value = e instanceof Error ? e.message : '加载登录记录失败'
+  } finally {
+    loginLogsLoading.value = false
+  }
+}
+
+async function openAccountPanel(panel: 'users' | 'devices' | 'login-logs') {
+  accountPanel.value = panel
+  if (panel === 'devices') await loadDevices()
+  if (panel === 'login-logs') await loadLoginLogs(0, false)
+}
 
 const statusText = computed(() => {
   if (loading.value) return '正在加载设置'
@@ -496,72 +617,227 @@ onMounted(async () => {
 
       <div class="pane">
         <section v-show="section === 'account'">
-          <div class="section-head">
-            <h2>用户</h2>
-            <button v-if="isAdmin" type="button" class="primary" @click="openCreate">新建用户</button>
-          </div>
-          <div v-if="isAdmin" class="tabs" role="tablist" aria-label="用户角色">
+          <div class="tabs" role="tablist" aria-label="账号与安全">
             <button
               type="button"
               role="tab"
-              :aria-selected="userTab === 'ADMIN'"
-              :class="{ active: userTab === 'ADMIN' }"
-              @click="userTab = 'ADMIN'"
+              :aria-selected="accountPanel === 'users'"
+              :class="{ active: accountPanel === 'users' }"
+              @click="openAccountPanel('users')"
             >
-              管理员
+              用户管理
             </button>
             <button
               type="button"
               role="tab"
-              :aria-selected="userTab === 'USER'"
-              :class="{ active: userTab === 'USER' }"
-              @click="userTab = 'USER'"
+              :aria-selected="accountPanel === 'devices'"
+              :class="{ active: accountPanel === 'devices' }"
+              @click="openAccountPanel('devices')"
             >
-              普通用户
+              设备管理
+            </button>
+            <button
+              type="button"
+              role="tab"
+              :aria-selected="accountPanel === 'login-logs'"
+              :class="{ active: accountPanel === 'login-logs' }"
+              @click="openAccountPanel('login-logs')"
+            >
+              登录记录
             </button>
           </div>
-          <p v-if="usersLoading" class="lede">正在加载用户…</p>
-          <p v-else-if="!visibleUsers.length" class="lede">
-            {{ userTab === 'ADMIN' ? '还没有管理员。' : '还没有普通用户。' }}
-          </p>
-          <ul v-else class="user-list">
-            <li
-              v-for="user in visibleUsers"
-              :key="user.id"
-              :class="{ muted: user.disabled, self: user.id === currentUser?.id }"
-            >
-              <div class="user-identity">
-                <span class="user-avatar" aria-hidden="true">{{ userInitial(user.username) }}</span>
-                <div class="user-copy">
-                  <strong>{{ user.username }}</strong>
-                  <div v-if="userMeta(user).length" class="user-meta">
-                    <span
-                      v-for="flag in userMeta(user)"
-                      :key="flag.label"
-                      :class="['user-flag', flag.tone]"
-                    >
-                      {{ flag.label }}
-                    </span>
+
+          <div v-show="accountPanel === 'users'">
+            <div v-if="isAdmin" class="section-head">
+              <button type="button" class="primary" @click="openCreate">新建用户</button>
+            </div>
+            <p v-if="usersLoading" class="lede">正在加载用户…</p>
+            <p v-else-if="!users.length" class="lede">还没有用户。</p>
+            <template v-else>
+              <template v-if="isAdmin">
+                <h3 v-if="adminUsers.length" class="user-group-title">管理员</h3>
+                <ul v-if="adminUsers.length" class="user-list">
+                  <li
+                    v-for="user in adminUsers"
+                    :key="user.id"
+                    :class="{ muted: user.disabled, self: user.id === currentUser?.id }"
+                  >
+                    <div class="user-identity">
+                      <span class="user-avatar" aria-hidden="true">{{ userInitial(user.username) }}</span>
+                      <div class="user-copy">
+                        <strong>{{ user.username }}</strong>
+                        <div v-if="userMeta(user).length" class="user-meta">
+                          <span
+                            v-for="flag in userMeta(user)"
+                            :key="flag.label"
+                            :class="['user-flag', flag.tone]"
+                          >
+                            {{ flag.label }}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="user-actions">
+                      <button v-if="user.id === currentUser?.id" type="button" class="ghost" @click="openEdit(user)">修改密码</button>
+                      <button v-if="canDisable(user)" type="button" class="ghost" @click="toggleDisabled(user)">
+                        {{ user.disabled ? '启用' : '禁用' }}
+                      </button>
+                      <button v-if="canDelete(user)" type="button" class="ghost danger" @click="removeUser(user)">删除</button>
+                    </div>
+                  </li>
+                </ul>
+                <h3 v-if="memberUsers.length" class="user-group-title">普通用户</h3>
+                <ul v-if="memberUsers.length" class="user-list">
+                  <li
+                    v-for="user in memberUsers"
+                    :key="user.id"
+                    :class="{ muted: user.disabled, self: user.id === currentUser?.id }"
+                  >
+                    <div class="user-identity">
+                      <span class="user-avatar" aria-hidden="true">{{ userInitial(user.username) }}</span>
+                      <div class="user-copy">
+                        <strong>{{ user.username }}</strong>
+                        <div v-if="userMeta(user).length" class="user-meta">
+                          <span
+                            v-for="flag in userMeta(user)"
+                            :key="flag.label"
+                            :class="['user-flag', flag.tone]"
+                          >
+                            {{ flag.label }}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="user-actions">
+                      <button v-if="user.id === currentUser?.id" type="button" class="ghost" @click="openEdit(user)">修改密码</button>
+                      <button type="button" class="ghost" @click="openLibraries(user)">资料库权限</button>
+                      <button v-if="canDisable(user)" type="button" class="ghost" @click="toggleDisabled(user)">
+                        {{ user.disabled ? '启用' : '禁用' }}
+                      </button>
+                      <button v-if="canDelete(user)" type="button" class="ghost danger" @click="removeUser(user)">删除</button>
+                    </div>
+                  </li>
+                </ul>
+              </template>
+              <ul v-else class="user-list">
+                <li
+                  v-for="user in users"
+                  :key="user.id"
+                  :class="{ muted: user.disabled, self: user.id === currentUser?.id }"
+                >
+                  <div class="user-identity">
+                    <span class="user-avatar" aria-hidden="true">{{ userInitial(user.username) }}</span>
+                    <div class="user-copy">
+                      <strong>{{ user.username }}</strong>
+                      <div v-if="userMeta(user).length" class="user-meta">
+                        <span
+                          v-for="flag in userMeta(user)"
+                          :key="flag.label"
+                          :class="['user-flag', flag.tone]"
+                        >
+                          {{ flag.label }}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="user-actions">
+                    <button v-if="user.id === currentUser?.id" type="button" class="ghost" @click="openEdit(user)">修改密码</button>
+                  </div>
+                </li>
+              </ul>
+            </template>
+          </div>
+
+          <div v-show="accountPanel === 'devices'">
+            <p v-if="devicesLoading" class="lede">正在加载设备…</p>
+            <p v-else-if="devicesError" class="lede err">{{ devicesError }}</p>
+            <p v-else-if="!devices.length" class="lede">还没有设备。登录成功后，当前设备会出现在这里。</p>
+            <ul v-else class="user-list">
+              <li v-for="device in devices" :key="device.id" :class="{ self: device.current }">
+                <div class="user-identity">
+                  <div class="user-copy">
+                    <strong>{{ device.name }}</strong>
+                    <div class="user-meta">
+                      <span v-if="device.current" class="user-flag accent">当前设备</span>
+                      <span class="user-flag">{{ platformLabel(device.platform) }}</span>
+                      <span class="user-flag">{{ formatLastSeen(device.lastSeenAt) }}</span>
+                      <span v-if="device.lastIp" class="user-flag">IP {{ device.lastIp }}</span>
+                    </div>
                   </div>
                 </div>
-              </div>
-              <div class="user-actions">
-                <button v-if="user.id === currentUser?.id" type="button" class="ghost" @click="openEdit(user)">修改密码</button>
-                <button
-                  v-if="isAdmin && user.role !== 'ADMIN'"
-                  type="button"
-                  class="ghost"
-                  @click="openLibraries(user)"
-                >
-                  资料库权限
-                </button>
-                <button v-if="canDisable(user)" type="button" class="ghost" @click="toggleDisabled(user)">
-                  {{ user.disabled ? '启用' : '禁用' }}
-                </button>
-                <button v-if="canDelete(user)" type="button" class="ghost danger" @click="removeUser(user)">删除</button>
-              </div>
-            </li>
-          </ul>
+                <div class="user-actions">
+                  <button type="button" class="ghost danger" @click="revokeDevice(device)">注销</button>
+                </div>
+              </li>
+            </ul>
+          </div>
+
+          <div v-show="accountPanel === 'login-logs'">
+            <div v-if="isAdmin" class="tabs" role="tablist" aria-label="登录记录范围">
+              <button
+                type="button"
+                role="tab"
+                :aria-selected="!loginLogsAdminAll"
+                :class="{ active: !loginLogsAdminAll }"
+                @click="loginLogsAdminAll = false; loadLoginLogs(0, false)"
+              >
+                我的
+              </button>
+              <button
+                type="button"
+                role="tab"
+                :aria-selected="loginLogsAdminAll"
+                :class="{ active: loginLogsAdminAll }"
+                @click="loginLogsAdminAll = true; loadLoginLogs(0, false)"
+              >
+                全部用户
+              </button>
+            </div>
+            <div class="filter-row">
+              <label class="inline-filter">
+                <span>登录状态</span>
+                <select v-model="loginLogsSuccess" @change="loadLoginLogs(0, false)">
+                  <option value="">全部</option>
+                  <option value="true">成功</option>
+                  <option value="false">失败</option>
+                </select>
+              </label>
+              <label v-if="isAdmin && loginLogsAdminAll" class="inline-filter">
+                <span>用户名</span>
+                <input
+                  v-model="loginLogsUsername"
+                  type="search"
+                  placeholder="按用户名筛选"
+                  @keydown.enter.prevent="loadLoginLogs(0, false)"
+                />
+              </label>
+            </div>
+            <p v-if="loginLogsLoading && !loginLogs.length" class="lede">正在加载登录记录…</p>
+            <p v-else-if="loginLogsError && !loginLogs.length" class="lede err">{{ loginLogsError }}</p>
+            <p v-else-if="!loginLogs.length" class="lede">还没有登录记录。</p>
+            <ul v-else class="user-list">
+              <li v-for="log in loginLogs" :key="log.id">
+                <div class="user-identity">
+                  <div class="user-copy">
+                    <strong :class="log.success ? 'ok' : 'bad'">
+                      {{ log.success ? '成功' : '失败' }}<template v-if="!log.success && log.failureReason"> · {{ log.failureReason }}</template>
+                    </strong>
+                    <div class="user-meta">
+                      <span class="user-flag">{{ formatLogTime(log.createdAt) }}</span>
+                      <span v-if="loginLogsAdminAll" class="user-flag">{{ log.username }}</span>
+                      <span v-if="log.deviceName" class="user-flag">{{ log.deviceName }}</span>
+                      <span v-if="log.ip" class="user-flag">IP {{ log.ip }}</span>
+                    </div>
+                  </div>
+                </div>
+              </li>
+            </ul>
+            <div v-if="loginLogsPage + 1 < loginLogsTotalPages" class="actions">
+              <button type="button" class="ghost" :disabled="loginLogsLoading" @click="loadLoginLogs(loginLogsPage + 1, true)">
+                {{ loginLogsLoading ? '加载中…' : '加载更多' }}
+              </button>
+            </div>
+          </div>
         </section>
 
         <section v-show="section === 'source'">
@@ -991,9 +1267,27 @@ select:focus {
   font-weight: 650;
 }
 
+.ghost {
+  border: 1px solid var(--line-strong);
+  background: transparent;
+  color: var(--ink-muted);
+  padding: 0.45rem 0.95rem;
+}
+
+.ghost:hover:not(:disabled) {
+  color: var(--copper);
+  border-color: rgba(212, 165, 116, 0.45);
+}
+
+.ghost:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
 .actions {
   display: flex;
   justify-content: flex-end;
+  margin-top: 0.85rem;
 }
 
 .primary {
@@ -1032,12 +1326,28 @@ select:focus {
   }
 }
 
+.user-group-title {
+  margin: 1.1rem 0 0.55rem;
+  font-size: 0.78rem;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  color: var(--ink-faint, #8b8790);
+}
+
+.user-group-title:first-of-type {
+  margin-top: 0.35rem;
+}
+
 .section-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 0.75rem;
   margin-bottom: 0.85rem;
+}
+
+.section-head:has(h2) {
+  justify-content: space-between;
 }
 
 .section-head .primary {
@@ -1170,6 +1480,39 @@ select:focus {
   color: var(--danger, #e07a6a);
   border-color: rgba(224, 122, 106, 0.4);
   background: rgba(224, 122, 106, 0.1);
+}
+
+.user-copy .ok {
+  color: var(--teal, #5fb3a8);
+}
+
+.user-copy .bad {
+  color: var(--danger, #e07a6a);
+}
+
+.lede.err {
+  color: var(--danger, #e07a6a);
+}
+
+.lede.muted {
+  color: var(--ink-faint, #8b8790);
+  font-size: 0.85rem;
+}
+
+.filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  margin: 0.75rem 0 1rem;
+}
+
+.inline-filter {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  min-width: 10rem;
+  max-width: 18rem;
+  flex: 1 1 10rem;
 }
 
 .user-actions {

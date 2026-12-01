@@ -7,6 +7,9 @@ data class LoginRequest(
     val username: String,
     @field:NotBlank(message = "不能为空")
     val password: String,
+    val deviceId: String? = null,
+    val deviceName: String? = null,
+    val platform: String? = null,
 )
 
 data class AccountUpdateRequest(

@@ -1,0 +1,134 @@
+import 'package:device_info_plus/device_info_plus.dart';
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// 本机稳定设备身份：登录时上报，服务端用来做设备管理。
+class DeviceIdentity {
+  DeviceIdentity._(this.id, this.name, this.platform);
+
+  static const _idKey = 'folio.device_id';
+
+  final String id;
+  final String name;
+  final String platform;
+
+  static Future<DeviceIdentity> load(SharedPreferences prefs) async {
+    var id = prefs.getString(_idKey)?.trim() ?? '';
+    if (id.isEmpty) {
+      id = _newId();
+      await prefs.setString(_idKey, id);
+    }
+    return DeviceIdentity._(id, await _deviceName(), await _platform());
+  }
+
+  Map<String, String> toLoginFields() => {
+        'deviceId': id,
+        'deviceName': name,
+        'platform': platform,
+      };
+
+  static Future<String> _platform() async {
+    if (kIsWeb) return 'web';
+    try {
+      final plugin = DeviceInfoPlugin();
+      switch (defaultTargetPlatform) {
+        case TargetPlatform.android:
+          final release = (await plugin.androidInfo).version.release.trim();
+          return release.isEmpty ? 'android' : 'android $release';
+        case TargetPlatform.iOS:
+          final version = (await plugin.iosInfo).systemVersion.trim();
+          return version.isEmpty ? 'ios' : 'ios $version';
+        default:
+          return 'unknown';
+      }
+    } catch (_) {
+      return switch (defaultTargetPlatform) {
+        TargetPlatform.android => 'android',
+        TargetPlatform.iOS => 'ios',
+        _ => 'unknown',
+      };
+    }
+  }
+
+  static Future<String> _deviceName() async {
+    if (kIsWeb) return 'Folio Web';
+    try {
+      final plugin = DeviceInfoPlugin();
+      switch (defaultTargetPlatform) {
+        case TargetPlatform.android:
+          return _androidName(await plugin.androidInfo);
+        case TargetPlatform.iOS:
+          return _iosName(await plugin.iosInfo);
+        case TargetPlatform.windows:
+          final info = await plugin.windowsInfo;
+          final label = info.computerName.trim();
+          return label.isEmpty ? 'Windows 设备' : label;
+        case TargetPlatform.macOS:
+          final info = await plugin.macOsInfo;
+          final label = info.computerName.trim();
+          return label.isEmpty ? 'Mac 设备' : label;
+        case TargetPlatform.linux:
+          final info = await plugin.linuxInfo;
+          final label = (info.prettyName).trim();
+          return label.isEmpty ? 'Linux 设备' : label;
+        default:
+          return 'Folio Client';
+      }
+    } catch (_) {
+      return _fallbackName();
+    }
+  }
+
+  static String _androidName(AndroidDeviceInfo info) {
+    final brand = _cleanBrand(info.brand.isNotEmpty ? info.brand : info.manufacturer);
+    final model = info.model.trim();
+    if (brand.isEmpty && model.isEmpty) return 'Android 设备';
+    if (brand.isEmpty) return model;
+    if (model.isEmpty) return brand;
+    if (model.toLowerCase().startsWith(brand.toLowerCase())) return model;
+    return '$brand $model';
+  }
+
+  static String _iosName(IosDeviceInfo info) {
+    final name = info.name.trim();
+    if (name.isNotEmpty) return name;
+    final model = info.modelName.trim().isNotEmpty ? info.modelName.trim() : info.model.trim();
+    return model.isEmpty ? 'iOS 设备' : model;
+  }
+
+  /// 常见品牌写成更易读的中文/规范名；读不到营销名时仍会带上系统 model。
+  static String _cleanBrand(String raw) {
+    final value = raw.trim();
+    if (value.isEmpty) return '';
+    return switch (value.toLowerCase()) {
+      'xiaomi' || 'redmi' => '小米',
+      'huawei' => '华为',
+      'honor' => '荣耀',
+      'oppo' => 'OPPO',
+      'vivo' => 'vivo',
+      'oneplus' => '一加',
+      'realme' => 'realme',
+      'samsung' => '三星',
+      'google' => 'Google',
+      'meizu' => '魅族',
+      _ => value[0].toUpperCase() + value.substring(1),
+    };
+  }
+
+  static String _fallbackName() {
+    return switch (defaultTargetPlatform) {
+      TargetPlatform.android => 'Android 设备',
+      TargetPlatform.iOS => 'iOS 设备',
+      TargetPlatform.windows => 'Windows 设备',
+      TargetPlatform.macOS => 'Mac 设备',
+      TargetPlatform.linux => 'Linux 设备',
+      _ => 'Folio Client',
+    };
+  }
+
+  static String _newId() {
+    final now = DateTime.now().microsecondsSinceEpoch;
+    final rand = now.hashCode.toRadixString(16);
+    return '${now.toRadixString(16)}-$rand';
+  }
+}

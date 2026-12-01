@@ -5,12 +5,14 @@ type StatsHandler = (stats: ScrapeJobStats) => void
 type DeletedHandler = (id: number) => void
 type DoneHandler = (job: ScrapeJobRow) => void
 type WorkRemovedHandler = (workId: number) => void
+type DeviceRevokedHandler = (payload: { userId: number; deviceId: string }) => void
 
 const jobHandlers = new Set<JobHandler>()
 const statsHandlers = new Set<StatsHandler>()
 const deletedHandlers = new Set<DeletedHandler>()
 const doneHandlers = new Set<DoneHandler>()
 const workRemovedHandlers = new Set<WorkRemovedHandler>()
+const deviceRevokedHandlers = new Set<DeviceRevokedHandler>()
 
 let source: EventSource | null = null
 let refCount = 0
@@ -49,6 +51,12 @@ function ensureConnected() {
     workRemovedHandlers.forEach((handler) => handler(payload.workId))
   })
 
+  source.addEventListener('auth.device-revoked', (ev) => {
+    const payload = parseJson<{ userId: number; deviceId: string }>((ev as MessageEvent).data)
+    if (!payload?.deviceId) return
+    deviceRevokedHandlers.forEach((handler) => handler(payload))
+  })
+
   source.onerror = () => {
     // 浏览器会自动重连；保持 source 引用即可
   }
@@ -81,6 +89,7 @@ export function subscribeScrapeEvents(handlers: {
   onDeleted?: DeletedHandler
   onDone?: DoneHandler
   onWorkRemoved?: WorkRemovedHandler
+  onDeviceRevoked?: DeviceRevokedHandler
 }) {
   retain()
   if (handlers.onJob) jobHandlers.add(handlers.onJob)
@@ -88,6 +97,7 @@ export function subscribeScrapeEvents(handlers: {
   if (handlers.onDeleted) deletedHandlers.add(handlers.onDeleted)
   if (handlers.onDone) doneHandlers.add(handlers.onDone)
   if (handlers.onWorkRemoved) workRemovedHandlers.add(handlers.onWorkRemoved)
+  if (handlers.onDeviceRevoked) deviceRevokedHandlers.add(handlers.onDeviceRevoked)
 
   return () => {
     if (handlers.onJob) jobHandlers.delete(handlers.onJob)
@@ -95,6 +105,7 @@ export function subscribeScrapeEvents(handlers: {
     if (handlers.onDeleted) deletedHandlers.delete(handlers.onDeleted)
     if (handlers.onDone) doneHandlers.delete(handlers.onDone)
     if (handlers.onWorkRemoved) workRemovedHandlers.delete(handlers.onWorkRemoved)
+    if (handlers.onDeviceRevoked) deviceRevokedHandlers.delete(handlers.onDeviceRevoked)
     release()
   }
 }

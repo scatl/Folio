@@ -1,6 +1,7 @@
 import { ref } from 'vue'
 import { getAuthMe, login as loginRequest, logout as logoutRequest, updateAccount } from '../api/client'
 import type { AuthUser } from '../api/types'
+import { clearDeviceNameCache, loadDeviceIdentity } from './deviceIdentity'
 
 export const currentUser = ref<AuthUser | null>(null)
 
@@ -13,6 +14,7 @@ export function clearSession() {
   currentUser.value = null
   inflight = null
   sessionEpoch.value += 1
+  clearDeviceNameCache()
 }
 
 export async function loadSession(): Promise<AuthUser | null> {
@@ -35,7 +37,7 @@ export async function loadSession(): Promise<AuthUser | null> {
 }
 
 export async function signIn(username: string, password: string): Promise<AuthUser> {
-  const user = await loginRequest(username, password)
+  const user = await loginRequest(username, password, await loadDeviceIdentity())
   currentUser.value = user
   sessionEpoch.value += 1
   return user
