@@ -57,7 +57,8 @@ class AppSettingsService(
     private fun apply(row: AppSettings, body: AppSettingsUpdateRequest) {
         row.tmdbApiKey = mergeSecret(body.tmdbApiKey, row.tmdbApiKey)
         row.tmdbBaseUrl = trimUrl(body.tmdbBaseUrl, "TMDB API 地址")
-        row.tmdbImageBaseUrl = trimUrl(body.tmdbImageBaseUrl, "TMDB 图片地址")
+        // 展示前缀改由端上本地偏好（官方 / 自定义）；库内固定官方 CDN
+        row.tmdbImageBaseUrl = com.scatl.folio.util.TmdbImageUrls.CANONICAL_BASE
         row.tmdbPosterSize = trimImageSize(body.tmdbPosterSize, "海报尺寸")
         row.tmdbBackdropSize = trimImageSize(body.tmdbBackdropSize, "背景尺寸")
         row.tmdbStillSize = trimImageSize(body.tmdbStillSize, "剧照尺寸")

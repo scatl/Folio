@@ -58,15 +58,14 @@ class CollectionPage extends ConsumerWidget {
                       ? Center(
                           child: ui.loading
                               ? const FolioLoading()
-                              : Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(ui.error ?? '加载失败', style: _text(color: FolioColors.inkMuted)),
-                                    TextButton(
-                                      onPressed: () => ref.read(collectionProvider(id).notifier).load(),
-                                      child: const Text('重试'),
-                                    ),
-                                  ],
+                              : EmptyHint(
+                                  title: '无法加载系列',
+                                  body: ui.error ?? '请稍后重试',
+                                  error: true,
+                                  action: EmptyHintAction(
+                                    label: '重试',
+                                    onPressed: () => ref.read(collectionProvider(id).notifier).load(),
+                                  ),
                                 ),
                         )
                       : ListView(

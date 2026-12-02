@@ -1,10 +1,14 @@
 package com.scatl.folio.util
 
 /**
- * 入库始终用官方地址；接口返回时按设置的图片前缀重写。
+ * 入库与读接口均用官方 CDN；端上再按本地偏好改写成官方 / 自定义前缀。
  */
 object TmdbImageUrls {
-    const val CANONICAL_BASE = "https://image.tmdb.org/t/p/original"
+    /**
+     * 国内部分线路对 `image.tmdb.org` 握手会被掐，`images.tmdb.org`（BunnyCDN）通常可达。
+     * 入库 / 读接口统一用复数域名；旧数据里的 image.tmdb.org 仍可由 [filePath] 识别。
+     */
+    const val CANONICAL_BASE = "https://images.tmdb.org/t/p/original"
 
     /** 刮削入库用：相对路径 → 官方完整 URL */
     fun store(path: String?): String? {
@@ -13,8 +17,8 @@ object TmdbImageUrls {
         return trimSlash(CANONICAL_BASE) + suffix
     }
 
-    /** 读接口用：已存 URL 按当前图片前缀重写 */
-    fun resolve(stored: String?, imageBaseUrl: String, size: String? = null): String? {
+    /** 读接口用：已存 URL 按官方前缀 + 尺寸重写 */
+    fun resolve(stored: String?, imageBaseUrl: String = CANONICAL_BASE, size: String? = null): String? {
         if (stored.isNullOrBlank()) return stored
         val path = filePath(stored) ?: return stored
         val base = baseWithSize(imageBaseUrl, size)

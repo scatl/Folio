@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getLoginPosters } from '../api/client'
 import { signIn } from '../auth/session'
+import { displayImageUrl } from '../lib/imageSource'
 
 const ROW_COUNT = 5
 const TILES_PER_ROW = 16
@@ -46,6 +47,8 @@ onMounted(() => {
   document.title = 'Folio · 登录'
   void getLoginPosters().then((urls) => {
     posterUrls.value = urls
+      .map((url) => displayImageUrl(url))
+      .filter((url): url is string => !!url?.trim())
   })
 })
 

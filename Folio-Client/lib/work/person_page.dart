@@ -5,6 +5,7 @@ import 'package:folio/api/entity/models.dart';
 import 'package:folio/router/router_path.dart';
 import 'package:folio/theme/artwork_color.dart';
 import 'package:folio/theme/folio_theme.dart';
+import 'package:folio/util/image_source.dart';
 import 'package:folio/widget/folio_widgets.dart';
 import 'package:folio/widget/sheet/blur_modal_bottom_sheet.dart';
 import 'package:folio/work/person_view_model.dart';
@@ -71,15 +72,14 @@ class PersonPage extends ConsumerWidget {
                       ? Center(
                           child: ui.loading
                               ? const FolioLoading()
-                              : Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(ui.error ?? '加载失败', style: _text(color: FolioColors.inkMuted)),
-                                    TextButton(
-                                      onPressed: () => ref.read(personProvider(key).notifier).load(),
-                                      child: const Text('重试'),
-                                    ),
-                                  ],
+                              : EmptyHint(
+                                  title: '无法加载人物',
+                                  body: ui.error ?? '请稍后重试',
+                                  error: true,
+                                  action: EmptyHintAction(
+                                    label: '重试',
+                                    onPressed: () => ref.read(personProvider(key).notifier).load(),
+                                  ),
                                 ),
                         )
                       : ListView(
@@ -368,6 +368,7 @@ class _Hero extends StatelessWidget {
                 child: PosterImage(
                   url: detail.profileUrl,
                   fallback: detail.name.isEmpty ? '·' : detail.name.characters.first,
+                  sizeKind: ImageSizeKind.profile,
                 ),
               ),
             ),

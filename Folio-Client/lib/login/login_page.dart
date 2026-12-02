@@ -181,9 +181,9 @@ class _LoginPageState extends ConsumerState<LoginPage>
                               begin: Alignment.topCenter,
                               end: Alignment.bottomCenter,
                               colors: [
-                                Color(0xCC080A0E),
-                                Color(0xA8080A0E),
-                                Color(0xEC080A0E),
+                                Color(0xE0080A0E),
+                                Color(0xC8080A0E),
+                                Color(0xF6080A0E),
                               ],
                               stops: [0, 0.45, 1],
                             ),
@@ -408,7 +408,6 @@ class _LoginPageState extends ConsumerState<LoginPage>
             _LineField(
               label: '用户名',
               controller: _username,
-              error: ui.serverLink == ServerLink.down ? null : ui.error,
               textInputAction: TextInputAction.next,
               onChanged: (_) {
                 setState(() {});
@@ -422,6 +421,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
               _LineField(
                 label: '密码',
                 controller: _password,
+                error: ui.serverLink == ServerLink.down ? null : ui.error,
                 maskCharacters: true,
                 obscureText: !_showPassword,
               textInputAction: TextInputAction.done,

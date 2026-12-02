@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import type { ArtworkView } from '../api/types'
+import { displayImageUrl, sizeKindFromArtwork } from '../lib/imageSource'
 import PosterMedia from './PosterMedia.vue'
 
 const containKinds = new Set(['backdrop', 'collection_backdrop', 'still', 'logo'])
@@ -29,6 +30,7 @@ const previewItems = computed(() => props.items.slice(0, props.previewCount))
 const hasMore = computed(() => props.items.length > props.previewCount)
 const showArrows = computed(() => canScrollLeft.value || canScrollRight.value)
 const kindClass = computed(() => `kind-${props.kind}`)
+const sizeKind = computed(() => sizeKindFromArtwork(props.kind))
 
 function openModal() {
   open.value = true
@@ -174,7 +176,7 @@ onUnmounted(() => {
           :key="`${art.remoteUrl}-${idx}`"
           class="art-card"
           role="listitem"
-          :href="art.remoteUrl"
+          :href="displayImageUrl(art.remoteUrl, sizeKind) || art.remoteUrl"
           target="_blank"
           rel="noreferrer"
           :title="`${art.provider} ${art.locale || ''}`"
@@ -185,6 +187,7 @@ onUnmounted(() => {
               :src="art.remoteUrl"
               :alt="`${title} ${idx + 1}`"
               :fit="mediaFit(kind)"
+              :size-kind="sizeKind"
             />
           </div>
           <span>{{ caption(art) }}</span>
@@ -219,7 +222,7 @@ onUnmounted(() => {
                 v-for="(art, idx) in items"
                 :key="`all-${art.remoteUrl}-${idx}`"
                 class="art-card"
-                :href="art.remoteUrl"
+                :href="displayImageUrl(art.remoteUrl, sizeKind) || art.remoteUrl"
                 target="_blank"
                 rel="noreferrer"
                 :title="`${art.provider} ${art.locale || ''}`"
@@ -230,6 +233,7 @@ onUnmounted(() => {
                     :src="art.remoteUrl"
                     :alt="`${title} ${idx + 1}`"
                     :fit="mediaFit(kind)"
+                    :size-kind="sizeKind"
                   />
                 </div>
                 <span>{{ caption(art) }}</span>

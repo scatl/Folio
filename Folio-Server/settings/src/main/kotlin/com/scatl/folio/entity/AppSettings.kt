@@ -19,7 +19,7 @@ open class AppSettings {
     open var tmdbBaseUrl: String = "https://api.tmdb.org/3"
 
     @Column(name = "tmdb_image_base_url", nullable = false, length = 512)
-    open var tmdbImageBaseUrl: String = "https://image.tmdb.org/t/p/original"
+    open var tmdbImageBaseUrl: String = "https://images.tmdb.org/t/p/original"
 
     @Column(name = "tmdb_poster_size", nullable = false, length = 32)
     open var tmdbPosterSize: String = "w500"

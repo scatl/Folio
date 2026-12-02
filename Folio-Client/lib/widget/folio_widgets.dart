@@ -7,6 +7,15 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:folio/api/entity/models.dart';
 import 'package:folio/theme/folio_theme.dart';
 import 'package:folio/util/app_log.dart';
+import 'package:folio/util/image_source.dart';
+
+String? resolveFolioImageUrl(
+  BuildContext context,
+  String? url, {
+  ImageSizeKind kind = ImageSizeKind.poster,
+}) {
+  return displayImageUrl(url, kind: kind);
+}
 
 class FolioBackdrop extends StatelessWidget {
   const FolioBackdrop({super.key, required this.child});
@@ -97,20 +106,7 @@ class PosterCard extends StatelessWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  if (work.posterUrl != null && work.posterUrl!.isNotEmpty)
-                    LayoutBuilder(
-                      builder: (context, constraints) => CachedNetworkImage(
-                        imageUrl: work.posterUrl!,
-                        fit: BoxFit.cover,
-                        memCacheWidth: folioMemCachePx(context, constraints.maxWidth),
-                        fadeInDuration: Duration.zero,
-                        fadeOutDuration: Duration.zero,
-                        placeholder: (_, _) => PosterImage.cardPlaceholder(),
-                        errorWidget: (_, _, _) => PosterImage.cardPlaceholder(),
-                      ),
-                    )
-                  else
-                    PosterImage.cardPlaceholder(),
+                  PosterImage(url: work.posterUrl, fallback: work.title),
                   const DecoratedBox(
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
@@ -205,10 +201,16 @@ int? folioMemCachePx(BuildContext context, double logical) {
 }
 
 class PosterImage extends StatefulWidget {
-  const PosterImage({super.key, required this.url, this.fallback = ''});
+  const PosterImage({
+    super.key,
+    required this.url,
+    this.fallback = '',
+    this.sizeKind = ImageSizeKind.poster,
+  });
 
   final String? url;
   final String fallback;
+  final ImageSizeKind sizeKind;
 
   /// 占位：低对比柔和底 + 无彩色 Folio mark（避免对角半透明渐变留下色带）。
   static Widget placeholder() {
@@ -253,6 +255,23 @@ class _PosterImageState extends State<PosterImage> {
   }
 
   @override
+  void initState() {
+    super.initState();
+    imageSourceListenable.addListener(_onSourceChanged);
+  }
+
+  @override
+  void dispose() {
+    imageSourceListenable.removeListener(_onSourceChanged);
+    super.dispose();
+  }
+
+  void _onSourceChanged() {
+    _loggedFailUrl = null;
+    if (mounted) setState(() {});
+  }
+
+  @override
   void didUpdateWidget(covariant PosterImage oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.url != widget.url) _loggedFailUrl = null;
@@ -265,7 +284,7 @@ class _PosterImageState extends State<PosterImage> {
         final width = constraints.hasBoundedWidth ? constraints.maxWidth : null;
         final height = constraints.hasBoundedHeight ? constraints.maxHeight : null;
         final fallbackBox = PosterImage.placeholder();
-        final url = widget.url?.trim();
+        final url = resolveFolioImageUrl(context, widget.url, kind: widget.sizeKind)?.trim();
         final image = url == null || url.isEmpty
             ? fallbackBox
             : CachedNetworkImage(
@@ -798,6 +817,61 @@ class StatusLine extends StatelessWidget {
           ),
         Expanded(child: Text(text, style: TextStyle(color: color))),
       ],
+    );
+  }
+}
+
+/// 主题圆形单选，对齐 Web `FolioRadio`。
+class FolioRadio extends StatelessWidget {
+  const FolioRadio({
+    super.key,
+    required this.selected,
+    this.onTap,
+    this.enabled = true,
+  });
+
+  final bool selected;
+  final VoidCallback? onTap;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final active = selected && enabled;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: enabled ? onTap : null,
+      child: AnimatedScale(
+        scale: active ? 1 : 0.86,
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOutBack,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutBack,
+          width: 20,
+          height: 20,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: active ? FolioColors.copper : FolioColors.lineStrong,
+              width: 1.5,
+            ),
+          ),
+          child: AnimatedScale(
+            scale: active ? 1 : 0,
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutBack,
+            child: Container(
+              width: 8,
+              height: 8,
+              decoration: const BoxDecoration(
+                color: FolioColors.copper,
+                shape: BoxShape.circle,
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

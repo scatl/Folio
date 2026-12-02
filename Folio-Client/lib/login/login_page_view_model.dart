@@ -54,6 +54,7 @@ class LoginPageViewModel extends Notifier<LoginPageUiState> {
             },
           );
       if (!_current(ticket)) return;
+      ref.read(apiClientProvider).use(connection);
       state = state.copyWith(
         serverLink: ServerLink.up,
         posters: urls,

@@ -13,6 +13,7 @@ class SettingsHubPage extends ConsumerWidget {
     final admin = ref.watch(sessionProvider.select((session) => session.isAdmin));
     final entries = <_SettingsEntry>[
       const _SettingsEntry('account', '账号与安全', '用户、设备、登录记录', Icons.shield_outlined),
+      const _SettingsEntry('images', '图片源', '来源与尺寸', Icons.image_outlined),
       if (admin) ...const [
         _SettingsEntry('source', '元数据源', 'TMDB、OMDb、TVDB', Icons.cloud_outlined),
         _SettingsEntry('playback', '播放', '片头片尾如何记进度', Icons.play_circle_outline),

@@ -217,12 +217,16 @@ class _LoginLogsPageState extends ConsumerState<LoginLogsPage> with SingleTicker
                         decoration: const InputDecoration(
                           labelText: '登录状态',
                           isDense: true,
-                          contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                          contentPadding: EdgeInsets.fromLTRB(12, 8, 10, 8),
                         ),
                         child: DropdownButtonHideUnderline(
                           child: DropdownButton<bool?>(
                             value: ui.successFilter,
                             isExpanded: true,
+                            icon: const Padding(
+                              padding: EdgeInsets.only(right: 2),
+                              child: Icon(Icons.keyboard_arrow_down, size: 22),
+                            ),
                             items: const [
                               DropdownMenuItem(value: null, child: Text('全部')),
                               DropdownMenuItem(value: true, child: Text('成功')),

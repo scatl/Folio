@@ -6,6 +6,7 @@ import 'package:folio/play/play_library.dart';
 import 'package:folio/router/router_path.dart';
 import 'package:folio/theme/artwork_color.dart';
 import 'package:folio/theme/folio_theme.dart';
+import 'package:folio/util/image_source.dart';
 import 'package:folio/widget/folio_widgets.dart';
 import 'package:folio/widget/sheet/blur_modal_bottom_sheet.dart';
 import 'package:folio/work/episode_ui_state.dart';
@@ -83,13 +84,11 @@ class _Status extends StatelessWidget {
             child: Center(
               child: loading
                   ? const FolioLoading()
-                  : Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(error ?? '加载失败', style: _caption()),
-                        const SizedBox(height: 12),
-                        TextButton(onPressed: onRetry, child: const Text('重试')),
-                      ],
+                  : EmptyHint(
+                      title: '无法加载剧集',
+                      body: error ?? '请稍后重试',
+                      error: true,
+                      action: EmptyHintAction(label: '重试', onPressed: onRetry),
                     ),
             ),
           ),
@@ -187,7 +186,7 @@ class _DetailBodyState extends State<_DetailBody> {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  PosterImage(url: episode.stillUrl, fallback: episode.heading),
+                  PosterImage(url: episode.stillUrl, fallback: episode.heading, sizeKind: ImageSizeKind.still),
                   DecoratedBox(
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
@@ -526,7 +525,11 @@ class _PeopleRail extends StatelessWidget {
                   child: SizedBox(
                     width: 72,
                     height: 72,
-                    child: PosterImage(url: person.imageUrl, fallback: person.name.isEmpty ? '·' : person.name.characters.first),
+                    child: PosterImage(
+                      url: person.imageUrl,
+                      fallback: person.name.isEmpty ? '·' : person.name.characters.first,
+                      sizeKind: ImageSizeKind.profile,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 6),
@@ -613,7 +616,12 @@ class _ArtworkGroups extends StatelessWidget {
                   child: SizedBox(
                     width: width,
                     child: CachedNetworkImage(
-                      imageUrl: art.remoteUrl,
+                      imageUrl: resolveFolioImageUrl(
+                            context,
+                            art.remoteUrl,
+                            kind: sizeKindFromArtwork(group.kind),
+                          ) ??
+                          art.remoteUrl,
                       fit: BoxFit.cover,
                       memCacheWidth: folioMemCachePx(context, width),
                       fadeInDuration: Duration.zero,

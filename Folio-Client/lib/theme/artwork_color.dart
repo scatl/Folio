@@ -6,10 +6,12 @@ import 'dart:ui' as ui;
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:folio/theme/folio_theme.dart';
+import 'package:folio/util/image_source.dart';
 
 /// 从海报或背景图取出一个适合铺在详情页上的深色。
 Future<Color> artworkBackground(String url) async {
-  final provider = ResizeImage(CachedNetworkImageProvider(url), width: 48);
+  final resolved = displayImageUrl(url) ?? url;
+  final provider = ResizeImage(CachedNetworkImageProvider(resolved), width: 48);
   final stream = provider.resolve(const ImageConfiguration());
   final completer = Completer<ui.Image>();
   late final ImageStreamListener listener;
@@ -74,8 +76,17 @@ class _ArtworkTintState extends State<ArtworkTint> {
   @override
   void initState() {
     super.initState();
+    imageSourceListenable.addListener(_onSourceChanged);
     _load();
   }
+
+  @override
+  void dispose() {
+    imageSourceListenable.removeListener(_onSourceChanged);
+    super.dispose();
+  }
+
+  void _onSourceChanged() => _load();
 
   @override
   void didUpdateWidget(covariant ArtworkTint oldWidget) {
