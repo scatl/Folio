@@ -1,8 +1,13 @@
+import 'package:android_id/android_id.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// 本机稳定设备身份：登录时上报，服务端用来做设备管理。
+///
+/// Android 用 Settings.Secure.ANDROID_ID（不是 Build.ID），
+/// iOS 用 identifierForVendor；卸载重装通常仍相同。
+/// 读不到系统标识时才回退到本地 UUID。
 class DeviceIdentity {
   DeviceIdentity._(this.id, this.name, this.platform);
 
@@ -13,9 +18,12 @@ class DeviceIdentity {
   final String platform;
 
   static Future<DeviceIdentity> load(SharedPreferences prefs) async {
-    var id = prefs.getString(_idKey)?.trim() ?? '';
-    if (id.isEmpty) {
-      id = _newId();
+    final stableId = await _stableSystemId();
+    final cached = prefs.getString(_idKey)?.trim() ?? '';
+    final id = (stableId != null && stableId.isNotEmpty)
+        ? stableId
+        : (cached.isNotEmpty ? cached : _newId());
+    if (id != cached) {
       await prefs.setString(_idKey, id);
     }
     return DeviceIdentity._(id, await _deviceName(), await _platform());
@@ -26,6 +34,25 @@ class DeviceIdentity {
         'deviceName': name,
         'platform': platform,
       };
+
+  /// Android SSAID / iOS IDFV；Web 与其它平台返回 null。
+  static Future<String?> _stableSystemId() async {
+    if (kIsWeb) return null;
+    try {
+      switch (defaultTargetPlatform) {
+        case TargetPlatform.android:
+          final id = (await const AndroidId().getId())?.trim() ?? '';
+          return id.isEmpty ? null : id;
+        case TargetPlatform.iOS:
+          final id = (await DeviceInfoPlugin().iosInfo).identifierForVendor?.trim() ?? '';
+          return id.isEmpty ? null : id;
+        default:
+          return null;
+      }
+    } catch (_) {
+      return null;
+    }
+  }
 
   static Future<String> _platform() async {
     if (kIsWeb) return 'web';

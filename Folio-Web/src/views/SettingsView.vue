@@ -874,6 +874,7 @@ onMounted(async () => {
                       <span v-if="device.current" class="user-flag accent">当前设备</span>
                       <span class="user-flag">{{ platformLabel(device.platform) }}</span>
                       <span class="user-flag">{{ formatLastSeen(device.lastSeenAt) }}</span>
+                      <span v-if="device.deviceId" class="user-flag">ID {{ device.deviceId }}</span>
                       <span v-if="device.lastIp" class="user-flag">IP {{ device.lastIp }}</span>
                     </div>
                   </div>

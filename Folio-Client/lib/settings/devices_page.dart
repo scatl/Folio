@@ -179,6 +179,13 @@ class DevicesPage extends ConsumerWidget {
                           '${platformLabel(device.platform)} · ${formatLastSeen(device.lastSeenAt)}',
                           style: const TextStyle(color: FolioColors.inkMuted, fontSize: 13, height: 1.35),
                         ),
+                        if (device.deviceId.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            'ID ${device.deviceId}',
+                            style: const TextStyle(color: FolioColors.inkFaint, fontSize: 12),
+                          ),
+                        ],
                         if (device.lastIp != null && device.lastIp!.isNotEmpty) ...[
                           const SizedBox(height: 2),
                           Text(
