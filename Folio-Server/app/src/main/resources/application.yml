@@ -4,7 +4,7 @@ spring:
   application:
     name: folio-server
   datasource:
-    url: ${SPRING_DATASOURCE_URL:jdbc:mysql://127.0.0.1:3306/folio?useUnicode=true&characterEncoding=UTF-8&connectionTimeZone=UTC}
+    url: ${SPRING_DATASOURCE_URL:jdbc:mariadb://127.0.0.1:3306/folio?connectionTimeZone=UTC}
     username: ${SPRING_DATASOURCE_USERNAME:folio}
     password: ${SPRING_DATASOURCE_PASSWORD:folio}
   jpa:
