@@ -203,16 +203,49 @@ const loginLogsLoading = ref(false)
 const loginLogsError = ref<string | null>(null)
 const loginLogsPage = ref(0)
 const loginLogsTotalPages = ref(1)
-const loginLogsAdminAll = ref(false)
-const loginLogsUsername = ref('')
+const loginLogsQuery = ref('')
 /** '' = 全部，'true' / 'false' = 成功 / 失败 */
 const loginLogsSuccess = ref<'' | 'true' | 'false'>('')
+const loginLogsFilterOpen = ref(false)
+let loginLogsQueryTimer: number | null = null
+let loginLogsFetchGen = 0
 
 function loginLogsSuccessParam(): boolean | undefined {
   if (loginLogsSuccess.value === 'true') return true
   if (loginLogsSuccess.value === 'false') return false
   return undefined
 }
+
+const loginLogsFilterActive = computed(() => loginLogsSuccess.value !== '')
+
+function loginLogsSuccessLabel() {
+  if (loginLogsSuccess.value === 'true') return '成功'
+  if (loginLogsSuccess.value === 'false') return '失败'
+  return '全部'
+}
+
+function applyLoginLogsSuccess(value: '' | 'true' | 'false') {
+  loginLogsSuccess.value = value
+  loginLogsFilterOpen.value = false
+  flushLoginLogsQuery()
+}
+
+function flushLoginLogsQuery() {
+  if (loginLogsQueryTimer != null) {
+    window.clearTimeout(loginLogsQueryTimer)
+    loginLogsQueryTimer = null
+  }
+  void loadLoginLogs(0, false)
+}
+
+watch(loginLogsQuery, () => {
+  if (accountPanel.value !== 'login-logs') return
+  if (loginLogsQueryTimer != null) window.clearTimeout(loginLogsQueryTimer)
+  loginLogsQueryTimer = window.setTimeout(() => {
+    loginLogsQueryTimer = null
+    void loadLoginLogs(0, false)
+  }, 320)
+})
 const activeAdminCount = computed(
   () => users.value.filter((user) => user.role === 'ADMIN' && !user.disabled).length,
 )
@@ -288,21 +321,24 @@ async function revokeDevice(device: AuthDevice) {
 }
 
 async function loadLoginLogs(page = 0, append = false) {
+  const gen = append ? loginLogsFetchGen : ++loginLogsFetchGen
   loginLogsLoading.value = true
   loginLogsError.value = null
   try {
     const success = loginLogsSuccessParam()
-    const result =
-      isAdmin.value && loginLogsAdminAll.value
-        ? await listAllLoginLogs(page, 20, loginLogsUsername.value, success)
-        : await listMyLoginLogs(page, 20, success)
+    const q = loginLogsQuery.value
+    const result = isAdmin.value
+      ? await listAllLoginLogs(page, 20, q, success)
+      : await listMyLoginLogs(page, 20, q, success)
+    if (gen !== loginLogsFetchGen) return
     loginLogs.value = append ? [...loginLogs.value, ...result.items] : result.items
     loginLogsPage.value = result.page
     loginLogsTotalPages.value = result.totalPages
   } catch (e) {
+    if (gen !== loginLogsFetchGen) return
     loginLogsError.value = e instanceof Error ? e.message : '加载登录记录失败'
   } finally {
-    loginLogsLoading.value = false
+    if (gen === loginLogsFetchGen) loginLogsLoading.value = false
   }
 }
 
@@ -663,6 +699,7 @@ function back() {
 
 onUnmounted(() => {
   if (toastTimer != null) window.clearTimeout(toastTimer)
+  if (loginLogsQueryTimer != null) window.clearTimeout(loginLogsQueryTimer)
   window.removeEventListener('keydown', onSizeDialogKey)
 })
 
@@ -887,44 +924,33 @@ onMounted(async () => {
           </div>
 
           <div v-show="accountPanel === 'login-logs'">
-            <div v-if="isAdmin" class="tabs" role="tablist" aria-label="登录记录范围">
-              <button
-                type="button"
-                role="tab"
-                :aria-selected="!loginLogsAdminAll"
-                :class="{ active: !loginLogsAdminAll }"
-                @click="loginLogsAdminAll = false; loadLoginLogs(0, false)"
-              >
-                我的
-              </button>
-              <button
-                type="button"
-                role="tab"
-                :aria-selected="loginLogsAdminAll"
-                :class="{ active: loginLogsAdminAll }"
-                @click="loginLogsAdminAll = true; loadLoginLogs(0, false)"
-              >
-                全部用户
-              </button>
-            </div>
-            <div class="filter-row">
-              <label class="inline-filter">
-                <span>登录状态</span>
-                <select v-model="loginLogsSuccess" @change="loadLoginLogs(0, false)">
-                  <option value="">全部</option>
-                  <option value="true">成功</option>
-                  <option value="false">失败</option>
-                </select>
-              </label>
-              <label v-if="isAdmin && loginLogsAdminAll" class="inline-filter">
-                <span>用户名</span>
+            <div class="log-toolbar">
+              <label class="log-search">
+                <span class="sr-only">搜索登录记录</span>
                 <input
-                  v-model="loginLogsUsername"
+                  v-model="loginLogsQuery"
                   type="search"
-                  placeholder="按用户名筛选"
-                  @keydown.enter.prevent="loadLoginLogs(0, false)"
+                  placeholder="搜索用户名、IP、设备 ID、机型"
+                  @keydown.enter.prevent="flushLoginLogsQuery"
                 />
               </label>
+              <div class="log-filter">
+                <button
+                  type="button"
+                  class="ghost"
+                  :class="{ active: loginLogsFilterActive || loginLogsFilterOpen }"
+                  :aria-expanded="loginLogsFilterOpen"
+                  aria-haspopup="listbox"
+                  @click="loginLogsFilterOpen = !loginLogsFilterOpen"
+                >
+                  筛选{{ loginLogsFilterActive ? ` · ${loginLogsSuccessLabel()}` : '' }}
+                </button>
+                <div v-if="loginLogsFilterOpen" class="log-filter-menu" role="listbox" aria-label="登录状态">
+                  <button type="button" role="option" :aria-selected="loginLogsSuccess === ''" @click="applyLoginLogsSuccess('')">全部</button>
+                  <button type="button" role="option" :aria-selected="loginLogsSuccess === 'true'" @click="applyLoginLogsSuccess('true')">成功</button>
+                  <button type="button" role="option" :aria-selected="loginLogsSuccess === 'false'" @click="applyLoginLogsSuccess('false')">失败</button>
+                </div>
+              </div>
             </div>
             <p v-if="loginLogsLoading && !loginLogs.length" class="lede">正在加载登录记录…</p>
             <p v-else-if="loginLogsError && !loginLogs.length" class="lede err">{{ loginLogsError }}</p>
@@ -938,7 +964,7 @@ onMounted(async () => {
                     </strong>
                     <div class="user-meta">
                       <span class="user-flag">{{ formatLogTime(log.createdAt) }}</span>
-                      <span v-if="loginLogsAdminAll" class="user-flag">{{ log.username }}</span>
+                      <span v-if="isAdmin" class="user-flag">{{ log.username }}</span>
                       <span v-if="log.deviceName" class="user-flag">{{ log.deviceName }}</span>
                       <span v-if="log.ip" class="user-flag">IP {{ log.ip }}</span>
                     </div>
@@ -1884,6 +1910,66 @@ select:focus {
   min-width: 10rem;
   max-width: 18rem;
   flex: 1 1 10rem;
+}
+
+.log-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem 0.75rem;
+  margin: 0.15rem 0 1rem;
+}
+
+.log-search {
+  flex: 1 1 14rem;
+  margin: 0;
+  min-width: 0;
+}
+
+.log-search input {
+  width: 100%;
+}
+
+.log-filter {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.log-filter > .ghost.active {
+  color: var(--copper);
+  border-color: rgba(212, 165, 116, 0.45);
+}
+
+.log-filter-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.4rem);
+  z-index: 8;
+  min-width: 8.5rem;
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.35rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: rgba(18, 21, 28, 0.96);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
+}
+
+.log-filter-menu button {
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink-muted);
+  text-align: left;
+  padding: 0.45rem 0.65rem;
+  font: inherit;
+  cursor: pointer;
+}
+
+.log-filter-menu button[aria-selected='true'],
+.log-filter-menu button:hover {
+  color: var(--ink);
+  background: rgba(212, 165, 116, 0.14);
 }
 
 .user-actions {

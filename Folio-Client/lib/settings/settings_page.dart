@@ -60,7 +60,7 @@ class SettingsSectionPage extends ConsumerWidget {
                   child: Text(ui.error!, style: const TextStyle(color: FolioColors.danger, fontSize: 13)),
                 ),
               Expanded(
-                child: ui.loading
+                child: ui.loading && ui.snapshot == null
                     ? const Center(child: Text('加载中…', style: TextStyle(color: FolioColors.inkMuted)))
                     : ListView(
                         padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),

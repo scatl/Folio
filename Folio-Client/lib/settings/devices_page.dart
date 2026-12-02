@@ -47,7 +47,8 @@ class DevicesViewModel extends Notifier<DevicesState> {
   }
 
   Future<void> load() async {
-    state = state.copyWith(loading: true, error: null);
+    final keep = state.items.isNotEmpty;
+    state = state.copyWith(loading: !keep, error: null);
     try {
       final items = await ref.read(apiClientProvider).get(
             ApiPath.auth.devices,
@@ -120,7 +121,7 @@ class DevicesPage extends ConsumerWidget {
   }
 
   Widget _body(BuildContext context, WidgetRef ref, DevicesState ui) {
-    if (ui.loading) {
+    if (ui.loading && ui.items.isEmpty) {
       return const Center(child: FolioLoading(label: '正在加载设备'));
     }
     if (ui.error != null && ui.items.isEmpty) {

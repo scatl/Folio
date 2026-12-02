@@ -557,15 +557,16 @@ export function revokeMyDevice(id: number) {
   })
 }
 
-export function listMyLoginLogs(page = 0, size = 20, success?: boolean) {
+export function listMyLoginLogs(page = 0, size = 20, q?: string, success?: boolean) {
   const query = new URLSearchParams({ page: String(page), size: String(size) })
+  if (q?.trim()) query.set('q', q.trim())
   if (success !== undefined) query.set('success', String(success))
   return request<AuthLoginLogPage>(`/api/auth/login-logs?${query}`)
 }
 
-export function listAllLoginLogs(page = 0, size = 20, username?: string, success?: boolean) {
+export function listAllLoginLogs(page = 0, size = 20, q?: string, success?: boolean) {
   const query = new URLSearchParams({ page: String(page), size: String(size) })
-  if (username?.trim()) query.set('username', username.trim())
+  if (q?.trim()) query.set('q', q.trim())
   if (success !== undefined) query.set('success', String(success))
   return request<AuthLoginLogPage>(`/api/login-logs?${query}`)
 }

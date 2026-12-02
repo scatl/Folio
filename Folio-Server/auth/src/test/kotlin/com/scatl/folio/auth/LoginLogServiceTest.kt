@@ -43,10 +43,10 @@ class LoginLogServiceTest {
             success = true
             createdAt = java.time.Instant.parse("2026-01-01T00:00:00Z")
         }
-        whenever(logs.findByUserIdOrderByCreatedAtDesc(2, PageRequest.of(0, 20)))
+        whenever(logs.search(2, null, null, PageRequest.of(0, 20)))
             .thenReturn(PageImpl(listOf(row), PageRequest.of(0, 20), 1))
 
-        val page = service.pageForUser(2, null, 0, 20)
+        val page = service.pageForUser(2, null, null, 0, 20)
         assertEquals(1, page.total)
         assertEquals(1, page.items.size)
         assertTrue(page.items[0].success)

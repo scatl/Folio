@@ -127,7 +127,8 @@ class SettingsViewModel extends Notifier<SettingsUiState> {
   }
 
   Future<void> load() async {
-    state = state.copyWith(loading: true, error: null);
+    final keep = state.snapshot != null;
+    state = state.copyWith(loading: !keep, error: null);
     try {
       final data = await ref.read(apiClientProvider).get(ApiPath.settings, parser: jsonParser(AppSettings.fromJson));
       if (!ref.mounted) return;
