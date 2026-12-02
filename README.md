@@ -183,7 +183,7 @@ npm run dev
 
 注意：`/data/mysql` **已经初始化之后**，再改 `MYSQL_PASSWORD`、`MYSQL_USER`、`MYSQL_DATABASE` **不会**改掉库里已有账号。
 
-本机 `gradlew bootRun` 时没有 MariaDB 入口脚本，请直接配 `SPRING_DATASOURCE_*`（或依赖 `application.yml` 默认值）连你自己的 MySQL。
+本机 `gradlew bootRun` 时没有 MariaDB 入口脚本，请直接配 `SPRING_DATASOURCE_*`（或依赖 `application.yml` 默认值）连你自己的 MariaDB / MySQL。
 
 ### 容器里的 MariaDB（`MYSQL_*`）
 
@@ -202,7 +202,7 @@ npm run dev
 
 | 变量 | 默认 | 用途 |
 |------|------|------|
-| `SPRING_DATASOURCE_URL` | `jdbc:mysql://127.0.0.1:3306/folio?...` | JDBC 地址 |
+| `SPRING_DATASOURCE_URL` | `jdbc:mariadb://127.0.0.1:3306/folio?...` | JDBC 地址 |
 | `SPRING_DATASOURCE_USERNAME` | `folio` | JDBC 用户名 |
 | `SPRING_DATASOURCE_PASSWORD` | 容器内同 `MYSQL_PASSWORD`；本机默认 `folio` | JDBC 密码 |
 
