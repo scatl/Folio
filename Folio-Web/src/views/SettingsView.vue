@@ -18,10 +18,21 @@ import {
 import type { AppSettings, AuthDevice, AuthLoginLog, AuthUser, MediaLibrary, TmdbImageSizes } from '../api/types'
 import { changeAccount, currentUser, loadSession, signOut } from '../auth/session'
 import FolioCheck from '../components/FolioCheck.vue'
+import FolioRadio from '../components/FolioRadio.vue'
 import { confirmDialog } from '../lib/confirm'
+import {
+  DEFAULT_CUSTOM_IMAGE_BASE,
+  getImageCustomBase,
+  getImageSourceMode,
+  localImageSizes,
+  setImageSizePreference,
+  setImageSourcePreference,
+  type ImageSizeKind,
+  type ImageSourceMode,
+} from '../lib/imageSource'
 
 const MASK = '********'
-const DEFAULT_TMDB_IMAGE_BASE_URL = 'https://image.tmdb.org/t/p/original'
+const DEFAULT_TMDB_IMAGE_BASE_URL = 'https://images.tmdb.org/t/p/original'
 
 const router = useRouter()
 const route = useRoute()
@@ -43,9 +54,22 @@ function showToast(message: string) {
 }
 const snapshot = ref<AppSettings | null>(null)
 const isAdmin = computed(() => currentUser.value?.role === 'ADMIN')
-const section = ref<'account' | 'source' | 'playback' | 'match' | 'worker' | 'advanced'>(
+const section = ref<'account' | 'images' | 'source' | 'playback' | 'match' | 'worker' | 'advanced'>(
   isAdmin.value ? 'source' : 'account',
 )
+
+const imageSourceMode = ref<ImageSourceMode>(getImageSourceMode())
+const imageCustomBase = ref(getImageCustomBase())
+
+function persistImageSource() {
+  setImageSourcePreference(imageSourceMode.value, imageCustomBase.value)
+  showToast('图片源已更新')
+}
+
+function onImageSourceMode(mode: ImageSourceMode) {
+  imageSourceMode.value = mode
+  persistImageSource()
+}
 
 const users = ref<AuthUser[]>([])
 const usersLoading = ref(false)
@@ -95,17 +119,16 @@ const form = reactive({
   playbackCompleteRemainingSeconds: 30,
 })
 
-type ImageSizeKind = 'poster' | 'backdrop' | 'still' | 'profile' | 'logo'
-const imageSizeFields: { kind: ImageSizeKind; label: string; key: 'tmdbPosterSize' | 'tmdbBackdropSize' | 'tmdbStillSize' | 'tmdbProfileSize' | 'tmdbLogoSize' }[] = [
-  { kind: 'poster', label: '海报尺寸', key: 'tmdbPosterSize' },
-  { kind: 'backdrop', label: '背景尺寸', key: 'tmdbBackdropSize' },
-  { kind: 'still', label: '剧照尺寸', key: 'tmdbStillSize' },
-  { kind: 'profile', label: '头像尺寸', key: 'tmdbProfileSize' },
-  { kind: 'logo', label: 'Logo 尺寸', key: 'tmdbLogoSize' },
+const imageSizeFields: { kind: ImageSizeKind; label: string }[] = [
+  { kind: 'poster', label: '海报尺寸' },
+  { kind: 'backdrop', label: '背景尺寸' },
+  { kind: 'still', label: '剧照尺寸' },
+  { kind: 'profile', label: '头像尺寸' },
+  { kind: 'logo', label: 'Logo 尺寸' },
 ]
 const imageSizeOptions = ref<TmdbImageSizes | null>(null)
 const imageSizeLoading = ref(false)
-const sizeDialog = ref<{ kind: ImageSizeKind; label: string; key: (typeof imageSizeFields)[number]['key'] } | null>(null)
+const sizeDialog = ref<{ kind: ImageSizeKind; label: string } | null>(null)
 
 const FALLBACK_IMAGE_SIZES: TmdbImageSizes = {
   source: 'fallback',
@@ -146,8 +169,9 @@ function openSizeDialog(field: (typeof imageSizeFields)[number]) {
 
 function pickImageSize(size: string) {
   if (!sizeDialog.value) return
-  form[sizeDialog.value.key] = size
+  setImageSizePreference(sizeDialog.value.kind, size)
   sizeDialog.value = null
+  showToast('图片尺寸已更新')
 }
 
 function onSizeDialogKey(e: KeyboardEvent) {
@@ -155,18 +179,21 @@ function onSizeDialogKey(e: KeyboardEvent) {
 }
 
 watch(section, (value) => {
-  if (value === 'advanced') void ensureImageSizeOptions()
+  if (value === 'images') void ensureImageSizeOptions()
 })
 
 const allNav = [
   { id: 'account' as const, label: '账号与安全' },
+  { id: 'images' as const, label: '图片源' },
   { id: 'source' as const, label: '元数据源' },
   { id: 'playback' as const, label: '播放' },
   { id: 'match' as const, label: '匹配与扫描' },
   { id: 'worker' as const, label: '刮削任务' },
   { id: 'advanced' as const, label: '高级' },
 ]
-const nav = computed(() => (isAdmin.value ? allNav : allNav.filter((item) => item.id === 'account')))
+const nav = computed(() =>
+  isAdmin.value ? allNav : allNav.filter((item) => item.id === 'account' || item.id === 'images'),
+)
 const accountPanel = ref<'users' | 'devices' | 'login-logs'>('users')
 const devices = ref<AuthDevice[]>([])
 const devicesLoading = ref(false)
@@ -288,7 +315,7 @@ async function openAccountPanel(panel: 'users' | 'devices' | 'login-logs') {
 const statusText = computed(() => {
   if (loading.value) return '正在加载设置'
   if (error.value) return error.value
-  return '保存后立刻生效'
+  return null
 })
 
 function apply(data: AppSettings) {
@@ -332,10 +359,6 @@ function secretPayload(typed: string, configured: boolean): string | null {
 function selectMask(event: Event) {
   const input = event.target as HTMLInputElement
   if (input.value === MASK) input.select()
-}
-
-function resetTmdbImageBaseUrl() {
-  form.tmdbImageBaseUrl = DEFAULT_TMDB_IMAGE_BASE_URL
 }
 
 async function load() {
@@ -591,14 +614,14 @@ async function removeUser(user: AuthUser) {
 }
 
 async function save() {
-  if (section.value === 'account') return
+  if (!isAdmin.value) return
   saving.value = true
   error.value = null
   try {
     const updated = await updateSettings({
       tmdbApiKey: secretPayload(tmdbApiKey.value, !!snapshot.value?.tmdbApiKeyConfigured),
       tmdbBaseUrl: form.tmdbBaseUrl,
-      tmdbImageBaseUrl: form.tmdbImageBaseUrl,
+      tmdbImageBaseUrl: DEFAULT_TMDB_IMAGE_BASE_URL,
       tmdbPosterSize: form.tmdbPosterSize,
       tmdbBackdropSize: form.tmdbBackdropSize,
       tmdbStillSize: form.tmdbStillSize,
@@ -656,7 +679,7 @@ onMounted(async () => {
     void load()
   }
   void loadUsers()
-  if (section.value === 'advanced') void ensureImageSizeOptions()
+  if (section.value === 'images') void ensureImageSizeOptions()
 })
 </script>
 
@@ -677,14 +700,22 @@ onMounted(async () => {
         <p v-else-if="snapshot && !snapshot.tmdbApiKeyConfigured" class="lede">
           还没有 TMDB API Key。填好并保存后才能刮削。
         </p>
-        <p v-else class="lede">左侧选择分类，右侧修改对应选项。已配置的密钥显示为星号。</p>
       </div>
       <div class="mast-actions">
-        <p :class="['status', { err: !!error }]">{{ statusText }}</p>
+        <p v-if="statusText" :class="['status', { err: !!error }]">{{ statusText }}</p>
+        <button
+          v-else-if="isAdmin"
+          type="submit"
+          form="settings-form"
+          class="primary"
+          :disabled="saving || loading"
+        >
+          {{ saving ? '保存中…' : '保存' }}
+        </button>
       </div>
     </header>
 
-    <form class="shell" @submit.prevent="save">
+    <form id="settings-form" class="shell" @submit.prevent="save">
       <nav class="nav" aria-label="设置分类">
         <button
           v-for="item in nav"
@@ -922,6 +953,57 @@ onMounted(async () => {
           </div>
         </section>
 
+        <section v-show="section === 'images'">
+          <h2>图片源</h2>
+          <p class="lede">
+            由本机/浏览器直连图片源。官方使用 images.tmdb.org；自定义填你自己的前缀。
+          </p>
+          <fieldset class="image-source">
+            <legend class="sr-only">图片源</legend>
+            <label class="choice">
+              <FolioRadio
+                name="image-source"
+                value="official"
+                :model-value="imageSourceMode"
+                @update:model-value="onImageSourceMode($event as ImageSourceMode)"
+              />
+              <span>官方（images.tmdb.org）</span>
+            </label>
+            <label class="choice">
+              <FolioRadio
+                name="image-source"
+                value="custom"
+                :model-value="imageSourceMode"
+                @update:model-value="onImageSourceMode($event as ImageSourceMode)"
+              />
+              <span>自定义</span>
+            </label>
+          </fieldset>
+          <label v-show="imageSourceMode === 'custom'">
+            <span>自定义图片前缀</span>
+            <input
+              v-model="imageCustomBase"
+              spellcheck="false"
+              :placeholder="DEFAULT_CUSTOM_IMAGE_BASE"
+              @change="persistImageSource"
+            />
+            <small class="hint">形如 https://cdn.example.com/t/p/original，改前缀后无需重刮。</small>
+          </label>
+
+          <h3 class="image-sizes-title">图片尺寸</h3>
+          <p class="lede image-sizes-lede">本机展示偏好，改后立刻生效。</p>
+          <label v-for="field in imageSizeFields" :key="field.kind" class="size-field">
+            <span>{{ field.label }}</span>
+            <button type="button" class="size-input" @click="openSizeDialog(field)">
+              <span class="size-input-value">{{ localImageSizes[field.kind] }}</span>
+              <span class="size-input-chevron" aria-hidden="true">›</span>
+            </button>
+            <small v-if="isOrphanSize(field.kind, localImageSizes[field.kind])" class="hint warn">
+              当前尺寸已不在 TMDB 最新列表中，建议改选
+            </small>
+          </label>
+        </section>
+
         <section v-show="section === 'source'">
           <h2>元数据源</h2>
           <p v-if="fromLibrary && snapshot && !snapshot.tmdbApiKeyConfigured" class="lede">
@@ -1036,34 +1118,6 @@ onMounted(async () => {
             <input v-model="form.tmdbBaseUrl" spellcheck="false" />
           </label>
           <label>
-            <span>TMDB 图片地址</span>
-            <div class="field-row">
-              <input v-model="form.tmdbImageBaseUrl" spellcheck="false" />
-              <button
-                type="button"
-                class="ghost"
-                :disabled="form.tmdbImageBaseUrl === DEFAULT_TMDB_IMAGE_BASE_URL"
-                @click="resetTmdbImageBaseUrl"
-              >
-                恢复默认
-              </button>
-            </div>
-            <small class="hint">
-              入库始终用官方地址；此处只影响访问时展示。改前缀后无需重刮。
-              wsrv 示例：https://wsrv.nl/?url=https://image.tmdb.org/t/p/original
-            </small>
-          </label>
-          <label v-for="field in imageSizeFields" :key="field.kind" class="size-field">
-            <span>{{ field.label }}</span>
-            <button type="button" class="size-input" @click="openSizeDialog(field)">
-              <span class="size-input-value">{{ form[field.key] }}</span>
-              <span class="size-input-chevron" aria-hidden="true">›</span>
-            </button>
-            <small v-if="isOrphanSize(field.kind, form[field.key])" class="hint warn">
-              当前尺寸已不在 TMDB 最新列表中，建议改选
-            </small>
-          </label>
-          <label>
             <span>TMDB 每秒请求上限</span>
             <input v-model.number="form.tmdbRequestsPerSecond" type="number" min="0.1" step="0.1" />
           </label>
@@ -1088,12 +1142,6 @@ onMounted(async () => {
             <input v-model.number="form.httpTimeoutSeconds" type="number" min="1" max="120" step="1" />
           </label>
         </section>
-
-        <div v-if="section !== 'account'" class="actions">
-          <button type="submit" class="primary" :disabled="saving || loading">
-            {{ saving ? '保存中…' : '保存' }}
-          </button>
-        </div>
       </div>
     </form>
     <div v-if="editorOpen" class="editor-overlay" @click.self="editorOpen = false">
@@ -1169,15 +1217,15 @@ onMounted(async () => {
         </header>
         <div class="size-dialog-rule" />
         <ul class="size-options">
-          <li v-for="size in sizeOptionsFor(sizeDialog.kind, form[sizeDialog.key])" :key="size">
+          <li v-for="size in sizeOptionsFor(sizeDialog.kind, localImageSizes[sizeDialog.kind])" :key="size">
             <button
               type="button"
               class="size-option"
-              :class="{ active: form[sizeDialog.key] === size }"
+              :class="{ active: localImageSizes[sizeDialog.kind] === size }"
               @click="pickImageSize(size)"
             >
               <span>{{ size }}</span>
-              <span v-if="form[sizeDialog.key] === size" class="size-check">✓</span>
+              <span v-if="localImageSizes[sizeDialog.kind] === size" class="size-check">✓</span>
             </button>
           </li>
         </ul>
@@ -1235,6 +1283,52 @@ onMounted(async () => {
   font-family: var(--font-display);
   font-size: clamp(2rem, 4vw, 2.75rem);
   letter-spacing: -0.03em;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.image-source {
+  border: 0;
+  margin: 0 0 1rem;
+  padding: 0;
+  display: grid;
+  gap: 0.65rem;
+}
+
+.image-source .choice {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  margin: 0;
+  cursor: pointer;
+  font-size: 0.95rem;
+  color: var(--ink);
+  user-select: none;
+}
+
+.image-source .choice:focus-within {
+  color: var(--copper);
+}
+
+.image-sizes-title {
+  margin: 1.5rem 0 0;
+  font-size: 1.05rem;
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.image-sizes-lede {
+  margin: 0.35rem 0 0.9rem;
 }
 
 .lede,
@@ -1520,6 +1614,14 @@ select {
   background: rgba(18, 21, 28, 0.86);
   color: var(--ink);
   outline: none;
+}
+
+select {
+  appearance: none;
+  padding-right: 2.1rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M6 9l6 6 6-6' stroke='%239B968C' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.75rem center;
 }
 
 input:focus,

@@ -351,7 +351,7 @@ open class ManualMatchService(
             overview = overview,
             posterUrl = TmdbImageUrls.resolve(
                 posterUrl,
-                appSettings.current().tmdbImageBaseUrl,
+                TmdbImageUrls.CANONICAL_BASE,
                 appSettings.current().tmdbPosterSize,
             ),
             score = score,

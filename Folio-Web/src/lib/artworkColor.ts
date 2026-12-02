@@ -1,4 +1,5 @@
 import { computed, ref, watch, type Ref, type StyleValue } from 'vue'
+import { displayImageUrl } from './imageSource'
 
 /** Matches Folio-Client FolioColors.bgDeep / artworkBackground fallback. */
 export const ARTWORK_BG_FALLBACK = '#0a0c10'
@@ -155,7 +156,7 @@ export function useArtworkTint(source: Ref<string | null | undefined>) {
     source,
     async (url) => {
       const current = ++token
-      const trimmed = url?.trim()
+      const trimmed = displayImageUrl(url)?.trim()
       if (!trimmed) {
         tint.value = ARTWORK_BG_FALLBACK
         return

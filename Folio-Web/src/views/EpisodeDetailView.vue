@@ -15,6 +15,7 @@ import WorkDetailSkeleton from '../components/WorkDetailSkeleton.vue'
 import VideoInfoDialog from '../components/VideoInfoDialog.vue'
 import PlaylistPickerDialog from '../components/PlaylistPickerDialog.vue'
 import { useArtworkTint } from '../lib/artworkColor'
+import { displayImageUrl } from '../lib/imageSource'
 
 const route = useRoute()
 const router = useRouter()
@@ -32,12 +33,12 @@ const episode = computed(() => detail.value?.episode ?? null)
 
 const stillUrl = computed(() => {
   const arts = episode.value?.artworks ?? []
-  return (
+  const raw =
     arts.find((a) => a.kind === 'still')?.remoteUrl ??
     arts.find((a) => a.kind === 'poster')?.remoteUrl ??
     arts[0]?.remoteUrl ??
     null
-  )
+  return displayImageUrl(raw, 'still') ?? null
 })
 
 const { pageStyle } = useArtworkTint(stillUrl)
@@ -323,7 +324,7 @@ onUnmounted(() => document.removeEventListener('pointerdown', onDocPointerDown))
 
         <div class="hero-body">
           <div class="hero-still">
-            <PosterMedia :src="stillUrl" :alt="episodeTitle" loading="eager" />
+            <PosterMedia :src="stillUrl" size-kind="still" :alt="episodeTitle" loading="eager" />
           </div>
           <div class="hero-copy">
             <h1>{{ episodeTitle }}</h1>

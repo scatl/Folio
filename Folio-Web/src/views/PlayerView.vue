@@ -32,6 +32,7 @@ import {
   type SubtitleCandidate,
 } from '../lib/playback'
 import { dropAssSubtitle, showAssSubtitle } from '../lib/assSubtitle'
+import { displayImageUrl } from '../lib/imageSource'
 
 const route = useRoute()
 const router = useRouter()
@@ -1504,13 +1505,17 @@ onBeforeUnmount(() => {
     />
 
     <div v-if="opening && !pageError && !mediaFailed" class="prepare">
-      <div v-if="posterUrl" class="prepare-blur" :style="{ backgroundImage: `url(${posterUrl})` }" />
+      <div
+        v-if="posterUrl"
+        class="prepare-blur"
+        :style="{ backgroundImage: `url(${displayImageUrl(posterUrl)})` }"
+      />
       <div class="prepare-shade" />
       <button type="button" class="icon-btn prepare-back" aria-label="返回" @click="leave">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z" /></svg>
       </button>
       <div class="prepare-body">
-        <img v-if="posterUrl" class="prepare-poster" :src="posterUrl" alt="" />
+        <img v-if="posterUrl" class="prepare-poster" :src="displayImageUrl(posterUrl) ?? undefined" alt="" />
         <div class="prepare-copy">
           <h1>{{ title || displayFileName || '播放' }}</h1>
           <p v-if="subtitle" class="prepare-subtitle">{{ subtitle }}</p>
@@ -1813,7 +1818,12 @@ onBeforeUnmount(() => {
             :disabled="isMovieSelected(mate.id)"
             @click="playCatalogMovie(mate)"
           >
-            <img v-if="mate.posterUrl" class="catalog-poster" :src="mate.posterUrl" alt="" />
+            <img
+              v-if="mate.posterUrl"
+              class="catalog-poster"
+              :src="displayImageUrl(mate.posterUrl) ?? undefined"
+              alt=""
+            />
             <span v-else class="catalog-poster placeholder" />
             <span class="catalog-movie-copy">
               <strong>{{ mate.title }}</strong>

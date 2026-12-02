@@ -242,13 +242,25 @@ class _PlaylistPageState extends ConsumerState<PlaylistPage> {
           ],
         ),
         body: _loading
-            ? const Center(child: CircularProgressIndicator(color: FolioColors.copper))
+            ? const Center(child: FolioLoading())
             : _error != null && detail == null
-                ? Center(child: Text(_error!, style: const TextStyle(color: FolioColors.inkMuted)))
+                ? Center(
+                    child: EmptyHint(
+                      title: '无法加载播放列表',
+                      body: _error!,
+                      error: true,
+                      action: EmptyHintAction(label: '重试', onPressed: _load),
+                    ),
+                  )
                 : detail == null
                     ? const SizedBox.shrink()
                     : detail.items.isEmpty
-                        ? const Center(child: Text('这个播放列表还是空的', style: TextStyle(color: FolioColors.inkMuted)))
+                        ? const Center(
+                            child: EmptyHint(
+                              title: '这个播放列表还是空的',
+                              body: '把作品加进来之后会出现在这里。',
+                            ),
+                          )
                         : ReorderableListView.builder(
                             padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
                             buildDefaultDragHandles: false,

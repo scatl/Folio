@@ -119,7 +119,7 @@ onUnmounted(() => {
           :rel="companyHref(company) ? 'noreferrer' : undefined"
         >
           <div class="company-logo">
-            <PosterMedia :src="company.logoUrl" :alt="company.name" fit="contain" />
+            <PosterMedia :src="company.logoUrl" :alt="company.name" fit="contain" size-kind="logo" />
           </div>
           <div class="company-meta">
             <strong>{{ company.name }}</strong>

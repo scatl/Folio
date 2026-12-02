@@ -109,16 +109,11 @@ class _WorkExternalPageState extends ConsumerState<WorkExternalPage> {
                 child: Center(
                   child: _loading
                       ? const FolioLoading()
-                      : Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              _error ?? '加载失败',
-                              style: TextStyle(fontFamily: folioSystemFont(), color: FolioColors.inkMuted),
-                            ),
-                            const SizedBox(height: 12),
-                            TextButton(onPressed: _load, child: const Text('重试')),
-                          ],
+                      : EmptyHint(
+                          title: '无法加载',
+                          body: _error ?? '请稍后重试',
+                          error: true,
+                          action: EmptyHintAction(label: '重试', onPressed: _load),
                         ),
                 ),
               ),

@@ -202,7 +202,7 @@ onUnmounted(() => {
           :disabled="!canOpen(person)"
           @click="openPerson(person)"
         >
-          <PosterMedia class="avatar" :src="person.imageUrl" :alt="person.name" />
+          <PosterMedia class="avatar" :src="person.imageUrl" :alt="person.name" size-kind="profile" />
           <div class="meta">
             <strong>{{ person.name }}</strong>
             <small>{{ person.subtitle }}</small>
@@ -241,7 +241,7 @@ onUnmounted(() => {
                 :disabled="!canOpen(person)"
                 @click="openPerson(person)"
               >
-                <PosterMedia class="avatar" :src="person.imageUrl" :alt="person.name" />
+                <PosterMedia class="avatar" :src="person.imageUrl" :alt="person.name" size-kind="profile" />
                 <div class="meta">
                   <strong>{{ person.name }}</strong>
                   <small>{{ person.subtitle }}</small>

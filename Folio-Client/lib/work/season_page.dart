@@ -5,6 +5,7 @@ import 'package:folio/play/play_continue.dart';
 import 'package:folio/router/router_path.dart';
 import 'package:folio/theme/artwork_color.dart';
 import 'package:folio/theme/folio_theme.dart';
+import 'package:folio/util/image_source.dart';
 import 'package:folio/widget/folio_widgets.dart';
 import 'package:folio/work/season_ui_state.dart';
 import 'package:folio/work/season_view_model.dart';
@@ -61,12 +62,14 @@ class SeasonPage extends ConsumerWidget {
                   ? Center(
                       child: ui.loading
                           ? const FolioLoading()
-                          : Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(ui.error ?? '加载失败', style: _seasonText(color: FolioColors.inkMuted)),
-                                TextButton(onPressed: () => ref.read(seasonProvider(key).notifier).load(), child: const Text('重试')),
-                              ],
+                          : EmptyHint(
+                              title: '无法加载季',
+                              body: ui.error ?? '请稍后重试',
+                              error: true,
+                              action: EmptyHintAction(
+                                label: '重试',
+                                onPressed: () => ref.read(seasonProvider(key).notifier).load(),
+                              ),
                             ),
                     )
                   : ListView(
@@ -281,7 +284,11 @@ class _EpisodeTile extends StatelessWidget {
                   child: SizedBox(
                     width: 128,
                     height: 72,
-                    child: PosterImage(url: episode.stillUrl, fallback: '${episode.number}'),
+                    child: PosterImage(
+                      url: episode.stillUrl,
+                      fallback: '${episode.number}',
+                      sizeKind: ImageSizeKind.still,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 12),

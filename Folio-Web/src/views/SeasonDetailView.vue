@@ -227,6 +227,7 @@ onMounted(() => {
                 <PosterMedia
                   :src="stillOfEpisode(ep.artworks)"
                   :alt="ep.title || `E${ep.episodeNumber}`"
+                  size-kind="still"
                 />
               </div>
               <div>

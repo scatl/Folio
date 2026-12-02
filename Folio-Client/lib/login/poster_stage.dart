@@ -78,9 +78,9 @@ class _PosterStageState extends State<_PosterStage>
           return AnimatedBuilder(
             animation: Listenable.merge([_clock, _fadeIn]),
             builder: (context, _) {
-              // 清晰海报墙，略降透明度，靠上层渐变保可读性
+              // 海报墙压暗一点，靠上层渐变保表单可读性
               return Opacity(
-                opacity: 0.34 + 0.32 * _fadeIn.value,
+                opacity: 0.22 + 0.24 * _fadeIn.value,
                 child: OverflowBox(
                   alignment: Alignment.center,
                   minWidth: wallWidth,
@@ -147,7 +147,7 @@ class _PosterRow extends StatelessWidget {
             children: [
               for (var copy = 0; copy < 2; copy++)
                 for (var col = 0; col < columns; col++)
-                  _tile(row * columns + col, tileWidth),
+                  _tile(context, row * columns + col, tileWidth),
             ],
           );
           return OverflowBox(
@@ -178,7 +178,7 @@ class _PosterRow extends StatelessWidget {
     );
   }
 
-  Widget _tile(int index, double width) {
+  Widget _tile(BuildContext context, int index, double width) {
     final url = urls.isEmpty ? null : urls[index % urls.length];
     return Padding(
       padding: const EdgeInsets.only(right: 6),
@@ -196,7 +196,7 @@ class _PosterRow extends StatelessWidget {
                   ).toColor(),
                 )
               : CachedNetworkImage(
-                  imageUrl: url,
+                  imageUrl: resolveFolioImageUrl(context, url) ?? url,
                   fit: BoxFit.cover,
                   errorWidget: (_, _, _) => ColoredBox(
                     color: HSLColor.fromAHSL(

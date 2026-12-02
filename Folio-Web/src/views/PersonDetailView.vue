@@ -316,7 +316,7 @@ watch(
           <p v-if="actionError" class="state error toolbar-error">{{ actionError }}</p>
           <div class="hero-body">
             <div class="hero-poster">
-              <PosterMedia :src="detail.profileUrl" :alt="detail.name" loading="eager" />
+              <PosterMedia :src="detail.profileUrl" :alt="detail.name" size-kind="profile" loading="eager" />
             </div>
             <div class="hero-copy">
               <h1>{{ detail.name }}</h1>

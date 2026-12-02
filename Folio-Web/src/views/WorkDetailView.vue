@@ -15,6 +15,7 @@ import PosterMedia from '../components/PosterMedia.vue'
 import WorkDetailSkeleton from '../components/WorkDetailSkeleton.vue'
 import { currentUser } from '../auth/session'
 import { useArtworkTint } from '../lib/artworkColor'
+import { displayImageUrl } from '../lib/imageSource'
 import { noteWatch, noteWatchlist } from '../lib/watchMarks'
 
 const route = useRoute()
@@ -121,9 +122,10 @@ const posterUrl = computed(() => {
   )
 })
 
-const backdropUrl = computed(
-  () => work.value?.artworks.find((a) => a.kind === 'backdrop')?.remoteUrl ?? null,
-)
+const backdropUrl = computed(() => {
+  const raw = work.value?.artworks.find((a) => a.kind === 'backdrop')?.remoteUrl ?? null
+  return displayImageUrl(raw, 'backdrop') ?? null
+})
 
 const tintSource = computed(() => backdropUrl.value ?? posterUrl.value)
 const { pageStyle } = useArtworkTint(tintSource)
@@ -872,7 +874,7 @@ onUnmounted(() => {
                 <img
                   v-if="row.logoUrl"
                   class="chip-logo"
-                  :src="row.logoUrl"
+                  :src="displayImageUrl(row.logoUrl, 'logo') || row.logoUrl"
                   :alt="ratingHint(row.provider) || providerTitle(row.provider)"
                 />
                 <template v-else>{{ providerTitle(row.provider) }}</template>

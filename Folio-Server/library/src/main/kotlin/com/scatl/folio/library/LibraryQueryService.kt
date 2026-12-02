@@ -1158,12 +1158,12 @@ open class LibraryQueryService(
 
     private fun profileImageUrl(stored: String?): String? {
         val settings = appSettings.current()
-        return TmdbImageUrls.resolve(stored, settings.tmdbImageBaseUrl, settings.tmdbProfileSize)
+        return TmdbImageUrls.resolve(stored, TmdbImageUrls.CANONICAL_BASE, settings.tmdbProfileSize)
     }
 
     private fun imageUrl(stored: String?, kind: ArtworkKind): String? {
         val settings = appSettings.current()
-        return TmdbImageUrls.resolve(stored, settings.tmdbImageBaseUrl, settings.tmdbSize(kind))
+        return TmdbImageUrls.resolve(stored, TmdbImageUrls.CANONICAL_BASE, settings.tmdbSize(kind))
     }
 
     private fun maybeHydrateSeasonEpisodes(workId: Long, season: Season) {

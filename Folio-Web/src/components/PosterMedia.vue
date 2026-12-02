@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { displayImageUrl, type ImageSizeKind } from '../lib/imageSource'
 
 const props = withDefaults(
   defineProps<{
@@ -8,27 +9,29 @@ const props = withDefaults(
     loading?: 'lazy' | 'eager'
     /** cover：海报裁切；contain：横图 / logo 完整显示 */
     fit?: 'cover' | 'contain'
+    /** 套用哪档本地尺寸偏好 */
+    sizeKind?: ImageSizeKind
   }>(),
   {
     src: null,
     alt: '',
     loading: 'lazy',
     fit: 'cover',
+    sizeKind: 'poster',
   },
 )
 
 const failed = ref(false)
 const ready = ref(false)
 
-watch(
-  () => props.src,
-  () => {
-    failed.value = false
-    ready.value = false
-  },
-)
+const resolvedSrc = computed(() => displayImageUrl(props.src, props.sizeKind) ?? null)
 
-const hasSrc = computed(() => !!props.src?.trim())
+watch(resolvedSrc, () => {
+  failed.value = false
+  ready.value = false
+})
+
+const hasSrc = computed(() => !!resolvedSrc.value?.trim())
 const showPlaceholder = computed(() => !hasSrc.value || failed.value || !ready.value)
 
 function onLoad() {
@@ -62,7 +65,7 @@ function bindImg(el: unknown) {
       :ref="bindImg"
       class="poster-media-img"
       :class="[fit === 'contain' ? 'fit-contain' : 'fit-cover', { 'is-ready': ready }]"
-      :src="src!"
+      :src="resolvedSrc!"
       :alt="alt"
       :loading="loading"
       @load="onLoad"

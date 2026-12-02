@@ -7,7 +7,7 @@ import 'package:folio/session/session_view_model.dart';
 import 'package:folio/settings/settings_ui_state.dart';
 
 const settingsSecretMask = '********';
-const defaultTmdbImageBaseUrl = 'https://image.tmdb.org/t/p/original';
+const defaultTmdbImageBaseUrl = 'https://images.tmdb.org/t/p/original';
 
 final settingsProvider = NotifierProvider.autoDispose<SettingsViewModel, SettingsUiState>(
   SettingsViewModel.new,
@@ -89,14 +89,20 @@ class SettingsViewModel extends Notifier<SettingsUiState> {
   );
 
   List<String> sizeOptions(String kind) {
-    final current = imageSizeValue(kind);
+    return sizeOptionsForLocal(kind, imageSizeValue(kind));
+  }
+
+  bool isOrphanSize(String kind) {
+    return isOrphanLocalSize(kind, imageSizeValue(kind));
+  }
+
+  List<String> sizeOptionsForLocal(String kind, String current) {
     final base = (state.imageSizes ?? fallbackImageSizes).forKind(kind);
     if (current.isEmpty || base.contains(current)) return base;
     return [current, ...base];
   }
 
-  bool isOrphanSize(String kind) {
-    final current = imageSizeValue(kind);
+  bool isOrphanLocalSize(String kind, String current) {
     final base = (state.imageSizes ?? fallbackImageSizes).forKind(kind);
     return current.isNotEmpty && !base.contains(current);
   }
@@ -176,7 +182,7 @@ class SettingsViewModel extends Notifier<SettingsUiState> {
       body = {
         'tmdbApiKey': _secret(tmdbKey.text, snapshot.tmdbApiKeyConfigured),
         'tmdbBaseUrl': fields['tmdbBaseUrl']!.text,
-        'tmdbImageBaseUrl': fields['tmdbImageBaseUrl']!.text,
+        'tmdbImageBaseUrl': defaultTmdbImageBaseUrl,
         'tmdbPosterSize': state.tmdbPosterSize,
         'tmdbBackdropSize': state.tmdbBackdropSize,
         'tmdbStillSize': state.tmdbStillSize,
@@ -229,13 +235,6 @@ class SettingsViewModel extends Notifier<SettingsUiState> {
       controller.selection = TextSelection(baseOffset: 0, extentOffset: controller.text.length);
     }
   }
-
-  void resetTmdbImageBaseUrl() {
-    fields['tmdbImageBaseUrl']!.text = defaultTmdbImageBaseUrl;
-  }
-
-  bool get isTmdbImageBaseUrlDefault =>
-      fields['tmdbImageBaseUrl']!.text.trim() == defaultTmdbImageBaseUrl;
 
   String? _secret(String typed, bool configured) {
     final value = typed.trim();

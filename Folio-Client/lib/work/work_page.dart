@@ -9,6 +9,7 @@ import 'package:folio/router/router_path.dart';
 import 'package:folio/session/session_view_model.dart';
 import 'package:folio/theme/artwork_color.dart';
 import 'package:folio/theme/folio_theme.dart';
+import 'package:folio/util/image_source.dart';
 import 'package:folio/widget/folio_widgets.dart';
 import 'package:folio/widget/rating_chip.dart';
 import 'package:folio/widget/sheet/blur_modal_bottom_sheet.dart';
@@ -82,7 +83,7 @@ class _TitleMark extends StatelessWidget {
     if (url == null) return _text();
     final maxWidth = MediaQuery.sizeOf(context).width - 48;
     return CachedNetworkImage(
-      imageUrl: url,
+      imageUrl: resolveFolioImageUrl(context, url, kind: ImageSizeKind.logo) ?? url,
       fadeInDuration: Duration.zero,
       fadeOutDuration: Duration.zero,
       imageBuilder: (context, image) {
@@ -115,13 +116,11 @@ class _Status extends StatelessWidget {
             child: Center(
               child: loading
                   ? const FolioLoading()
-                  : Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(error ?? '加载失败', style: _caption()),
-                        const SizedBox(height: 12),
-                        TextButton(onPressed: onRetry, child: const Text('重试')),
-                      ],
+                  : EmptyHint(
+                      title: '无法加载作品',
+                      body: error ?? '请稍后重试',
+                      error: true,
+                      action: EmptyHintAction(label: '重试', onPressed: onRetry),
                     ),
             ),
           ),
@@ -207,7 +206,11 @@ class _DetailBodyState extends State<_DetailBody> {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  PosterImage(url: work.backdropUrl ?? work.posterUrl, fallback: work.displayTitle),
+                  PosterImage(
+                    url: work.backdropUrl ?? work.posterUrl,
+                    fallback: work.displayTitle,
+                    sizeKind: work.backdropUrl != null ? ImageSizeKind.backdrop : ImageSizeKind.poster,
+                  ),
                   DecoratedBox(
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
@@ -835,7 +838,11 @@ class _PeopleRail extends StatelessWidget {
                   child: SizedBox(
                     width: 72,
                     height: 72,
-                    child: PosterImage(url: person.imageUrl, fallback: person.name.isEmpty ? '·' : person.name.characters.first),
+                    child: PosterImage(
+                      url: person.imageUrl,
+                      fallback: person.name.isEmpty ? '·' : person.name.characters.first,
+                      sizeKind: ImageSizeKind.profile,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 6),
@@ -1317,7 +1324,7 @@ class _CompanyTile extends StatelessWidget {
                     ? Padding(
                         padding: const EdgeInsets.all(5),
                         child: CachedNetworkImage(
-                          imageUrl: company.logoUrl!,
+                          imageUrl: resolveFolioImageUrl(context, company.logoUrl, kind: ImageSizeKind.logo) ?? company.logoUrl!,
                           fit: BoxFit.contain,
                           memCacheWidth: folioMemCachePx(context, 40),
                           fadeInDuration: Duration.zero,
@@ -1405,7 +1412,7 @@ class _VideoRail extends StatelessWidget {
                           child: thumb == null
                               ? const Center(child: Icon(Icons.play_circle_outline, color: FolioColors.inkMuted, size: 36))
                               : CachedNetworkImage(
-                                  imageUrl: thumb,
+                                  imageUrl: resolveFolioImageUrl(context, thumb) ?? thumb,
                                   fit: BoxFit.cover,
                                   memCacheWidth: folioMemCachePx(context, 196),
                                   fadeInDuration: Duration.zero,
@@ -1490,7 +1497,12 @@ class _ArtworkGroups extends StatelessWidget {
                       child: Padding(
                         padding: EdgeInsets.all(logo ? 8 : 0),
                         child: CachedNetworkImage(
-                          imageUrl: art.remoteUrl,
+                          imageUrl: resolveFolioImageUrl(
+                                context,
+                                art.remoteUrl,
+                                kind: sizeKindFromArtwork(group.kind),
+                              ) ??
+                              art.remoteUrl,
                           fit: logo ? BoxFit.contain : BoxFit.cover,
                           memCacheWidth: folioMemCachePx(context, _artWidth(group.kind)),
                           fadeInDuration: Duration.zero,

@@ -7,6 +7,7 @@ import 'package:folio/http/api_client.dart';
 import 'package:folio/http/scrape_events.dart';
 import 'package:folio/session/device_identity.dart';
 import 'package:folio/session/session_ui_state.dart';
+import 'package:folio/util/image_source.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -47,6 +48,7 @@ class SessionViewModel extends Notifier<SessionUiState> {
       final prefs = await SharedPreferences.getInstance();
       final dir = await getApplicationSupportDirectory();
       _prefs = prefs;
+      await loadImageSourcePreference();
       await _api.usePersistentCookies('${dir.path}/cookies');
       serverUrl = prefs.getString(_serverKey) ?? '';
       username = prefs.getString(_usernameKey) ?? '';
