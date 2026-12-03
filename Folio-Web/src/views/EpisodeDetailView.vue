@@ -10,7 +10,6 @@ import type {
 } from '../api/types'
 import ArtworkRail from '../components/ArtworkRail.vue'
 import PeopleRail, { type PersonItem } from '../components/PeopleRail.vue'
-import PosterMedia from '../components/PosterMedia.vue'
 import WorkDetailSkeleton from '../components/WorkDetailSkeleton.vue'
 import VideoInfoDialog from '../components/VideoInfoDialog.vue'
 import PlaylistPickerDialog from '../components/PlaylistPickerDialog.vue'
@@ -56,6 +55,18 @@ const seasonLabel = computed(() => {
   const name = detail.value.seasonName?.trim()
   if (!name || name === base || /^season\s*\d+$/i.test(name)) return base
   return `${base} ${name}`
+})
+
+const headerMeta = computed(() => {
+  const ep = episode.value
+  if (!ep || !seasonLabel.value) return ''
+  const parts = [seasonLabel.value]
+  if (ep.airDate) parts.push(ep.airDate)
+  if (ep.runtimeMinutes != null) parts.push(`${ep.runtimeMinutes} 分钟`)
+  if (ep.voteAverage != null && Number(ep.voteAverage) > 0) {
+    parts.push(`★ ${Number(ep.voteAverage).toFixed(1)}`)
+  }
+  return parts.join(' · ')
 })
 
 const libraryQuery = computed(() => {
@@ -320,45 +331,34 @@ onUnmounted(() => document.removeEventListener('pointerdown', onDocPointerDown))
     <div class="hero" :style="stillUrl ? { backgroundImage: `url(${stillUrl})` } : undefined">
       <div class="hero-shade" />
       <div class="hero-inner">
-        <button class="back" type="button" @click="goBack">← 返回 {{ detail.workTitle }} {{ seasonLabel }}</button>
+        <div class="hero-toolbar">
+          <button class="back" type="button" @click="goBack">← 返回 {{ detail.workTitle }} {{ seasonLabel }}</button>
+          <div ref="moreWrap" class="chip-more">
+            <button
+              type="button"
+              class="chip-more-btn"
+              :aria-expanded="moreOpen"
+              aria-haspopup="menu"
+              @click="toggleMore"
+            >
+              更多
+            </button>
+            <div v-if="moreOpen" class="chip-menu" role="menu">
+              <button type="button" role="menuitem" @click="playlistOpen = true; moreOpen = false">
+                添加到播放列表
+              </button>
+              <button v-if="episode.files.length" type="button" role="menuitem" @click="openVideoInfo">视频信息</button>
+            </div>
+          </div>
+        </div>
 
         <div class="hero-body">
-          <div class="hero-still">
-            <PosterMedia :src="stillUrl" size-kind="still" :alt="episodeTitle" loading="eager" />
-          </div>
-          <div class="hero-copy">
-            <h1>{{ episodeTitle }}</h1>
-            <div class="chips">
-              <span>{{ seasonLabel }}</span>
-              <span v-if="episode.airDate">{{ episode.airDate }}</span>
-              <span v-if="episode.runtimeMinutes">{{ episode.runtimeMinutes }} 分钟</span>
-              <span v-if="episode.voteAverage != null">
-                ★ {{ Number(episode.voteAverage).toFixed(1) }}
-                <template v-if="episode.voteCount != null">({{ episode.voteCount }})</template>
-              </span>
-              <div ref="moreWrap" class="chip-more">
-                <button
-                  type="button"
-                  class="chip-more-btn"
-                  :aria-expanded="moreOpen"
-                  aria-haspopup="menu"
-                  @click="toggleMore"
-                >
-                  更多
-                </button>
-                <div v-if="moreOpen" class="chip-menu" role="menu">
-                  <button type="button" role="menuitem" @click="playlistOpen = true; moreOpen = false">
-                    添加到播放列表
-                  </button>
-                  <button v-if="episode.files.length" type="button" role="menuitem" @click="openVideoInfo">视频信息</button>
-                </div>
-              </div>
-            </div>
-            <div v-if="episode.files.length" class="play-actions">
-              <button type="button" class="play-primary" @click="openPlay">
-                {{ resumeFileId ? '继续观看' : '播放' }}
-              </button>
-            </div>
+          <h1>{{ episodeTitle }}</h1>
+          <p v-if="headerMeta" class="header-meta">{{ headerMeta }}</p>
+          <div v-if="episode.files.length" class="play-actions">
+            <button type="button" class="play-primary" @click="openPlay">
+              {{ resumeFileId ? '继续观看' : '播放' }}
+            </button>
           </div>
         </div>
       </div>
@@ -470,9 +470,13 @@ onUnmounted(() => document.removeEventListener('pointerdown', onDocPointerDown))
 .hero-shade {
   position: absolute;
   inset: 0;
-  background:
-    linear-gradient(180deg, rgba(8, 10, 14, 0.6) 0%, rgba(8, 10, 14, 0.4) 42%, rgba(8, 10, 14, 0.7) 75%, var(--detail-bg) 100%),
-    radial-gradient(ellipse at 20% 10%, rgba(212, 165, 116, 0.12), transparent 55%);
+  background: linear-gradient(
+    180deg,
+    rgba(8, 10, 14, 0.42) 0%,
+    rgba(8, 10, 14, 0.08) 34%,
+    rgba(8, 10, 14, 0.62) 72%,
+    var(--detail-bg) 100%
+  );
 }
 
 .hero-inner {
@@ -486,9 +490,18 @@ onUnmounted(() => document.removeEventListener('pointerdown', onDocPointerDown))
   flex-direction: column;
 }
 
+.hero-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
 .back {
-  align-self: flex-start;
-  margin-bottom: 2rem;
+  max-width: calc(100% - 6rem);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   border: 1px solid var(--line-strong);
   background: rgba(10, 12, 16, 0.45);
   color: var(--ink);
@@ -516,46 +529,33 @@ onUnmounted(() => document.removeEventListener('pointerdown', onDocPointerDown))
 
 .hero-body {
   margin-top: auto;
-  display: grid;
-  grid-template-columns: minmax(200px, 280px) minmax(0, 1fr);
-  gap: 1.75rem;
-  align-items: stretch;
-}
-
-.hero-still {
-  width: 100%;
-  aspect-ratio: 16 / 9;
-  border-radius: 12px;
-  border: 1px solid var(--line-strong);
-  box-shadow: var(--shadow);
-  overflow: hidden;
-  background: var(--bg-soft);
-  align-self: start;
-}
-
-.hero-copy {
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
-  min-height: 0;
+  align-items: center;
+  text-align: center;
+  padding-top: 18vh;
 }
 
-.hero-copy h1 {
+.hero-body h1 {
   margin: 0;
+  max-width: 40rem;
   font-family: var(--font-display);
   font-size: clamp(1.8rem, 4.5vw, 3rem);
   line-height: 1.08;
   letter-spacing: -0.03em;
 }
 
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.45rem;
-  margin-top: 1.1rem;
+.header-meta {
+  margin: 0.7rem 0 0;
+  color: var(--ink-muted);
+  font-size: 0.95rem;
+  line-height: 1.45;
 }
 
-.chips span,
+.hero-body .play-actions {
+  justify-content: center;
+}
+
 .chip-more-btn {
   display: inline-flex;
   align-items: center;
@@ -720,9 +720,21 @@ onUnmounted(() => document.removeEventListener('pointerdown', onDocPointerDown))
 }
 
 @media (max-width: 720px) {
+  .hero {
+    min-height: 0;
+  }
+
+  .hero-inner,
+  .body {
+    width: min(100% - 1.1rem, 1100px);
+  }
+
   .hero-body {
-    grid-template-columns: 1fr;
-    align-items: start;
+    padding-top: 34vw;
+  }
+
+  .hero-body h1 {
+    font-size: clamp(1.6rem, 7vw, 2.2rem);
   }
 }
 </style>

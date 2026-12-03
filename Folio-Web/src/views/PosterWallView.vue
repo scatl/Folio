@@ -168,11 +168,13 @@ function toggleSidebar() {
 }
 
 function openNav() {
+  libraryMenuId.value = null
   navOpen.value = true
 }
 
 function closeNav() {
   navOpen.value = false
+  libraryMenuId.value = null
 }
 
 async function loadTmdbStatus() {
@@ -1094,7 +1096,14 @@ watch(bottomSentinel, (el, prev) => {
   if (el) bottomObserver.observe(el)
 })
 
+const narrowNavQuery = window.matchMedia('(max-width: 720px)')
+
+function onNarrowNavChange(event: MediaQueryListEvent) {
+  if (!event.matches) closeNav()
+}
+
 onMounted(async () => {
+  narrowNavQuery.addEventListener('change', onNarrowNavChange)
   bottomObserver = new IntersectionObserver(onBottomVisible, {
     root: null,
     rootMargin: '480px 0px',
@@ -1219,6 +1228,7 @@ watch(playlistTick, () => {
 })
 
 onBeforeUnmount(() => {
+  narrowNavQuery.removeEventListener('change', onNarrowNavChange)
   document.body.style.overflow = ''
   bottomObserver?.disconnect()
   bottomObserver = null
@@ -1265,7 +1275,8 @@ onBeforeUnmount(() => {
   </Teleport>
   <div class="shell" :class="{ collapsed: sidebarCollapsed, 'nav-open': navOpen }">
     <button v-if="navOpen" type="button" class="nav-scrim" aria-label="关闭导航" @click="closeNav" />
-    <aside class="sidebar" aria-label="资料库">
+    <aside class="sidebar" :role="navOpen ? 'dialog' : undefined" :aria-modal="navOpen || undefined" aria-label="导航">
+      <div class="sheet-grabber" aria-hidden="true" />
       <div class="sidebar-top">
         <button
           type="button"
@@ -1932,7 +1943,8 @@ onBeforeUnmount(() => {
 
 .nav-scrim,
 .drawer-close,
-.menu-btn {
+.menu-btn,
+.sheet-grabber {
   display: none;
 }
 
@@ -2979,22 +2991,53 @@ onBeforeUnmount(() => {
     backdrop-filter: blur(4px);
   }
 
-  .sidebar,
+  .shell .sidebar,
   .shell.collapsed .sidebar {
     position: fixed;
-    left: 0;
-    top: 0;
-    width: min(19rem, calc(100vw - 2.75rem));
-    height: 100dvh;
-    transform: translateX(-105%);
-    transition: transform 0.22s ease;
-    padding-top: calc(0.85rem + var(--safe-top));
-    padding-bottom: calc(1.1rem + var(--safe-bottom));
-    padding-left: 0.85rem;
-    padding-right: 0.85rem;
+    inset: auto 0 0 0;
+    width: 100%;
+    height: auto;
+    max-height: min(78dvh, 100%);
+    flex-basis: auto;
+    transform: translateY(110%);
+    visibility: hidden;
+    pointer-events: none;
+    transition:
+      transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+      visibility 0s linear 0.28s;
+    padding: 0.15rem calc(0.7rem + var(--safe-right)) calc(0.75rem + var(--safe-bottom)) calc(0.7rem + var(--safe-left));
     align-items: stretch;
-    gap: 0.75rem;
+    gap: 0.15rem;
     z-index: 30;
+    overflow: hidden;
+    border-right: 0;
+    border-top: 1px solid var(--line-strong);
+    border-radius: 18px 18px 0 0;
+    background: rgba(16, 19, 26, 0.98);
+    box-shadow: 0 -18px 48px rgba(0, 0, 0, 0.45);
+  }
+
+  .sheet-grabber {
+    display: block;
+    width: 2.4rem;
+    height: 0.25rem;
+    margin: 0.4rem auto 0.15rem;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.28);
+    flex: none;
+  }
+
+  .sidebar-top {
+    height: auto;
+    min-height: 2.4rem;
+    padding: 0.1rem 0.2rem 0.25rem;
+  }
+
+  .sidebar-label {
+    font-size: 1rem;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--ink);
   }
 
   .sidebar-top,
@@ -3005,7 +3048,6 @@ onBeforeUnmount(() => {
   .shell.collapsed .sidebar-foot {
     width: 100%;
     min-width: 0;
-    justify-content: flex-start;
     justify-items: stretch;
   }
 
@@ -3034,12 +3076,40 @@ onBeforeUnmount(() => {
     transition-delay: 0s;
   }
 
+  .library-nav,
+  .library-list,
   .sidebar-foot {
-    gap: 0.65rem;
+    grid-template-columns: minmax(0, 1fr);
+    justify-content: stretch;
+  }
+
+  .library-nav,
+  .library-list {
+    gap: 0.15rem;
+  }
+
+  .sidebar-foot {
+    margin-top: 0.35rem;
+    padding-top: 0.4rem;
+    border-top: 1px solid var(--line);
+    gap: 0.15rem;
+  }
+
+  .library-item.active {
+    background: rgba(212, 165, 116, 0.12);
   }
 
   .shell.nav-open .sidebar {
-    transform: translateX(0);
+    transform: translateY(0);
+    visibility: visible;
+    pointer-events: auto;
+    transition:
+      transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+      visibility 0s linear 0s;
+  }
+
+  .nav-scrim {
+    animation: scrim-in 0.22s ease;
   }
 
   .desk-collapse {
@@ -3079,9 +3149,17 @@ onBeforeUnmount(() => {
   .library-item,
   .shell.collapsed .library-item {
     width: 100%;
-    height: var(--rail);
-    min-height: var(--rail);
-    padding: 0;
+    height: 2.75rem;
+    min-height: 2.75rem;
+    padding: 0 0.15rem;
+  }
+
+  .shell .library-more,
+  .shell.collapsed .library-more,
+  .shell .drag-handle,
+  .shell.collapsed .drag-handle,
+  .more-btn {
+    height: 2.75rem;
   }
 
   .main {
@@ -3127,13 +3205,32 @@ onBeforeUnmount(() => {
   }
 
   .grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    /* 窄窗口仍按最小宽度换列，避免锁成两列后海报被拉到半屏宽。 */
+    grid-template-columns: repeat(auto-fill, minmax(min(140px, 100%), 1fr));
     gap: 0.9rem 0.65rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(90px, 100%), 1fr));
+    gap: 0.75rem 0.5rem;
+  }
+}
+
+@keyframes scrim-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .shell,
+  .sidebar,
+  .nav-scrim,
   .masthead,
   .sidebar-top,
   .sidebar-label,
