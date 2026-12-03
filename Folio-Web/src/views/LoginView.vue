@@ -343,7 +343,7 @@ input:focus {
 
 @media (max-width: 640px) {
   .login {
-    padding: calc(1.1rem + var(--safe-top)) 0.9rem calc(1.4rem + var(--safe-bottom));
+    padding: calc(1.1rem + var(--safe-top)) 1.75rem calc(1.4rem + var(--safe-bottom));
     align-items: center;
   }
 
@@ -354,7 +354,7 @@ input:focus {
   }
 
   .panel {
-    width: 100%;
+    width: min(22.5rem, 100%);
     padding: 1.45rem 1.15rem 1.25rem;
   }
 }

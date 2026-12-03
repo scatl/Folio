@@ -61,10 +61,24 @@ withDefaults(
   }
 }
 
+@media (max-width: 900px) {
+  .skel-grid {
+    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+    gap: 1rem 0.75rem;
+  }
+}
+
 @media (max-width: 720px) {
   .skel-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(140px, 100%), 1fr));
     gap: 0.9rem 0.65rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .skel-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(90px, 100%), 1fr));
+    gap: 0.75rem 0.5rem;
   }
 }
 

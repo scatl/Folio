@@ -484,7 +484,7 @@ watch(
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
+  justify-content: flex-start;
 }
 
 .overview {
@@ -718,8 +718,40 @@ watch(
 }
 
 @media (max-width: 720px) {
+  .hero-inner,
+  .body {
+    width: min(100% - 1.1rem, 1100px);
+  }
+
   .hero-body {
     --poster-width: 110px;
+    align-items: start;
+  }
+
+  .hero-copy {
+    display: contents;
+  }
+
+  .hero-poster {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+  }
+
+  .hero-copy h1,
+  .chips {
+    grid-column: 2;
+  }
+
+  .overview-block {
+    grid-column: 1 / -1;
+    margin-top: 0.85rem;
+    max-height: calc(0.95rem * 1.55 * 4);
+    justify-content: flex-start;
+  }
+
+  .grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(90px, 100%), 1fr));
+    gap: 0.85rem 0.6rem;
   }
 }
 </style>

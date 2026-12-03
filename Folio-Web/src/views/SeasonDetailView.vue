@@ -578,12 +578,42 @@ onMounted(() => {
   }
 
   .episode-list li {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0.65rem;
+    grid-template-columns: 9.25rem minmax(0, 1fr);
+    column-gap: 0.7rem;
+    row-gap: 0.2rem;
+    align-items: center;
+  }
+
+  .episode-list li > div:not(.ep-still) {
+    display: contents;
   }
 
   .ep-still {
-    max-width: 100%;
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    align-self: start;
+  }
+
+  .episode-list strong {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: end;
+  }
+
+  .episode-list small {
+    grid-column: 2;
+    grid-row: 2;
+    align-self: start;
+  }
+
+  .episode-list p {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    margin-top: 0.35rem;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
   }
 }
 

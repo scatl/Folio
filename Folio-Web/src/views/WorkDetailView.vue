@@ -122,6 +122,16 @@ const posterUrl = computed(() => {
   )
 })
 
+const logoFailed = ref(false)
+const logoUrl = computed(() => {
+  const raw = work.value?.artworks.find((a) => a.kind === 'logo' && a.remoteUrl)?.remoteUrl ?? null
+  if (!raw) return null
+  return displayImageUrl(raw, 'logo') ?? raw
+})
+watch(logoUrl, () => {
+  logoFailed.value = false
+})
+
 const backdropUrl = computed(() => {
   const raw = work.value?.artworks.find((a) => a.kind === 'backdrop')?.remoteUrl ?? null
   return displayImageUrl(raw, 'backdrop') ?? null
@@ -851,14 +861,24 @@ onUnmounted(() => {
         <div class="hero-body">
           <PosterMedia class="hero-poster" :src="posterUrl" :alt="title" loading="eager" />
           <div class="hero-copy">
-            <div class="title-row">
-              <h1>{{ title }}</h1>
-              <div v-if="work.genres.length" class="title-tags">
-                <span v-for="g in work.genres" :key="g.externalId">{{ g.name }}</span>
+            <div class="title-block">
+              <img
+                v-if="logoUrl && !logoFailed"
+                class="hero-logo"
+                :src="logoUrl"
+                :alt="title"
+                @error="logoFailed = true"
+              />
+              <div class="title-row">
+                <h1 :class="{ 'is-replaced': logoUrl && !logoFailed }">{{ title }}</h1>
+                <div v-if="work.genres.length" class="title-tags">
+                  <span v-for="g in work.genres" :key="g.externalId">{{ g.name }}</span>
+                </div>
               </div>
+              <p v-if="work.originalTitle !== title" class="original">{{ work.originalTitle }}</p>
+              <p v-if="tagline" class="tagline">{{ tagline }}</p>
             </div>
-            <p v-if="work.originalTitle !== title" class="original">{{ work.originalTitle }}</p>
-            <p v-if="tagline" class="tagline">{{ tagline }}</p>
+            <div class="hero-meta">
             <div class="chips">
               <span v-if="work.year">{{ work.year }}</span>
               <component
@@ -901,6 +921,7 @@ onUnmounted(() => {
               <button v-if="seriesPlayable" type="button" class="play-primary" :disabled="openingPlay" @click="openSeries">
                 {{ openingPlay ? '打开中…' : seriesProgress ? '继续观看' : '播放' }}
               </button>
+              <div class="icon-actions">
               <template v-if="moviePlayable || seriesPlayable || libraryFiles.length">
                 <button
                   type="button"
@@ -1000,8 +1021,10 @@ onUnmounted(() => {
                   </button>
                 </div>
               </div>
+              </div>
             </div>
             <p v-if="seriesHint" class="play-hint">{{ seriesHint }}</p>
+            </div>
           </div>
         </div>
       </div>
@@ -1406,6 +1429,23 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
+}
+
+.title-block,
+.hero-meta {
+  display: contents;
+}
+
+.hero-logo {
+  display: none;
+  max-width: min(16rem, 78%);
+  height: 5rem;
+  margin: 0 auto;
+  object-fit: contain;
+}
+
+.icon-actions {
+  display: contents;
 }
 
 .title-row {
@@ -2002,10 +2042,6 @@ a.external-card:hover {
 }
 
 @media (max-width: 720px) {
-  .hero {
-    min-height: 0;
-  }
-
   .hero-inner,
   .body {
     width: min(100% - 1.1rem, 1100px);
@@ -2020,47 +2056,132 @@ a.external-card:hover {
     gap: 1.6rem;
   }
 
-  .back {
-    max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .hero-body {
-    --poster-width: 108px;
-    grid-template-columns: var(--poster-width) minmax(0, 1fr);
-    gap: 0.9rem;
-    align-items: stretch;
-  }
-
-  .hero-copy {
-    min-height: var(--poster-height);
-  }
-
-  .hero-copy h1 {
-    font-size: clamp(1.55rem, 8vw, 2.2rem);
-    overflow-wrap: anywhere;
-  }
-
-  .title-row {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.55rem;
-  }
-
-  .chip-menu {
-    left: auto;
-    right: 0;
-  }
-
   .facts {
     grid-template-columns: 1fr;
   }
 
   .mate-grid,
   .season-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(90px, 100%), 1fr));
+    gap: 0.85rem 0.6rem;
+  }
+}
+
+@media (max-width: 560px) {
+  .hero {
+    min-height: 0;
+    /* 按宽度铺开，避免封面去填满整段头部后被放大裁切。 */
+    background-size: 100% auto;
+    background-repeat: no-repeat;
+  }
+
+  .hero-shade {
+    background: linear-gradient(
+      180deg,
+      rgba(8, 10, 14, 0.35) 0,
+      rgba(8, 10, 14, 0.08) 16vw,
+      rgba(8, 10, 14, 0.45) 42vw,
+      var(--detail-bg) 56vw
+    );
+  }
+
+  .back {
+    max-width: calc(100% - 8.6rem);
+    margin-bottom: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .hero-body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin-top: 42vw;
+    text-align: center;
+  }
+
+  .hero-poster {
+    display: none;
+  }
+
+  .hero-logo {
+    display: block;
+  }
+
+  .hero-copy {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 0;
+    width: 100%;
+  }
+
+  .title-block,
+  .hero-meta {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .hero-copy h1 {
+    font-size: clamp(1.7rem, 8vw, 2.15rem);
+    overflow-wrap: anywhere;
+  }
+
+  .hero-copy h1.is-replaced {
+    display: none;
+  }
+
+  .title-row {
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.55rem;
+  }
+
+  .original,
+  .tagline,
+  .play-hint {
+    text-align: center;
+  }
+
+  .tagline {
+    margin-top: 0.4rem;
+    color: var(--copper);
+    font-style: italic;
+  }
+
+  .chips,
+  .play-actions {
+    justify-content: center;
+  }
+
+  .play-actions {
+    width: 100%;
+  }
+
+  .icon-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.2rem;
+    position: absolute;
+    top: calc(0.9rem + var(--safe-top));
+    right: 0;
+    z-index: 3;
+  }
+
+  .icon-actions .play-icon {
+    width: 2.2rem;
+    height: 2.2rem;
+    flex-basis: 2.2rem;
+  }
+
+  .chip-menu {
+    left: auto;
+    right: 0;
   }
 }
 

@@ -592,12 +592,40 @@ onUnmounted(() => {
     padding-bottom: calc(1.25rem + var(--safe-bottom));
   }
 
-  .modal-grid,
+  .art-card,
+  .view-all {
+    flex-basis: 108px;
+    width: 108px;
+  }
+
+  .rail.kind-backdrop .art-card,
+  .rail.kind-collection_backdrop .art-card,
+  .rail.kind-still .art-card,
+  .rail.kind-backdrop .view-all,
+  .rail.kind-collection_backdrop .view-all,
+  .rail.kind-still .view-all {
+    flex-basis: min(200px, 62%);
+    width: min(200px, 62%);
+  }
+
+  .rail.kind-logo .art-card,
+  .rail.kind-logo .view-all {
+    flex-basis: 140px;
+    width: 140px;
+  }
+
+  .modal-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(108px, 100%), 1fr));
+  }
+
   .modal-grid.kind-backdrop,
   .modal-grid.kind-collection_backdrop,
-  .modal-grid.kind-still,
+  .modal-grid.kind-still {
+    grid-template-columns: repeat(auto-fill, minmax(min(160px, 100%), 1fr));
+  }
+
   .modal-grid.kind-logo {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(140px, 100%), 1fr));
   }
 }
 
