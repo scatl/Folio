@@ -8,7 +8,8 @@ import 'package:folio/theme/folio_theme.dart';
 import 'package:folio/widget/folio_widgets.dart';
 import 'package:go_router/go_router.dart';
 
-/// 按 TMDB 外部键打开作品：页内拉取/懒入库后 replace 到 `/works/{id}`。
+/// 按 TMDB 外部键打开作品：页内拉取/懒入库后替换当前页为 `/works/{id}`。
+/// 用 replace 复用页面 key，保留其下的路由栈，也不再播一次转场。
 class WorkExternalPage extends ConsumerStatefulWidget {
   const WorkExternalPage({
     super.key,
@@ -62,7 +63,7 @@ class _WorkExternalPageState extends ConsumerState<WorkExternalPage> {
         parser: jsonParser(WorkDetail.fromJson),
       );
       if (!mounted) return;
-      context.go(RouterPath.work(detail.id));
+      context.replace(RouterPath.work(detail.id));
     } on ApiFailure catch (failure) {
       if (!mounted) return;
       setState(() {
