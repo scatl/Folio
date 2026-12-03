@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:folio/api/api_path.dart';
 import 'package:folio/http/api_client.dart';
@@ -5,8 +7,10 @@ import 'package:folio/session/session_view_model.dart';
 import 'package:folio/settings/auth_security_models.dart';
 import 'package:folio/theme/folio_theme.dart';
 import 'package:folio/widget/folio_widgets.dart';
+import 'package:folio/widget/sheet/blur_modal_bottom_sheet.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:rxdart/rxdart.dart';
 
 final loginLogsProvider = NotifierProvider.autoDispose<LoginLogsViewModel, LoginLogsState>(
   LoginLogsViewModel.new,
@@ -19,8 +23,7 @@ class LoginLogsState {
     this.items = const [],
     this.page = 0,
     this.totalPages = 1,
-    this.adminAll = false,
-    this.usernameFilter = '',
+    this.query = '',
     this.successFilter,
     this.error,
   });
@@ -30,13 +33,14 @@ class LoginLogsState {
   final List<AuthLoginLog> items;
   final int page;
   final int totalPages;
-  final bool adminAll;
-  final String usernameFilter;
+  final String query;
   /// null = 全部，true/false = 成功/失败
   final bool? successFilter;
   final String? error;
 
   bool get hasMore => page + 1 < totalPages;
+
+  bool get filterActive => successFilter != null;
 
   LoginLogsState copyWith({
     bool? loading,
@@ -44,8 +48,7 @@ class LoginLogsState {
     List<AuthLoginLog>? items,
     int? page,
     int? totalPages,
-    bool? adminAll,
-    String? usernameFilter,
+    String? query,
     Object? successFilter = _keep,
     Object? error = _keep,
   }) {
@@ -55,8 +58,7 @@ class LoginLogsState {
       items: items ?? this.items,
       page: page ?? this.page,
       totalPages: totalPages ?? this.totalPages,
-      adminAll: adminAll ?? this.adminAll,
-      usernameFilter: usernameFilter ?? this.usernameFilter,
+      query: query ?? this.query,
       successFilter: successFilter == _keep ? this.successFilter : successFilter as bool?,
       error: error == _keep ? this.error : error as String?,
     );
@@ -66,20 +68,39 @@ class LoginLogsState {
 const _keep = Object();
 
 class LoginLogsViewModel extends Notifier<LoginLogsState> {
+  final _queries = PublishSubject<({String q, bool immediate})>();
+  StreamSubscription<({String q, bool immediate})>? _querySub;
+  int _fetchGen = 0;
+
   @override
   LoginLogsState build() {
+    _querySub = _queries
+        .switchMap((event) {
+          if (event.immediate || event.q.isEmpty) return Stream.value(event);
+          return TimerStream(event, const Duration(milliseconds: 320));
+        })
+        .listen((event) {
+          if (!ref.mounted) return;
+          if (!event.immediate && state.query == event.q) return;
+          state = state.copyWith(query: event.q);
+          unawaited(reload());
+        });
+    ref.onDispose(() {
+      _querySub?.cancel();
+      _queries.close();
+    });
     Future.microtask(reload);
     return const LoginLogsState();
   }
 
-  Future<void> setAdminAll(bool value) async {
-    state = state.copyWith(adminAll: value, usernameFilter: value ? state.usernameFilter : '');
-    await reload();
+  /// 输入即搜；非空 320ms 防抖，清空立刻请求。
+  void onQueryChanged(String value) {
+    _queries.add((q: value.trim(), immediate: false));
   }
 
-  Future<void> setUsernameFilter(String value) async {
-    state = state.copyWith(usernameFilter: value.trim());
-    await reload();
+  /// 回车立即搜，并取消尚未触发的防抖。
+  void submitQuery(String value) {
+    _queries.add((q: value.trim(), immediate: true));
   }
 
   Future<void> setSuccessFilter(bool? value) async {
@@ -88,34 +109,37 @@ class LoginLogsViewModel extends Notifier<LoginLogsState> {
   }
 
   Future<void> reload() async {
-    state = state.copyWith(loading: true, error: null, items: const [], page: 0);
-    await _fetch(page: 0, append: false);
+    final gen = ++_fetchGen;
+    final keep = state.items.isNotEmpty;
+    state = state.copyWith(
+      loading: !keep,
+      error: null,
+      page: 0,
+      items: keep ? state.items : const [],
+    );
+    await _fetch(page: 0, append: false, gen: gen);
   }
 
   Future<void> loadMore() async {
     if (!state.hasMore || state.loadingMore || state.loading) return;
+    final gen = _fetchGen;
     state = state.copyWith(loadingMore: true);
-    await _fetch(page: state.page + 1, append: true);
+    await _fetch(page: state.page + 1, append: true, gen: gen);
   }
 
-  Future<void> _fetch({required int page, required bool append}) async {
+  Future<void> _fetch({required int page, required bool append, required int gen}) async {
     try {
       final admin = ref.read(sessionProvider).isAdmin;
-      final useAll = admin && state.adminAll;
       final query = <String, dynamic>{'page': page, 'size': 20};
-      if (useAll && state.usernameFilter.isNotEmpty) {
-        query['username'] = state.usernameFilter;
-      }
-      if (state.successFilter != null) {
-        query['success'] = state.successFilter;
-      }
-      final path = useAll ? ApiPath.users.loginLogs : ApiPath.auth.loginLogs;
+      if (state.query.isNotEmpty) query['q'] = state.query;
+      if (state.successFilter != null) query['success'] = state.successFilter;
+      final path = admin ? ApiPath.users.loginLogs : ApiPath.auth.loginLogs;
       final result = await ref.read(apiClientProvider).get(
             path,
             queryParameters: query,
             parser: jsonParser(AuthLoginLogPage.fromJson),
           );
-      if (!ref.mounted) return;
+      if (!ref.mounted || gen != _fetchGen) return;
       state = state.copyWith(
         loading: false,
         loadingMore: false,
@@ -124,7 +148,7 @@ class LoginLogsViewModel extends Notifier<LoginLogsState> {
         totalPages: result.totalPages,
       );
     } on ApiFailure catch (failure) {
-      if (!ref.mounted) return;
+      if (!ref.mounted || gen != _fetchGen) return;
       if (failure.unauthorized) {
         await ref.read(sessionProvider.notifier).signOut();
         return;
@@ -141,24 +165,24 @@ class LoginLogsPage extends ConsumerStatefulWidget {
   ConsumerState<LoginLogsPage> createState() => _LoginLogsPageState();
 }
 
-class _LoginLogsPageState extends ConsumerState<LoginLogsPage> with SingleTickerProviderStateMixin {
-  final _filter = TextEditingController();
-  late final TabController _scopeTabs;
+class _LoginLogsPageState extends ConsumerState<LoginLogsPage>
+    with SingleTickerProviderStateMixin {
+  final _search = TextEditingController();
+  final _searchFocus = FocusNode();
+  late final AnimationController _searchAnim;
+  bool _fieldOpen = false;
 
   @override
   void initState() {
     super.initState();
-    _scopeTabs = TabController(length: 2, vsync: this);
-    _scopeTabs.addListener(() {
-      if (_scopeTabs.indexIsChanging) return;
-      ref.read(loginLogsProvider.notifier).setAdminAll(_scopeTabs.index == 1);
-    });
+    _searchAnim = AnimationController(vsync: this, duration: const Duration(milliseconds: 320));
   }
 
   @override
   void dispose() {
-    _scopeTabs.dispose();
-    _filter.dispose();
+    _searchAnim.dispose();
+    _search.dispose();
+    _searchFocus.dispose();
     super.dispose();
   }
 
@@ -174,88 +198,82 @@ class _LoginLogsPageState extends ConsumerState<LoginLogsPage> with SingleTicker
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(8, 4, 12, 8),
-                child: Row(
-                  children: [
-                    IconButton(onPressed: () => context.pop(), icon: const Icon(Icons.arrow_back)),
-                    Expanded(child: Text('登录记录', style: folioDisplay(size: 22, weight: FontWeight.w400))),
-                  ],
-                ),
-              ),
-              if (admin)
-                TabBar(
-                  controller: _scopeTabs,
-                  isScrollable: true,
-                  tabAlignment: TabAlignment.start,
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  indicatorSize: TabBarIndicatorSize.tab,
-                  indicatorWeight: 0,
-                  indicatorPadding: const EdgeInsets.symmetric(vertical: 6),
-                  indicator: BoxDecoration(
-                    borderRadius: BorderRadius.circular(999),
-                    gradient: const LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [Color(0x38D4A574), Color(0x2E5FB3A8)],
-                    ),
-                  ),
-                  splashFactory: NoSplash.splashFactory,
-                  overlayColor: const WidgetStatePropertyAll(Colors.transparent),
-                  labelColor: FolioColors.ink,
-                  unselectedLabelColor: FolioColors.inkMuted,
-                  labelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
-                  unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
-                  dividerColor: Colors.transparent,
-                  tabs: const [Tab(text: '我的'), Tab(text: '全部用户')],
-                ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: InputDecorator(
-                        decoration: const InputDecoration(
-                          labelText: '登录状态',
-                          isDense: true,
-                          contentPadding: EdgeInsets.fromLTRB(12, 8, 10, 8),
-                        ),
-                        child: DropdownButtonHideUnderline(
-                          child: DropdownButton<bool?>(
-                            value: ui.successFilter,
-                            isExpanded: true,
-                            icon: const Padding(
-                              padding: EdgeInsets.only(right: 2),
-                              child: Icon(Icons.keyboard_arrow_down, size: 22),
+                padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+                child: SizedBox(
+                  height: 48,
+                  child: AnimatedBuilder(
+                    animation: _searchAnim,
+                    builder: (context, _) {
+                      final t = Curves.easeOutCubic.transform(_searchAnim.value);
+                      return Row(
+                        children: [
+                          IconButton(onPressed: () => context.pop(), icon: const Icon(Icons.arrow_back)),
+                          Expanded(
+                            child: Stack(
+                              alignment: Alignment.centerLeft,
+                              children: [
+                                IgnorePointer(
+                                  ignoring: t > 0.4,
+                                  child: Opacity(
+                                    opacity: (1 - t).clamp(0, 1),
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            '登录记录',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: folioDisplay(size: 22, weight: FontWeight.w400),
+                                          ),
+                                        ),
+                                        IconButton(
+                                          tooltip: '搜索',
+                                          onPressed: _openSearch,
+                                          icon: const Icon(Icons.search),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                                if (_fieldOpen)
+                                  Positioned.fill(
+                                    child: IgnorePointer(
+                                      ignoring: t < 0.45,
+                                      child: Opacity(
+                                        opacity: t.clamp(0, 1),
+                                        child: Align(
+                                          alignment: Alignment.centerRight,
+                                          child: ClipRect(
+                                            child: Align(
+                                              alignment: Alignment.centerRight,
+                                              widthFactor: t.clamp(0.001, 1),
+                                              child: _searchField(),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                              ],
                             ),
-                            items: const [
-                              DropdownMenuItem(value: null, child: Text('全部')),
-                              DropdownMenuItem(value: true, child: Text('成功')),
-                              DropdownMenuItem(value: false, child: Text('失败')),
-                            ],
-                            onChanged: (value) => ref.read(loginLogsProvider.notifier).setSuccessFilter(value),
                           ),
-                        ),
-                      ),
-                    ),
-                    if (admin && ui.adminAll) ...[
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: TextField(
-                          controller: _filter,
-                          textInputAction: TextInputAction.search,
-                          decoration: const InputDecoration(
-                            labelText: '用户名',
-                            hintText: '按用户名筛选',
-                            isDense: true,
+                          IconButton(
+                            tooltip: ui.filterActive ? '筛选已启用' : '筛选',
+                            onPressed: _openFilter,
+                            icon: Badge(
+                              isLabelVisible: ui.filterActive,
+                              smallSize: 8,
+                              backgroundColor: FolioColors.copper,
+                              child: const Icon(Icons.filter_list),
+                            ),
                           ),
-                          onSubmitted: (value) => ref.read(loginLogsProvider.notifier).setUsernameFilter(value),
-                        ),
-                      ),
-                    ],
-                  ],
+                        ],
+                      );
+                    },
+                  ),
                 ),
               ),
-              Expanded(child: _body(ui)),
+              Expanded(child: _body(ui, admin: admin)),
             ],
           ),
         ),
@@ -263,8 +281,126 @@ class _LoginLogsPageState extends ConsumerState<LoginLogsPage> with SingleTicker
     );
   }
 
-  Widget _body(LoginLogsState ui) {
-    if (ui.loading) {
+  Widget _searchField() {
+    return SizedBox(
+      height: 34,
+      child: TextField(
+        controller: _search,
+        focusNode: _searchFocus,
+        textInputAction: TextInputAction.search,
+        style: const TextStyle(fontSize: 14, height: 1.1),
+        decoration: InputDecoration(
+          hintText: '用户名、IP、设备 ID、机型',
+          isDense: true,
+          contentPadding: const EdgeInsets.symmetric(vertical: 0),
+          prefixIcon: const Icon(Icons.search, size: 18),
+          prefixIconConstraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+          suffixIcon: IconButton(
+            tooltip: '关闭搜索',
+            onPressed: _closeSearch,
+            icon: const Icon(Icons.close, size: 18),
+            padding: EdgeInsets.zero,
+            visualDensity: VisualDensity.compact,
+            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+          ),
+          suffixIconConstraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(999),
+            borderSide: const BorderSide(color: FolioColors.lineStrong),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(999),
+            borderSide: const BorderSide(color: FolioColors.lineStrong),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(999),
+            borderSide: const BorderSide(color: FolioColors.copper),
+          ),
+        ),
+        onChanged: (value) => ref.read(loginLogsProvider.notifier).onQueryChanged(value),
+        onSubmitted: (value) => ref.read(loginLogsProvider.notifier).submitQuery(value),
+      ),
+    );
+  }
+
+  void _openSearch() {
+    setState(() => _fieldOpen = true);
+    _searchAnim.forward();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _searchFocus.requestFocus();
+    });
+  }
+
+  void _closeSearch() {
+    _searchFocus.unfocus();
+    if (_search.text.isNotEmpty) _search.clear();
+    final hadQuery = ref.read(loginLogsProvider).query.isNotEmpty;
+    _searchAnim.reverse().whenComplete(() {
+      if (mounted) setState(() => _fieldOpen = false);
+    });
+    if (hadQuery) {
+      ref.read(loginLogsProvider.notifier).submitQuery('');
+    }
+  }
+
+  Future<void> _openFilter() async {
+    final current = ref.read(loginLogsProvider).successFilter;
+    final picked = await showFolioSheet<_SuccessFilterChoice>(
+      context: context,
+      maxHeightFactor: 0.42,
+      builder: (context) {
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('筛选', style: folioDisplay(size: 20)),
+              const SizedBox(height: 6),
+              const Text(
+                '登录状态',
+                style: TextStyle(color: FolioColors.inkMuted, fontSize: 13),
+              ),
+              const SizedBox(height: 10),
+              _filterOption(
+                label: '全部',
+                selected: current == null,
+                onTap: () => Navigator.pop(context, const _SuccessFilterChoice(null)),
+              ),
+              _filterOption(
+                label: '成功',
+                selected: current == true,
+                onTap: () => Navigator.pop(context, const _SuccessFilterChoice(true)),
+              ),
+              _filterOption(
+                label: '失败',
+                selected: current == false,
+                onTap: () => Navigator.pop(context, const _SuccessFilterChoice(false)),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+    if (!mounted || picked == null) return;
+    await ref.read(loginLogsProvider.notifier).setSuccessFilter(picked.value);
+  }
+
+  Widget _filterOption({
+    required String label,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      title: Text(label),
+      trailing: selected ? const Icon(Icons.check, color: FolioColors.copper) : null,
+      onTap: onTap,
+    );
+  }
+
+  Widget _body(LoginLogsState ui, {required bool admin}) {
+    if (ui.loading && ui.items.isEmpty) {
       return const Center(child: FolioLoading(label: '正在加载登录记录'));
     }
     if (ui.error != null && ui.items.isEmpty) {
@@ -339,7 +475,7 @@ class _LoginLogsPageState extends ConsumerState<LoginLogsPage> with SingleTicker
                     const SizedBox(height: 6),
                     Text(
                       [
-                        if (ui.adminAll) log.username,
+                        if (admin) log.username,
                         if (log.deviceName != null && log.deviceName!.trim().isNotEmpty) log.deviceName!.trim(),
                         if (log.ip != null && log.ip!.isNotEmpty) 'IP ${log.ip}',
                       ].where((part) => part.isNotEmpty).join(' · '),
@@ -354,4 +490,10 @@ class _LoginLogsPageState extends ConsumerState<LoginLogsPage> with SingleTicker
       ),
     );
   }
+}
+
+class _SuccessFilterChoice {
+  const _SuccessFilterChoice(this.value);
+
+  final bool? value;
 }

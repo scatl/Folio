@@ -8,6 +8,7 @@ import 'package:folio/http/scrape_events.dart';
 import 'package:folio/session/session_view_model.dart';
 import 'package:folio/wall/browse_filter.dart';
 import 'package:folio/wall/wall_page_ui_state.dart';
+import 'package:rxdart/rxdart.dart';
 
 final wallPageProvider = NotifierProvider.autoDispose<WallPageViewModel, WallPageUiState>(
   WallPageViewModel.new,
@@ -17,7 +18,8 @@ class WallPageViewModel extends Notifier<WallPageUiState> {
   int _generation = 0;
   int _searchGen = 0;
   int? _deletingLibraryId;
-  Timer? _searchTimer;
+  final _searchQueries = PublishSubject<String>();
+  StreamSubscription<String>? _searchSub;
   ScrapeBus? _boundBus;
   StreamSubscription<ScrapeJobRow>? _doneSub;
   StreamSubscription<int>? _removedSub;
@@ -30,11 +32,18 @@ class WallPageViewModel extends Notifier<WallPageUiState> {
     // auth/me 在首页之后才开事件，资料回来时再补上订阅。
     ref.listen(sessionProvider, (previous, next) => _bindBus());
     _bindBus();
+    _searchSub = _searchQueries
+        .switchMap((value) {
+          if (value.trim().isEmpty) return Stream.value(value);
+          return TimerStream(value, const Duration(milliseconds: 320));
+        })
+        .listen(_onDebouncedSearch);
     ref.onDispose(() {
       _doneSub?.cancel();
       _removedSub?.cancel();
       _playbackSub?.cancel();
-      _searchTimer?.cancel();
+      _searchSub?.cancel();
+      _searchQueries.close();
     });
     Future.microtask(boot);
     return const WallPageUiState();
@@ -381,14 +390,19 @@ class WallPageViewModel extends Notifier<WallPageUiState> {
 
   void onSearch(String value) {
     if (!state.searchOpen) return;
-    _searchTimer?.cancel();
     if (_collectionNameSearch) {
       _searchGen += 1;
       state = state.copyWith(searchText: value, query: value.trim(), searchLoading: false, searchError: null, searchResults: const []);
       return;
     }
     state = state.copyWith(searchText: value, searchLoading: value.trim().isNotEmpty, searchError: null);
-    if (value.trim().isEmpty) {
+    _searchQueries.add(value);
+  }
+
+  void _onDebouncedSearch(String value) {
+    if (!ref.mounted || !state.searchOpen || state.searchText != value) return;
+    final q = value.trim();
+    if (q.isEmpty) {
       _searchGen += 1;
       state = state.copyWith(
         query: '',
@@ -401,12 +415,8 @@ class WallPageViewModel extends Notifier<WallPageUiState> {
       );
       return;
     }
-    _searchTimer = Timer(const Duration(milliseconds: 320), () {
-      if (!ref.mounted || !state.searchOpen || state.searchText != value) return;
-      final q = value.trim();
-      state = state.copyWith(query: q);
-      unawaited(fetchSearch(0, append: false));
-    });
+    state = state.copyWith(query: q);
+    unawaited(fetchSearch(0, append: false));
   }
 
   Future<void> loadMoreSearch() {
@@ -478,7 +488,7 @@ class WallPageViewModel extends Notifier<WallPageUiState> {
   bool get _collectionNameSearch => !state.home && state.isMovie && state.movieTab == 'collections';
 
   void _clearSearch() {
-    _searchTimer?.cancel();
+    _searchQueries.add('');
     _searchGen += 1;
     if (!state.searchOpen && state.searchText.isEmpty && state.query.isEmpty && state.searchResults.isEmpty) return;
     state = state.copyWith(

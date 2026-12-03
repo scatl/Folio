@@ -33,6 +33,7 @@ dependencies:
   cupertino_ui: ^1.1.6
   device_info_plus: ^13.3.0
   android_id: ^1.0.0
+  rxdart: ^0.28.0
 
 dependency_overrides:
   # 2.5.0 的 getAll 是 suspend，release 下 JNI 找不到这个方法，启动会停在黑屏。

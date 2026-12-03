@@ -69,31 +69,89 @@ String? _firstLogoUrl(WorkDetail work) {
   return null;
 }
 
-class _TitleMark extends StatelessWidget {
+class _TitleMark extends StatefulWidget {
   const _TitleMark({required this.title, required this.logoUrl});
 
   final String title;
   final String? logoUrl;
 
-  Widget _text() => Text(title, textAlign: TextAlign.center, style: folioDisplay(size: 26));
+  @override
+  State<_TitleMark> createState() => _TitleMarkState();
+}
+
+class _TitleMarkState extends State<_TitleMark> {
+  static const _logoMaxHeight = 84.0;
+  static const _fadeDuration = Duration(milliseconds: 260);
+
+  bool _logoReady = false;
+  bool _logoFailed = false;
+
+  @override
+  void didUpdateWidget(covariant _TitleMark oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.logoUrl != widget.logoUrl) {
+      _logoReady = false;
+      _logoFailed = false;
+    }
+  }
+
+  Widget _text() => Text(widget.title, textAlign: TextAlign.center, style: folioDisplay(size: 26));
+
+  void _markReady() {
+    if (!mounted || _logoReady) return;
+    setState(() => _logoReady = true);
+  }
+
+  void _markFailed() {
+    if (!mounted || _logoFailed) return;
+    setState(() {
+      _logoFailed = true;
+      _logoReady = false;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
-    final url = logoUrl;
-    if (url == null) return _text();
+    final url = widget.logoUrl;
+    if (url == null || _logoFailed) return _text();
+
     final maxWidth = MediaQuery.sizeOf(context).width - 48;
-    return CachedNetworkImage(
-      imageUrl: resolveFolioImageUrl(context, url, kind: ImageSizeKind.logo) ?? url,
-      fadeInDuration: Duration.zero,
-      fadeOutDuration: Duration.zero,
-      imageBuilder: (context, image) {
-        return ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: maxWidth, maxHeight: 84),
-          child: Image(image: image, fit: BoxFit.contain),
-        );
-      },
-      placeholder: (_, _) => _text(),
-      errorWidget: (_, _, _) => _text(),
+    return SizedBox(
+      width: maxWidth,
+      height: _logoMaxHeight,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          CachedNetworkImage(
+            imageUrl: resolveFolioImageUrl(context, url, kind: ImageSizeKind.logo) ?? url,
+            fadeInDuration: _fadeDuration,
+            fadeOutDuration: Duration.zero,
+            imageBuilder: (context, imageProvider) {
+              WidgetsBinding.instance.addPostFrameCallback((_) => _markReady());
+              return Image(
+                image: imageProvider,
+                fit: BoxFit.contain,
+                width: maxWidth,
+                height: _logoMaxHeight,
+              );
+            },
+            placeholder: (_, _) => const SizedBox.shrink(),
+            errorWidget: (_, _, _) {
+              WidgetsBinding.instance.addPostFrameCallback((_) => _markFailed());
+              return const SizedBox.shrink();
+            },
+          ),
+          IgnorePointer(
+            ignoring: _logoReady,
+            child: AnimatedOpacity(
+              opacity: _logoReady ? 0 : 1,
+              duration: _fadeDuration,
+              curve: Curves.easeOut,
+              child: _text(),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

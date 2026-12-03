@@ -54,7 +54,8 @@ class AccountSettingsViewModel extends Notifier<AccountSettingsState> {
   bool get _admin => ref.read(sessionProvider).isAdmin;
 
   Future<void> load() async {
-    state = state.copyWith(loading: true, error: null);
+    final keep = state.users.isNotEmpty;
+    state = state.copyWith(loading: !keep, error: null);
     try {
       final api = ref.read(apiClientProvider);
       final List<AuthUser> users;
@@ -258,7 +259,7 @@ class AccountSettingsPage extends ConsumerWidget {
                   child: Text(ui.error!, style: const TextStyle(color: FolioColors.danger, fontSize: 13)),
                 ),
               Expanded(
-                child: ui.loading
+                child: ui.loading && rows.isEmpty
                     ? const Center(child: Text('加载中…', style: TextStyle(color: FolioColors.inkMuted)))
                     : rows.isEmpty
                         ? const Center(

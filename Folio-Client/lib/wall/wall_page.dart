@@ -493,7 +493,7 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
   }
 
   Widget? _worksStatusHeader(WallPageUiState ui) {
-    if (ui.loading || ui.librariesLoading) return null;
+    if ((ui.loading || ui.librariesLoading) && ui.items.isEmpty) return null;
     if (ui.error != null && ui.items.isEmpty) return null;
     final current = ui.library;
     if (current == null) return null;
@@ -507,7 +507,8 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
   }
 
   Widget? _collectionsStatusHeader(WallPageUiState ui) {
-    if (!ui.collectionsLoaded || ui.collectionsLoading || ui.librariesLoading) return null;
+    if (!ui.collectionsLoaded && ui.collections.isEmpty) return null;
+    if ((ui.collectionsLoading || ui.librariesLoading) && ui.collections.isEmpty) return null;
     if (ui.error != null && ui.collections.isEmpty) return null;
     final current = ui.library;
     if (current == null) return null;

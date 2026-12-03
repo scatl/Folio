@@ -41,28 +41,17 @@ open class LoginLogService(
     }
 
     @Transactional(readOnly = true)
-    open fun pageForUser(userId: Long, success: Boolean?, page: Int, size: Int): AuthLoginLogPage {
-        val pageable = pageRequest(page, size)
-        val result = if (success == null) {
-            logs.findByUserIdOrderByCreatedAtDesc(userId, pageable)
-        } else {
-            logs.findByUserIdAndSuccessOrderByCreatedAtDesc(userId, success, pageable)
-        }
-        return toPage(result.number, result.size, result.totalElements, result.content)
-    }
+    open fun pageForUser(userId: Long, q: String?, success: Boolean?, page: Int, size: Int): AuthLoginLogPage =
+        search(userId = userId, q = q, success = success, page = page, size = size)
 
     @Transactional(readOnly = true)
-    open fun pageAll(username: String?, success: Boolean?, page: Int, size: Int): AuthLoginLogPage {
-        val q = username?.trim().orEmpty()
+    open fun pageAll(q: String?, success: Boolean?, page: Int, size: Int): AuthLoginLogPage =
+        search(userId = null, q = q, success = success, page = page, size = size)
+
+    private fun search(userId: Long?, q: String?, success: Boolean?, page: Int, size: Int): AuthLoginLogPage {
         val pageable = pageRequest(page, size)
-        val result = when {
-            q.isEmpty() && success == null -> logs.findAllByOrderByCreatedAtDesc(pageable)
-            q.isEmpty() && success != null -> logs.findBySuccessOrderByCreatedAtDesc(success, pageable)
-            q.isNotEmpty() && success == null ->
-                logs.findByUsernameContainingIgnoreCaseOrderByCreatedAtDesc(q, pageable)
-            else ->
-                logs.findByUsernameContainingIgnoreCaseAndSuccessOrderByCreatedAtDesc(q, success!!, pageable)
-        }
+        val query = q?.trim()?.takeIf { it.isNotEmpty() }
+        val result = logs.search(userId, query, success, pageable)
         return toPage(result.number, result.size, result.totalElements, result.content)
     }
 

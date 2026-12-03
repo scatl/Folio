@@ -61,11 +61,12 @@ class UserController(
     @GetMapping("/{id}/login-logs")
     fun loginLogs(
         @PathVariable id: Long,
+        @RequestParam(required = false) q: String?,
         @RequestParam(required = false) success: Boolean?,
         @RequestParam(defaultValue = "0") page: Int,
         @RequestParam(defaultValue = "20") size: Int,
     ): AuthLoginLogPage {
         val userId = devices.requireUserIdById(id)
-        return loginLogs.pageForUser(userId, success, page, size)
+        return loginLogs.pageForUser(userId, q, success, page, size)
     }
 }
