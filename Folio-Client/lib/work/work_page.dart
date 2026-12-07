@@ -41,6 +41,12 @@ class WorkPage extends ConsumerWidget {
           context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
       }
+      final notice = next.notice;
+      if (notice != null && notice != previous?.notice && context.mounted) {
+        final messenger = ScaffoldMessenger.of(context);
+        messenger.hideCurrentSnackBar();
+        messenger.showSnackBar(SnackBar(content: Text(notice)));
+      }
     });
     final work = ui.work;
     return FolioBackdrop(
