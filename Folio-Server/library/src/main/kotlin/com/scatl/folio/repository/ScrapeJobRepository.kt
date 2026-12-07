@@ -38,7 +38,7 @@ interface ScrapeJobRepository : JpaRepository<ScrapeJob, Long> {
         pageable: Pageable,
     ): Page<ScrapeJob>
 
-    @EntityGraph(attributePaths = ["libraryFile"])
+    @EntityGraph(attributePaths = ["libraryFile", "libraryFile.work", "libraryFile.mediaLibrary"])
     @Query("select j from ScrapeJob j where j.id = :id")
     fun findDetailedById(@Param("id") id: Long): java.util.Optional<ScrapeJob>
 

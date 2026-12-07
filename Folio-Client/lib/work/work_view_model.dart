@@ -12,11 +12,15 @@ import 'package:folio/work/work_ui_state.dart';
 
 final workProvider = NotifierProvider.autoDispose.family<WorkViewModel, WorkUiState, int>(WorkViewModel.new);
 
+/// 重新匹配改挂到另一部作品时，新页面加载完成后提示一次。
+int? _announceUpdatedWorkId;
+
 class WorkViewModel extends Notifier<WorkUiState> {
   WorkViewModel(this.workId);
 
   final int workId;
   Timer? _reloadTimer;
+  int? _pendingWorkId;
   ScrapeBus? _boundBus;
   StreamSubscription<ScrapeJobRow>? _doneSub;
   StreamSubscription<PlaybackProgressEvent>? _progressSub;
@@ -29,6 +33,7 @@ class WorkViewModel extends Notifier<WorkUiState> {
       _doneSub?.cancel();
       _progressSub?.cancel();
       _reloadTimer?.cancel();
+      _pendingWorkId = null;
     });
     Future.microtask(load);
     return const WorkUiState();
@@ -58,14 +63,20 @@ class WorkViewModel extends Notifier<WorkUiState> {
     final current = state.work;
     final nextId = job.workId;
     if (current == null || job.matchStatus != 'matched' || nextId == null) return;
-    if (nextId != workId) {
-      if (!current.files.any((file) => file.id == job.fileId)) return;
-      state = state.copyWith(redirectWorkId: nextId);
-      return;
-    }
+    final onThisPage = nextId == workId || current.files.any((file) => file.id == job.fileId);
+    if (!onThisPage) return;
+    if (nextId != workId) _pendingWorkId = nextId;
     _reloadTimer?.cancel();
     _reloadTimer = Timer(const Duration(milliseconds: 400), () {
-      if (!ref.mounted || state.work?.id != workId) return;
+      if (!ref.mounted || state.work == null) return;
+      final target = _pendingWorkId;
+      _pendingWorkId = null;
+      if (target != null && target != workId) {
+        _announceUpdatedWorkId = target;
+        state = state.copyWith(redirectWorkId: target);
+        return;
+      }
+      _announceUpdatedWorkId = workId;
       unawaited(load());
     });
   }
@@ -77,7 +88,7 @@ class WorkViewModel extends Notifier<WorkUiState> {
       state = const WorkUiState(loading: false, error: '作品不存在');
       return;
     }
-    state = state.copyWith(loading: state.work == null, clearError: true);
+    state = state.copyWith(loading: state.work == null, clearError: true, notice: null);
     try {
       final detail = await _api.get(ApiPath.works.one(workId), parser: jsonParser(WorkDetail.fromJson));
       if (!ref.mounted) return;
@@ -86,6 +97,8 @@ class WorkViewModel extends Notifier<WorkUiState> {
       final watchState = await _loadWatch();
       final wanted = await _loadWanted();
       if (!ref.mounted) return;
+      final announce = _announceUpdatedWorkId == workId;
+      if (announce) _announceUpdatedWorkId = null;
       state = WorkUiState(
         loading: false,
         work: detail,
@@ -93,10 +106,12 @@ class WorkViewModel extends Notifier<WorkUiState> {
         progress: progress,
         watchState: watchState,
         wanted: wanted,
+        notice: announce ? '数据已更新' : null,
       );
     } on ApiFailure catch (failure) {
       if (!ref.mounted) return;
-      state = state.copyWith(loading: false, error: failure.message);
+      if (_announceUpdatedWorkId == workId) _announceUpdatedWorkId = null;
+      state = state.copyWith(loading: false, error: failure.message, notice: null);
     }
   }
 

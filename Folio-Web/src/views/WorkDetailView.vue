@@ -31,6 +31,7 @@ const loading = ref(true)
 const refreshing = ref(false)
 const error = ref<string | null>(null)
 const actionError = ref<string | null>(null)
+const updateNotice = ref(false)
 const work = ref<WorkView | null>(null)
 const collectionParts = ref<CollectionPart[]>([])
 const rematchOpen = ref(false)
@@ -40,6 +41,9 @@ const moreOpen = ref(false)
 const moreWrap = ref<HTMLElement | null>(null)
 let unsubscribeEvents: (() => void) | null = null
 let reloadTimer: number | null = null
+let updateNoticeTimer: number | null = null
+let pendingWorkId: number | null = null
+let announceUpdate = false
 
 const libraryFiles = computed(() => work.value?.libraryFiles ?? [])
 const resumeFileId = ref<number | null>(null)
@@ -766,7 +770,12 @@ async function load(id: number) {
     void loadWatch(id)
     void loadPlayback(work.value)
     await loadCollection(work.value.collectionExternalId)
+    if (announceUpdate) {
+      announceUpdate = false
+      showUpdateNotice()
+    }
   } catch (e) {
+    announceUpdate = false
     error.value = e instanceof Error ? e.message : '详情加载失败'
   } finally {
     loading.value = false
@@ -1010,19 +1019,57 @@ function closeRematch() {
   rematchOpen.value = false
 }
 
-function onMatchFinished(job: ScrapeJobRow) {
-  const current = work.value
-  if (!current || job.matchStatus !== 'matched' || job.workId == null) return
-  if (job.workId !== current.id) {
-    if (!current.libraryFiles.some((file) => file.id === job.fileId)) return
-    void router.replace({ name: 'work', params: { id: String(job.workId) } })
-    return
-  }
+function scheduleMatchRefresh() {
   if (reloadTimer != null) window.clearTimeout(reloadTimer)
   reloadTimer = window.setTimeout(() => {
     reloadTimer = null
-    if (work.value?.id === current.id) void load(current.id)
+    const shown = work.value
+    if (!shown) return
+    const target = pendingWorkId
+    pendingWorkId = null
+    if (target != null && target !== shown.id) {
+      announceUpdate = true
+      void router.replace({
+        name: 'work',
+        params: { id: String(target) },
+        query: libraryQuery(),
+      })
+      return
+    }
+    void reloadWork(shown.id)
   }, 400)
+}
+
+function showUpdateNotice() {
+  updateNotice.value = true
+  if (updateNoticeTimer != null) window.clearTimeout(updateNoticeTimer)
+  updateNoticeTimer = window.setTimeout(() => {
+    updateNoticeTimer = null
+    updateNotice.value = false
+  }, 4000)
+}
+
+function onMatchFinished(job: ScrapeJobRow) {
+  const current = work.value
+  if (!current || job.matchStatus !== 'matched' || job.workId == null) return
+  const onThisPage = job.workId === current.id || current.libraryFiles.some((file) => file.id === job.fileId)
+  if (!onThisPage) return
+  if (job.workId !== current.id) pendingWorkId = job.workId
+  scheduleMatchRefresh()
+}
+
+async function reloadWork(id: number) {
+  try {
+    const detail = await getWork(id)
+    if (work.value?.id !== id) return
+    work.value = detail
+    void loadWatch(id)
+    void loadPlayback(detail)
+    await loadCollection(detail.collectionExternalId)
+    showUpdateNotice()
+  } catch (e) {
+    actionError.value = e instanceof Error ? e.message : '详情刷新失败'
+  }
 }
 
 function onConfirmMatch(
@@ -1055,7 +1102,7 @@ watch(
 
 onMounted(() => {
   document.addEventListener('pointerdown', onDocPointerDown)
-  if (isAdmin.value) unsubscribeEvents = subscribeScrapeEvents({ onDone: onMatchFinished })
+  unsubscribeEvents = subscribeScrapeEvents({ onDone: onMatchFinished })
   resolveRouteLoad()
 })
 
@@ -1064,6 +1111,9 @@ onUnmounted(() => {
   unsubscribeEvents?.()
   unsubscribeEvents = null
   if (reloadTimer != null) window.clearTimeout(reloadTimer)
+  if (updateNoticeTimer != null) window.clearTimeout(updateNoticeTimer)
+  pendingWorkId = null
+  announceUpdate = false
 })
 </script>
 
@@ -1089,6 +1139,7 @@ onUnmounted(() => {
       <div class="hero-inner">
         <button class="back" type="button" @click="goBack">← 返回海报墙</button>
         <p v-if="actionError" class="state error toolbar-error">{{ actionError }}</p>
+        <p v-if="updateNotice" class="update-notice" role="status">数据已更新</p>
 
         <div class="hero-body">
           <PosterMedia class="hero-poster" :src="posterUrl" :alt="title" loading="eager" />
@@ -1695,6 +1746,21 @@ onUnmounted(() => {
 .toolbar-error {
   margin: -1rem 0 1rem;
   padding: 0;
+}
+
+.update-notice {
+  position: fixed;
+  left: 50%;
+  bottom: calc(1.25rem + var(--safe-bottom));
+  z-index: 40;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--bg-soft);
+  color: var(--ink);
+  box-shadow: var(--shadow);
 }
 
 .state {

@@ -11,6 +11,7 @@ class WorkUiState {
     this.wanted = false,
     this.savingWant = false,
     this.error,
+    this.notice,
     this.redirectWorkId,
   });
 
@@ -23,6 +24,7 @@ class WorkUiState {
   final bool wanted;
   final bool savingWant;
   final String? error;
+  final String? notice;
   final int? redirectWorkId;
 
   bool get canRefresh {
@@ -42,6 +44,7 @@ class WorkUiState {
     bool? savingWant,
     String? error,
     bool clearError = false,
+    Object? notice = _keep,
     int? redirectWorkId,
   }) {
     return WorkUiState(
@@ -54,6 +57,7 @@ class WorkUiState {
       wanted: wanted ?? this.wanted,
       savingWant: savingWant ?? this.savingWant,
       error: clearError ? null : error ?? this.error,
+      notice: notice == _keep ? this.notice : notice as String?,
       redirectWorkId: redirectWorkId ?? this.redirectWorkId,
     );
   }
