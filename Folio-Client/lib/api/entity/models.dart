@@ -99,6 +99,40 @@ class LibraryPermission {
   Map<String, dynamic> toJson() => {'libraryId': libraryId, 'access': access};
 }
 
+class UserImageSizes {
+  const UserImageSizes({
+    required this.poster,
+    required this.backdrop,
+    required this.still,
+    required this.profile,
+    required this.logo,
+  });
+
+  final String poster;
+  final String backdrop;
+  final String still;
+  final String profile;
+  final String logo;
+
+  factory UserImageSizes.fromJson(Map<String, dynamic> json) {
+    return UserImageSizes(
+      poster: json['poster']?.toString() ?? 'original',
+      backdrop: json['backdrop']?.toString() ?? 'original',
+      still: json['still']?.toString() ?? 'original',
+      profile: json['profile']?.toString() ?? 'original',
+      logo: json['logo']?.toString() ?? 'original',
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'poster': poster,
+        'backdrop': backdrop,
+        'still': still,
+        'profile': profile,
+        'logo': logo,
+      };
+}
+
 class AuthUser {
   const AuthUser({
     required this.id,
@@ -990,12 +1024,6 @@ class AppSettings {
   const AppSettings({
     required this.tmdbApiKeyConfigured,
     required this.tmdbBaseUrl,
-    required this.tmdbImageBaseUrl,
-    required this.tmdbPosterSize,
-    required this.tmdbBackdropSize,
-    required this.tmdbStillSize,
-    required this.tmdbProfileSize,
-    required this.tmdbLogoSize,
     required this.tmdbLanguage,
     required this.tmdbSearchLanguage,
     required this.tmdbRequestsPerSecond,
@@ -1020,12 +1048,6 @@ class AppSettings {
 
   final bool tmdbApiKeyConfigured;
   final String tmdbBaseUrl;
-  final String tmdbImageBaseUrl;
-  final String tmdbPosterSize;
-  final String tmdbBackdropSize;
-  final String tmdbStillSize;
-  final String tmdbProfileSize;
-  final String tmdbLogoSize;
   final String tmdbLanguage;
   final String tmdbSearchLanguage;
   final double tmdbRequestsPerSecond;
@@ -1051,12 +1073,6 @@ class AppSettings {
     return AppSettings(
       tmdbApiKeyConfigured: asBool(json['tmdbApiKeyConfigured']),
       tmdbBaseUrl: json['tmdbBaseUrl']?.toString() ?? '',
-      tmdbImageBaseUrl: json['tmdbImageBaseUrl']?.toString() ?? '',
-      tmdbPosterSize: json['tmdbPosterSize']?.toString() ?? 'w500',
-      tmdbBackdropSize: json['tmdbBackdropSize']?.toString() ?? 'w780',
-      tmdbStillSize: json['tmdbStillSize']?.toString() ?? 'w300',
-      tmdbProfileSize: json['tmdbProfileSize']?.toString() ?? 'w185',
-      tmdbLogoSize: json['tmdbLogoSize']?.toString() ?? 'original',
       tmdbLanguage: json['tmdbLanguage']?.toString() ?? '',
       tmdbSearchLanguage: json['tmdbSearchLanguage']?.toString() ?? '',
       tmdbRequestsPerSecond: asDouble(json['tmdbRequestsPerSecond']) ?? 30,
@@ -1579,12 +1595,6 @@ List<ContentRating> sortedContentRatings(List<ContentRating> rows) {
     return a.countryCode.toUpperCase().compareTo(b.countryCode.toUpperCase());
   });
   return copy;
-}
-
-String? preferredContentRating(List<ContentRating> rows) {
-  final sorted = sortedContentRatings(rows);
-  if (sorted.isEmpty) return null;
-  return sorted.first.rating.trim();
 }
 
 String contentRatingCountry(String code) {

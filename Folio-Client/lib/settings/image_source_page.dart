@@ -1,5 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:folio/api/api_path.dart';
+import 'package:folio/api/entity/models.dart';
+import 'package:folio/http/api_client.dart';
+import 'package:folio/session/session_view_model.dart';
 import 'package:folio/settings/settings_view_model.dart';
 import 'package:folio/theme/folio_theme.dart';
 import 'package:folio/util/image_source.dart';
@@ -43,6 +47,7 @@ class _ImageSourcePageState extends ConsumerState<ImageSourcePage> {
     load();
     imageSourceListenable.addListener(_onPrefsChanged);
     Future.microtask(() {
+      ref.read(sessionProvider.notifier).refreshImageSizes();
       ref.read(settingsProvider.notifier).ensureImageSizeOptions();
     });
   }
@@ -79,19 +84,43 @@ class _ImageSourcePageState extends ConsumerState<ImageSourcePage> {
       title: label,
       hint: ui.imageSizesLoading
           ? '正在拉取 TMDB 尺寸列表…'
-          : '本机展示偏好，改后立刻生效。',
+          : '保存在当前账号，换设备也会用同一套尺寸。',
       selected: current,
       options: [
         for (final size in vm.sizeOptionsForLocal(kind.name, current))
           FolioSelectOption(value: size, label: size, mono: true),
       ],
     );
-    if (selected == null) return;
-    await setImageSizePreference(kind, selected);
-    if (!mounted) return;
+    if (!mounted || selected == null) return;
+    final next = UserImageSizes(
+      poster: kind == ImageSizeKind.poster ? selected : imageSizeValue(ImageSizeKind.poster),
+      backdrop: kind == ImageSizeKind.backdrop ? selected : imageSizeValue(ImageSizeKind.backdrop),
+      still: kind == ImageSizeKind.still ? selected : imageSizeValue(ImageSizeKind.still),
+      profile: kind == ImageSizeKind.profile ? selected : imageSizeValue(ImageSizeKind.profile),
+      logo: kind == ImageSizeKind.logo ? selected : imageSizeValue(ImageSizeKind.logo),
+    );
     final messenger = ScaffoldMessenger.of(context);
-    messenger.hideCurrentSnackBar();
-    messenger.showSnackBar(const SnackBar(content: Text('图片尺寸已更新')));
+    try {
+      final saved = await ref.read(apiClientProvider).put(
+            ApiPath.auth.imageSizes,
+            data: next.toJson(),
+            parser: jsonParser(UserImageSizes.fromJson),
+          );
+      applyUserImageSizes(
+        poster: saved.poster,
+        backdrop: saved.backdrop,
+        still: saved.still,
+        profile: saved.profile,
+        logo: saved.logo,
+      );
+      if (!mounted) return;
+      messenger.hideCurrentSnackBar();
+      messenger.showSnackBar(const SnackBar(content: Text('图片尺寸已更新')));
+    } on ApiFailure catch (failure) {
+      if (!mounted) return;
+      messenger.hideCurrentSnackBar();
+      messenger.showSnackBar(SnackBar(content: Text(failure.message)));
+    }
   }
 
   Widget _choice({
@@ -185,7 +214,7 @@ class _ImageSourcePageState extends ConsumerState<ImageSourcePage> {
                     Text('图片尺寸', style: folioDisplay(size: 18, weight: FontWeight.w500)),
                     const SizedBox(height: 6),
                     const Text(
-                      '本机展示偏好，改后立刻生效。',
+                      '保存在当前账号，换设备也会用同一套尺寸。',
                       style: TextStyle(color: FolioColors.inkMuted, height: 1.4, fontSize: 13),
                     ),
                     for (final field in _sizeFields) ...[

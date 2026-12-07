@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -12,16 +10,15 @@ const officialImageBase = 'https://images.tmdb.org/t/p/original';
 const defaultCustomImageBase = officialImageBase;
 
 const defaultImageSizes = <ImageSizeKind, String>{
-  ImageSizeKind.poster: 'w500',
-  ImageSizeKind.backdrop: 'w780',
-  ImageSizeKind.still: 'w300',
-  ImageSizeKind.profile: 'w185',
+  ImageSizeKind.poster: 'original',
+  ImageSizeKind.backdrop: 'original',
+  ImageSizeKind.still: 'original',
+  ImageSizeKind.profile: 'original',
   ImageSizeKind.logo: 'original',
 };
 
 const _modeKey = 'folio.imageSource';
 const _customKey = 'folio.imageCustomBase';
-const _sizeKey = 'folio.imageSizes';
 
 /// Notifies listeners when image source / size preference changes.
 final imageSourceListenable = ValueNotifier<int>(0);
@@ -51,20 +48,7 @@ Future<void> loadImageSourcePreference() async {
   _customBase = prefs.getString(_customKey)?.trim().isNotEmpty == true
       ? prefs.getString(_customKey)!.trim()
       : defaultCustomImageBase;
-  final sizeRaw = prefs.getString(_sizeKey);
-  if (sizeRaw != null && sizeRaw.isNotEmpty) {
-    try {
-      final parsed = jsonDecode(sizeRaw);
-      if (parsed is Map) {
-        for (final kind in ImageSizeKind.values) {
-          final next = parsed[kind.name]?.toString().trim();
-          if (next != null && next.isNotEmpty) _sizes[kind] = next;
-        }
-      }
-    } catch (_) {
-      // ignore corrupt local data
-    }
-  }
+  await prefs.remove('folio.imageSizes');
   _loaded = true;
 }
 
@@ -82,16 +66,32 @@ Future<void> setImageSourcePreference({
   imageSourceListenable.value++;
 }
 
-Future<void> setImageSizePreference(ImageSizeKind kind, String size) async {
-  final next = size.trim();
-  if (next.isEmpty) return;
-  _sizes[kind] = next;
-  final prefs = await SharedPreferences.getInstance();
-  await prefs.setString(
-    _sizeKey,
-    jsonEncode({for (final entry in _sizes.entries) entry.key.name: entry.value}),
-  );
+void applyUserImageSizes({
+  required String poster,
+  required String backdrop,
+  required String still,
+  required String profile,
+  required String logo,
+}) {
+  _sizes[ImageSizeKind.poster] = _sizeOrDefault(poster, ImageSizeKind.poster);
+  _sizes[ImageSizeKind.backdrop] = _sizeOrDefault(backdrop, ImageSizeKind.backdrop);
+  _sizes[ImageSizeKind.still] = _sizeOrDefault(still, ImageSizeKind.still);
+  _sizes[ImageSizeKind.profile] = _sizeOrDefault(profile, ImageSizeKind.profile);
+  _sizes[ImageSizeKind.logo] = _sizeOrDefault(logo, ImageSizeKind.logo);
   imageSourceListenable.value++;
+}
+
+void resetUserImageSizes() {
+  _sizes
+    ..clear()
+    ..addAll(defaultImageSizes);
+  imageSourceListenable.value++;
+}
+
+String _sizeOrDefault(String raw, ImageSizeKind kind) {
+  final next = raw.trim();
+  if (next.isEmpty) return defaultImageSizes[kind]!;
+  return next;
 }
 
 ImageSizeKind sizeKindFromArtwork(String? kind) {
@@ -149,5 +149,20 @@ String? displayImageUrl(String? url, {ImageSizeKind kind = ImageSizeKind.poster}
       return '${_baseWithSize(_customBase, size)}/${parsed.file}';
     case ImageSourceMode.official:
       return '${_baseWithSize(officialImageBase, size)}/${parsed.file}';
+  }
+}
+
+/// 存相册用原图，不使用界面上的缩小尺寸。
+String? originalImageUrl(String? url) {
+  if (url == null) return null;
+  final trimmed = url.trim();
+  if (trimmed.isEmpty) return null;
+  final parsed = parseTmdbPath(trimmed);
+  if (parsed == null) return trimmed;
+  switch (_mode) {
+    case ImageSourceMode.custom:
+      return '${_baseWithSize(_customBase, 'original')}/${parsed.file}';
+    case ImageSourceMode.official:
+      return '${_baseWithSize(officialImageBase, 'original')}/${parsed.file}';
   }
 }

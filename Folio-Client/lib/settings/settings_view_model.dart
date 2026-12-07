@@ -7,7 +7,6 @@ import 'package:folio/session/session_view_model.dart';
 import 'package:folio/settings/settings_ui_state.dart';
 
 const settingsSecretMask = '********';
-const defaultTmdbImageBaseUrl = 'https://images.tmdb.org/t/p/original';
 
 final settingsProvider = NotifierProvider.autoDispose<SettingsViewModel, SettingsUiState>(
   SettingsViewModel.new,
@@ -25,7 +24,6 @@ class SettingsViewModel extends Notifier<SettingsUiState> {
   SettingsUiState build() {
     for (final key in const [
       'tmdbBaseUrl',
-      'tmdbImageBaseUrl',
       'tmdbLanguage',
       'tmdbSearchLanguage',
       'tmdbRequestsPerSecond',
@@ -59,26 +57,6 @@ class SettingsViewModel extends Notifier<SettingsUiState> {
 
   void setWatchEnabled(bool value) => state = state.copyWith(watchEnabled: value);
 
-  void setImageSize(String kind, String size) {
-    state = switch (kind) {
-      'poster' => state.copyWith(tmdbPosterSize: size),
-      'backdrop' => state.copyWith(tmdbBackdropSize: size),
-      'still' => state.copyWith(tmdbStillSize: size),
-      'profile' => state.copyWith(tmdbProfileSize: size),
-      'logo' => state.copyWith(tmdbLogoSize: size),
-      _ => state,
-    };
-  }
-
-  String imageSizeValue(String kind) => switch (kind) {
-        'poster' => state.tmdbPosterSize,
-        'backdrop' => state.tmdbBackdropSize,
-        'still' => state.tmdbStillSize,
-        'profile' => state.tmdbProfileSize,
-        'logo' => state.tmdbLogoSize,
-        _ => '',
-      };
-
   static const fallbackImageSizes = TmdbImageSizes(
     source: 'fallback',
     poster: ['w92', 'w154', 'w185', 'w342', 'w500', 'w780', 'original'],
@@ -87,14 +65,6 @@ class SettingsViewModel extends Notifier<SettingsUiState> {
     profile: ['w45', 'w185', 'h632', 'original'],
     logo: ['w45', 'w92', 'w154', 'w185', 'w300', 'w500', 'original'],
   );
-
-  List<String> sizeOptions(String kind) {
-    return sizeOptionsForLocal(kind, imageSizeValue(kind));
-  }
-
-  bool isOrphanSize(String kind) {
-    return isOrphanLocalSize(kind, imageSizeValue(kind));
-  }
 
   List<String> sizeOptionsForLocal(String kind, String current) {
     final base = (state.imageSizes ?? fallbackImageSizes).forKind(kind);
@@ -142,7 +112,6 @@ class SettingsViewModel extends Notifier<SettingsUiState> {
 
   void _apply(AppSettings data) {
     _set('tmdbBaseUrl', data.tmdbBaseUrl);
-    _set('tmdbImageBaseUrl', data.tmdbImageBaseUrl);
     _set('tmdbLanguage', data.tmdbLanguage);
     _set('tmdbSearchLanguage', data.tmdbSearchLanguage);
     _set('tmdbRequestsPerSecond', _num(data.tmdbRequestsPerSecond));
@@ -165,11 +134,6 @@ class SettingsViewModel extends Notifier<SettingsUiState> {
     state = state.copyWith(
       watchEnabled: data.watchEnabled,
       snapshot: data,
-      tmdbPosterSize: data.tmdbPosterSize,
-      tmdbBackdropSize: data.tmdbBackdropSize,
-      tmdbStillSize: data.tmdbStillSize,
-      tmdbProfileSize: data.tmdbProfileSize,
-      tmdbLogoSize: data.tmdbLogoSize,
     );
   }
 
@@ -183,12 +147,6 @@ class SettingsViewModel extends Notifier<SettingsUiState> {
       body = {
         'tmdbApiKey': _secret(tmdbKey.text, snapshot.tmdbApiKeyConfigured),
         'tmdbBaseUrl': fields['tmdbBaseUrl']!.text,
-        'tmdbImageBaseUrl': defaultTmdbImageBaseUrl,
-        'tmdbPosterSize': state.tmdbPosterSize,
-        'tmdbBackdropSize': state.tmdbBackdropSize,
-        'tmdbStillSize': state.tmdbStillSize,
-        'tmdbProfileSize': state.tmdbProfileSize,
-        'tmdbLogoSize': state.tmdbLogoSize,
         'tmdbLanguage': fields['tmdbLanguage']!.text,
         'tmdbSearchLanguage': fields['tmdbSearchLanguage']!.text,
         'tmdbRequestsPerSecond': _double('tmdbRequestsPerSecond'),

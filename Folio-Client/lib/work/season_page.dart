@@ -7,6 +7,7 @@ import 'package:folio/router/router_path.dart';
 import 'package:folio/theme/artwork_color.dart';
 import 'package:folio/theme/folio_theme.dart';
 import 'package:folio/util/image_source.dart';
+import 'package:folio/util/save_artwork.dart';
 import 'package:folio/widget/folio_widgets.dart';
 import 'package:folio/work/season_ui_state.dart';
 import 'package:folio/work/season_view_model.dart';
@@ -822,11 +823,14 @@ class _PosterBlock extends StatelessWidget {
             separatorBuilder: (_, _) => const SizedBox(width: 10),
             itemBuilder: (context, index) {
               final poster = posters[index];
-              return ClipRRect(
-                borderRadius: BorderRadius.circular(10),
-                child: SizedBox(
-                  width: 112,
-                  child: PosterImage(url: poster.remoteUrl, fallback: '${index + 1}'),
+              return GestureDetector(
+                onLongPress: () => saveArtworkToGallery(context, poster.remoteUrl),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: SizedBox(
+                    width: 112,
+                    child: PosterImage(url: poster.remoteUrl, fallback: '${index + 1}'),
+                  ),
                 ),
               );
             },

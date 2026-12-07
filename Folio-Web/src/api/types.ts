@@ -5,6 +5,14 @@ export interface LibraryPermission {
   access: 'READ' | 'WRITE' | string
 }
 
+export interface UserImageSizes {
+  poster: string
+  backdrop: string
+  still: string
+  profile: string
+  logo: string
+}
+
 export interface AuthUser {
   id: number
   username: string
@@ -66,12 +74,6 @@ export interface ServerConnections {
 export interface AppSettings {
   tmdbApiKeyConfigured: boolean
   tmdbBaseUrl: string
-  tmdbImageBaseUrl: string
-  tmdbPosterSize: string
-  tmdbBackdropSize: string
-  tmdbStillSize: string
-  tmdbProfileSize: string
-  tmdbLogoSize: string
   tmdbLanguage: string
   tmdbSearchLanguage: string
   tmdbRequestsPerSecond: number
@@ -106,12 +108,6 @@ export interface TmdbImageSizes {
 export interface AppSettingsUpdate {
   tmdbApiKey?: string | null
   tmdbBaseUrl: string
-  tmdbImageBaseUrl: string
-  tmdbPosterSize: string
-  tmdbBackdropSize: string
-  tmdbStillSize: string
-  tmdbProfileSize: string
-  tmdbLogoSize: string
   tmdbLanguage: string
   tmdbSearchLanguage: string
   tmdbRequestsPerSecond: number

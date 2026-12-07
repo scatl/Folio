@@ -10,6 +10,7 @@ import 'package:folio/session/session_view_model.dart';
 import 'package:folio/theme/artwork_color.dart';
 import 'package:folio/theme/folio_theme.dart';
 import 'package:folio/util/image_source.dart';
+import 'package:folio/util/save_artwork.dart';
 import 'package:folio/widget/folio_widgets.dart';
 import 'package:folio/widget/rating_chip.dart';
 import 'package:folio/widget/sheet/blur_modal_bottom_sheet.dart';
@@ -685,7 +686,6 @@ class _MetaLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final rating = preferredContentRating(work.contentRatings);
     final status = work.status?.trim();
     final seasonEpisode = [
       if (work.numberOfSeasons != null) '${work.numberOfSeasons}季',
@@ -695,7 +695,6 @@ class _MetaLine extends StatelessWidget {
       if (work.year != null) (text: '${work.year}', color: null),
       if (status != null && status.isNotEmpty) (text: status, color: FolioColors.teal),
       if (seasonEpisode.isNotEmpty) (text: seasonEpisode, color: null),
-      if (rating != null) (text: rating, color: null),
       for (final genre in work.genres) (text: genre, color: null),
       if (work.runtimeMinutes != null) (text: '${work.runtimeMinutes} 分钟', color: null),
     ];
@@ -1694,7 +1693,9 @@ class _ArtworkGroups extends StatelessWidget {
               itemBuilder: (context, index) {
                 final art = group.items[index];
                 final logo = group.kind == 'logo';
-                return ClipRRect(
+                return GestureDetector(
+                  onLongPress: () => saveArtworkToGallery(context, art.remoteUrl),
+                  child: ClipRRect(
                   borderRadius: BorderRadius.circular(8),
                   child: ColoredBox(
                     color: logo ? const Color(0x1AF2EFE8) : Colors.transparent,
@@ -1719,6 +1720,7 @@ class _ArtworkGroups extends StatelessWidget {
                       ),
                     ),
                   ),
+                ),
                 );
               },
             ),

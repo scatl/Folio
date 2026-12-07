@@ -77,7 +77,6 @@ import com.scatl.folio.repository.WorkKeywordRepository
 import com.scatl.folio.repository.WorkLanguageRepository
 import com.scatl.folio.repository.WorkRepository
 import com.scatl.folio.repository.WorkTranslationRepository
-import com.scatl.folio.settings.FolioSettings
 import org.slf4j.LoggerFactory
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.data.domain.PageRequest
@@ -112,7 +111,6 @@ open class LibraryQueryService(
     private val keywords: KeywordRepository,
     private val workKeywords: WorkKeywordRepository,
     private val videos: VideoRepository,
-    private val appSettings: FolioSettings,
     private val probe: MediaProbeService,
     private val tmdb: TmdbClient,
     private val seriesIngest: SeriesEpisodeIngest,
@@ -1191,15 +1189,13 @@ open class LibraryQueryService(
             )
         }
 
-    private fun profileImageUrl(stored: String?): String? {
-        val settings = appSettings.current()
-        return TmdbImageUrls.resolve(stored, TmdbImageUrls.CANONICAL_BASE, settings.tmdbProfileSize)
-    }
+    private fun profileImageUrl(stored: String?): String? =
+        TmdbImageUrls.resolve(stored, TmdbImageUrls.CANONICAL_BASE)
 
-    private fun imageUrl(stored: String?, kind: ArtworkKind): String? {
-        val settings = appSettings.current()
-        return TmdbImageUrls.resolve(stored, TmdbImageUrls.CANONICAL_BASE, settings.tmdbSize(kind))
-    }
+    /** 尺寸由网页和客户端按本机设置改写，这里只统一成官方地址。 */
+    @Suppress("UNUSED_PARAMETER")
+    private fun imageUrl(stored: String?, kind: ArtworkKind): String? =
+        TmdbImageUrls.resolve(stored, TmdbImageUrls.CANONICAL_BASE)
 
     private fun maybeHydrateSeasonEpisodes(workId: Long, season: Season) {
         val seasonId = requireNotNull(season.id)

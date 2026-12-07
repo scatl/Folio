@@ -7,6 +7,7 @@ import 'package:folio/router/router_path.dart';
 import 'package:folio/theme/artwork_color.dart';
 import 'package:folio/theme/folio_theme.dart';
 import 'package:folio/util/image_source.dart';
+import 'package:folio/util/save_artwork.dart';
 import 'package:folio/widget/folio_widgets.dart';
 import 'package:folio/widget/sheet/blur_modal_bottom_sheet.dart';
 import 'package:folio/work/episode_ui_state.dart';
@@ -611,7 +612,9 @@ class _ArtworkGroups extends StatelessWidget {
               itemBuilder: (context, index) {
                 final art = group.items[index];
                 final width = group.kind == 'still' || group.kind == 'backdrop' ? 168.0 : 96.0;
-                return ClipRRect(
+                return GestureDetector(
+                  onLongPress: () => saveArtworkToGallery(context, art.remoteUrl),
+                  child: ClipRRect(
                   borderRadius: BorderRadius.circular(8),
                   child: SizedBox(
                     width: width,
@@ -630,6 +633,7 @@ class _ArtworkGroups extends StatelessWidget {
                       errorWidget: (_, _, _) => PosterImage.placeholder(),
                     ),
                   ),
+                ),
                 );
               },
             ),

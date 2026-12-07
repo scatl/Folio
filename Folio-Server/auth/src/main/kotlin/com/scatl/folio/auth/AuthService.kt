@@ -10,7 +10,6 @@ import com.scatl.folio.entity.UserRole
 import com.scatl.folio.repository.AppUserRepository
 import com.scatl.folio.repository.ArtworkRepository
 import com.scatl.folio.repository.UserLibraryPermissionRepository
-import com.scatl.folio.settings.FolioSettings
 import com.scatl.folio.util.TmdbImageUrls
 import jakarta.persistence.EntityManager
 import org.springframework.http.HttpStatus
@@ -25,7 +24,6 @@ open class AuthService(
     private val users: AppUserRepository,
     private val passwords: PasswordEncoder,
     private val artworks: ArtworkRepository,
-    private val appSettings: FolioSettings,
     private val sessions: UserSessionService,
     private val libraryPermissions: UserLibraryPermissionRepository,
     private val entityManager: EntityManager,
@@ -282,9 +280,8 @@ open class AuthService(
 
     @Transactional(readOnly = true)
     open fun loginPosters(): List<String> {
-        val settings = appSettings.current()
         return artworks.findRandomWorkPosterUrls(OwnerType.work.name, ArtworkKind.poster.name)
-            .mapNotNull { TmdbImageUrls.resolve(it, TmdbImageUrls.CANONICAL_BASE, settings.tmdbPosterSize) }
+            .mapNotNull { TmdbImageUrls.resolve(it, TmdbImageUrls.CANONICAL_BASE) }
             .filter { it.isNotBlank() }
     }
 

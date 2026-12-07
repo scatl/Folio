@@ -349,11 +349,7 @@ open class ManualMatchService(
             originalTitle = originalTitle,
             year = year,
             overview = overview,
-            posterUrl = TmdbImageUrls.resolve(
-                posterUrl,
-                TmdbImageUrls.CANONICAL_BASE,
-                appSettings.current().tmdbPosterSize,
-            ),
+            posterUrl = TmdbImageUrls.resolve(posterUrl, TmdbImageUrls.CANONICAL_BASE),
             score = score,
         )
     }
