@@ -242,6 +242,7 @@ data class CreditView(
     val job: String?,
     val character: String?,
     val order: Int,
+    val episodeCount: Int? = null,
 )
 data class PersonView(
     val provider: String,
@@ -313,6 +314,10 @@ data class SeasonDetailView(
     val workTitle: String,
     val originalTitle: String,
     val season: SeasonView,
+    val seriesTmdbId: String? = null,
+    val credits: List<CreditView> = emptyList(),
+    val externalIds: List<ExternalIdView> = emptyList(),
+    val videos: List<VideoView> = emptyList(),
 )
 
 data class EpisodeDetailView(
@@ -337,6 +342,7 @@ data class CompanyView(
     val role: String,
 )
 data class CountryView(val code: String, val name: String?, val kind: String)
+data class ContentRatingView(val countryCode: String, val rating: String)
 data class LanguageView(val code: String, val name: String?)
 data class VideoView(
     val externalId: String,
@@ -384,6 +390,7 @@ data class WorkView(
     val videos: List<VideoView>,
     val seasons: List<SeasonView>,
     val libraryFiles: List<ReviewFileRow>,
+    val contentRatings: List<ContentRatingView> = emptyList(),
 )
 
 data class VideoDetail(

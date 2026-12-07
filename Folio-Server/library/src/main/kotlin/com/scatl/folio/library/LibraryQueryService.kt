@@ -18,7 +18,9 @@ import com.scatl.folio.provider.ProviderException
 import com.scatl.folio.provider.TmdbClient
 import com.scatl.folio.provider.TmdbCollection
 import com.scatl.folio.provider.TmdbEpisodeDetail
+import com.scatl.folio.provider.TmdbSeasonDetail
 import com.scatl.folio.provider.CanonicalWork
+import com.scatl.folio.dto.ContentRatingView
 import com.scatl.folio.dto.CountryView
 import com.scatl.folio.dto.CreditView
 import com.scatl.folio.dto.EpisodeView
@@ -68,6 +70,7 @@ import com.scatl.folio.repository.RatingRepository
 import com.scatl.folio.repository.SeasonRepository
 import com.scatl.folio.repository.VideoRepository
 import com.scatl.folio.repository.WorkCompanyRepository
+import com.scatl.folio.repository.WorkContentRatingRepository
 import com.scatl.folio.repository.WorkCountryRepository
 import com.scatl.folio.repository.WorkGenreRepository
 import com.scatl.folio.repository.WorkKeywordRepository
@@ -104,6 +107,7 @@ open class LibraryQueryService(
     private val companies: CompanyRepository,
     private val workCompanies: WorkCompanyRepository,
     private val workCountries: WorkCountryRepository,
+    private val workContentRatings: WorkContentRatingRepository,
     private val workLanguages: WorkLanguageRepository,
     private val keywords: KeywordRepository,
     private val workKeywords: WorkKeywordRepository,
@@ -940,6 +944,9 @@ open class LibraryQueryService(
             },
             seasonViews,
             libraryFileRows.map { reviewFileRow(it) },
+            workContentRatings.findByWorkId(id).map {
+                ContentRatingView(it.countryCode, it.rating)
+            },
         )
     }
 
@@ -968,19 +975,30 @@ open class LibraryQueryService(
         val title = pickTranslation(translations.findByWorkIdOrderByLocaleAsc(workId))?.title
             ?.takeIf { it.isNotBlank() }
             ?: work.originalTitle
+        val seasonView = toSeasonView(
+            season,
+            episodeRows,
+            includeEpisodes = true,
+            null,
+            filesByEpisode,
+            localEpisodeCount = localCount,
+        )
+        val seriesTmdbId = tmdbIdsByWork(listOf(workId))[workId]
+        val enrich = fetchTmdbSeason(workId, seasonNumber)
         return SeasonDetailView(
             workId,
             work.kind.name,
             title,
             work.originalTitle,
-            toSeasonView(
-                season,
-                episodeRows,
-                includeEpisodes = true,
-                null,
-                filesByEpisode,
-                localEpisodeCount = localCount,
-            ),
+            seasonView.copy(artworks = mergeEpisodeArtworks(seasonView.artworks, enrich?.posters.orEmpty())),
+            seriesTmdbId,
+            enrich?.credits?.map { creditView(it.credit, it.episodeCount) }.orEmpty(),
+            enrich?.externalIds?.map {
+                ExternalIdView(it.provider.name, it.externalId, ProviderLogos.url(it.provider))
+            }.orEmpty(),
+            enrich?.videos?.map {
+                VideoView(it.externalId, it.site, it.type, it.name, it.key, it.language, it.official)
+            }.orEmpty(),
         )
     }
 
@@ -1050,7 +1068,7 @@ open class LibraryQueryService(
         }
     }
 
-    private fun creditView(ref: CanonicalWork.CreditRef) =
+    private fun creditView(ref: CanonicalWork.CreditRef, episodeCount: Int? = null) =
         CreditView(
             ref.provider.name,
             ref.personId,
@@ -1060,7 +1078,24 @@ open class LibraryQueryService(
             ref.job,
             ref.character,
             ref.order,
+            episodeCount,
         )
+
+    private fun fetchTmdbSeason(workId: Long, seasonNumber: Int): TmdbSeasonDetail? {
+        if (!tmdb.configured()) return null
+        val seriesId = tmdbIdsByWork(listOf(workId))[workId]?.toLongOrNull() ?: return null
+        return try {
+            tmdb.seasonEnrich(seriesId, seasonNumber)
+        } catch (ex: ProviderException) {
+            if (ex.status == 404) null else {
+                log.warn("拉取季补充资料失败 workId={} season={} status={}: {}", workId, seasonNumber, ex.status, ex.message)
+                null
+            }
+        } catch (ex: RuntimeException) {
+            log.warn("拉取季补充资料失败 workId={} season={}: {}", workId, seasonNumber, ex.message)
+            null
+        }
+    }
 
     private fun mergeEpisodeArtworks(
         local: List<ArtworkView>,

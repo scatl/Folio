@@ -335,30 +335,32 @@ class _DetailBodyState extends State<_DetailBody> {
                                           if (progress.resumePositionMs != null && progress.resumePositionMs! > 0)
                                             '已看至 ${formatPlaybackClock(progress.resumePositionMs!)}'
                                           else if (progress.episodeLabel.isNotEmpty)
-                                            '下一集'
-                                          else
-                                            '继续播放',
+                                            '下一集',
                                         ].join(' · ')
-                                      : null;
-                                  return Column(
-                                    children: [
-                                      FilledButton.icon(
-                                        onPressed: () => playWorkDetail(
-                                          context,
-                                          ref,
-                                          work,
-                                          showCollectionCatalog: widget.parts.any((part) => part.hasLocalMedia),
-                                          progress: progress,
-                                        ),
-                                        icon: const Icon(Icons.play_arrow_rounded),
-                                        label: Text(continuing ? '继续观看' : '播放'),
-                                      ),
-                                      if (subtitle != null && subtitle.isNotEmpty)
-                                        Padding(
-                                          padding: const EdgeInsets.only(top: 8),
-                                          child: Text(subtitle, style: _caption(size: 12)),
-                                        ),
-                                    ],
+                                      : '';
+                                  final title = continuing ? '继续观看' : '播放';
+                                  return FilledButton.icon(
+                                    onPressed: () => playWorkDetail(
+                                      context,
+                                      ref,
+                                      work,
+                                      showCollectionCatalog: widget.parts.any((part) => part.hasLocalMedia),
+                                      progress: progress,
+                                    ),
+                                    icon: const Icon(Icons.play_arrow_rounded),
+                                    label: subtitle.isEmpty
+                                        ? Text(title)
+                                        : Column(
+                                            mainAxisSize: MainAxisSize.min,
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              Text(title),
+                                              Text(
+                                                subtitle,
+                                                style: _caption(size: 11, color: FolioColors.ink.withValues(alpha: 0.72)),
+                                              ),
+                                            ],
+                                          ),
                                   );
                                 },
                               ),
@@ -392,6 +394,7 @@ class _DetailBodyState extends State<_DetailBody> {
                         _Block(
                           title: '演员',
                           child: _PeopleRail(
+                            title: '演员',
                             people: [
                               for (final person in work.cast)
                                 _Face(
@@ -404,7 +407,27 @@ class _DetailBodyState extends State<_DetailBody> {
                             ],
                           ),
                         ),
-                      if (work.facts.isNotEmpty) _Block(title: '基本信息', child: _BasicInfo(facts: work.facts)),
+                      if (work.facts.isNotEmpty) _Block(title: '基本信息', child: _FactRows(facts: work.facts)),
+                      if (sortedContentRatings(work.contentRatings).isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 22),
+                          child: _ContentRatingRail(items: sortedContentRatings(work.contentRatings)),
+                        ),
+                      if (work.sortedRatings.isNotEmpty)
+                        _Block(
+                          title: '评分',
+                          child: _FactRows(
+                            facts: [
+                              for (final rating in work.sortedRatings)
+                                WorkFact(
+                                  rating.kindLabel != null && rating.kindLabel != rating.label
+                                      ? '${rating.label} · ${rating.kindLabel}'
+                                      : rating.label,
+                                  '${rating.display}${rating.votesLabel}',
+                                ),
+                            ],
+                          ),
+                        ),
                       if (work.countries.isNotEmpty)
                         _Block(
                           title: '国家 / 地区',
@@ -415,7 +438,7 @@ class _DetailBodyState extends State<_DetailBody> {
                                   label: item.label,
                                   subtitle: [
                                     item.code.trim(),
-                                    item.kind.trim(),
+                                    item.kindLabel,
                                   ].where((part) => part.isNotEmpty).join(' · '),
                                 ),
                             ],
@@ -444,6 +467,7 @@ class _DetailBodyState extends State<_DetailBody> {
                         _Block(
                           title: '制作人员',
                           child: _PeopleRail(
+                            title: '制作人员',
                             people: [
                               for (final person in work.crew)
                                 _Face(
@@ -460,6 +484,7 @@ class _DetailBodyState extends State<_DetailBody> {
                         _Block(
                           title: '关联人物',
                           child: _PeopleRail(
+                            title: '关联人物',
                             people: [
                               for (final person in work.people)
                                 _Face(
@@ -654,15 +679,35 @@ class _MetaLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final parts = [
-      if (work.year != null) '${work.year}',
-      ...work.genres.take(3),
-      if (work.runtimeMinutes != null) '${work.runtimeMinutes} 分钟',
-      if (work.numberOfSeasons != null) '${work.numberOfSeasons} 季',
-      if (work.numberOfEpisodes != null) '${work.numberOfEpisodes} 集',
+    final rating = preferredContentRating(work.contentRatings);
+    final status = work.status?.trim();
+    final seasonEpisode = [
+      if (work.numberOfSeasons != null) '${work.numberOfSeasons}季',
+      if (work.numberOfEpisodes != null) '${work.numberOfEpisodes}集',
+    ].join();
+    final parts = <({String text, Color? color})>[
+      if (work.year != null) (text: '${work.year}', color: null),
+      if (status != null && status.isNotEmpty) (text: status, color: FolioColors.teal),
+      if (seasonEpisode.isNotEmpty) (text: seasonEpisode, color: null),
+      if (rating != null) (text: rating, color: null),
+      for (final genre in work.genres) (text: genre, color: null),
+      if (work.runtimeMinutes != null) (text: '${work.runtimeMinutes} 分钟', color: null),
     ];
     if (parts.isEmpty) return const SizedBox.shrink();
-    return Text(parts.join('  ·  '), textAlign: TextAlign.center, style: _caption(size: 13));
+    return Text.rich(
+      TextSpan(
+        children: [
+          for (var i = 0; i < parts.length; i++) ...[
+            if (i > 0) TextSpan(text: '  ·  ', style: _caption(size: 13)),
+            TextSpan(
+              text: parts[i].text,
+              style: parts[i].color == null ? _caption(size: 13) : _caption(size: 13, color: parts[i].color!),
+            ),
+          ],
+        ],
+      ),
+      textAlign: TextAlign.center,
+    );
   }
 }
 
@@ -874,54 +919,146 @@ class _Face {
 }
 
 class _PeopleRail extends StatelessWidget {
-  const _PeopleRail({required this.people});
+  const _PeopleRail({required this.title, required this.people});
 
+  final String title;
   final List<_Face> people;
+
+  static const _previewCount = 12;
+
+  void _openPerson(BuildContext context, _Face person) {
+    if (!person.canOpen) return;
+    context.push(RouterPath.person(person.provider, person.externalId));
+  }
+
+  void _openAll(BuildContext context) {
+    showFolioSheet<void>(
+      context: context,
+      maxHeightFactor: 0.85,
+      builder: (sheetContext) {
+        return ListView(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+          children: [
+            Text(title, style: folioDisplay(size: 20, color: FolioColors.ink)),
+            const SizedBox(height: 4),
+            Text('共 ${people.length} 人', style: _caption(size: 13, color: FolioColors.inkFaint)),
+            const SizedBox(height: 14),
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                maxCrossAxisExtent: 110,
+                mainAxisExtent: 132,
+                crossAxisSpacing: 12,
+                mainAxisSpacing: 12,
+              ),
+              itemCount: people.length,
+              itemBuilder: (context, index) {
+                final person = people[index];
+                return _PersonTile(
+                  person: person,
+                  onTap: person.canOpen
+                      ? () {
+                          Navigator.of(sheetContext).pop();
+                          _openPerson(context, person);
+                        }
+                      : null,
+                );
+              },
+            ),
+          ],
+        );
+      },
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
+    final preview = people.take(_previewCount).toList();
+    final hasMore = people.length > _previewCount;
     return SizedBox(
       height: 132,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        itemCount: people.length,
+        itemCount: preview.length + (hasMore ? 1 : 0),
         separatorBuilder: (_, _) => const SizedBox(width: 12),
         itemBuilder: (context, index) {
-          final person = people[index];
-          final tile = SizedBox(
-            width: 84,
-            child: Column(
-              children: [
-                ClipOval(
-                  child: SizedBox(
-                    width: 72,
-                    height: 72,
-                    child: PosterImage(
-                      url: person.imageUrl,
-                      fallback: person.name.isEmpty ? '·' : person.name.characters.first,
-                      sizeKind: ImageSizeKind.profile,
+          if (index >= preview.length) {
+            return SizedBox(
+              width: 84,
+              child: InkWell(
+                onTap: () => _openAll(context),
+                borderRadius: BorderRadius.circular(12),
+                child: Column(
+                  children: [
+                    Container(
+                      width: 72,
+                      height: 72,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: const Color(0x14D4A574),
+                        border: Border.all(color: FolioColors.lineStrong),
+                      ),
+                      child: Text('全部', style: _caption(size: 13, color: FolioColors.copper).copyWith(fontWeight: FontWeight.w700)),
                     ),
-                  ),
+                    const SizedBox(height: 6),
+                    Text('共 ${people.length} 人', maxLines: 1, overflow: TextOverflow.ellipsis, style: _caption(size: 11)),
+                  ],
                 ),
-                const SizedBox(height: 6),
-                Text(person.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: _caption(color: FolioColors.ink, size: 13)),
-                Text(
-                  person.subtitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: _caption(size: 11),
-                ),
-              ],
-            ),
-          );
-          if (!person.canOpen) return tile;
-          return InkWell(
-            onTap: () => context.push(RouterPath.person(person.provider, person.externalId)),
-            borderRadius: BorderRadius.circular(12),
-            child: tile,
+              ),
+            );
+          }
+          final person = preview[index];
+          return _PersonTile(
+            person: person,
+            onTap: person.canOpen ? () => _openPerson(context, person) : null,
           );
         },
       ),
+    );
+  }
+}
+
+class _PersonTile extends StatelessWidget {
+  const _PersonTile({required this.person, required this.onTap});
+
+  final _Face person;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final tile = SizedBox(
+      width: 84,
+      child: Column(
+        children: [
+          ClipOval(
+            child: SizedBox(
+              width: 72,
+              height: 72,
+              child: PosterImage(
+                url: person.imageUrl,
+                fallback: person.name.isEmpty ? '·' : person.name.characters.first,
+                sizeKind: ImageSizeKind.profile,
+              ),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(person.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: _caption(color: FolioColors.ink, size: 13)),
+          Text(
+            person.subtitle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: _caption(size: 11),
+          ),
+        ],
+      ),
+    );
+    if (onTap == null) return tile;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: tile,
     );
   }
 }
@@ -930,148 +1067,6 @@ Future<void> _openExternal(String url) async {
   final uri = Uri.tryParse(url);
   if (uri == null) return;
   await launchUrl(uri, mode: LaunchMode.externalApplication);
-}
-
-class _BasicInfo extends StatelessWidget {
-  const _BasicInfo({required this.facts});
-
-  final List<WorkFact> facts;
-
-  @override
-  Widget build(BuildContext context) {
-    final byLabel = {for (final fact in facts) fact.label: fact};
-    final used = <String>{};
-
-    WorkFact? take(String label, {String? asLabel}) {
-      final fact = byLabel[label];
-      if (fact == null) return null;
-      used.add(label);
-      return asLabel == null ? fact : WorkFact(asLabel, fact.value, href: fact.href);
-    }
-
-    // 剧集常无片长：缺省时用季数 / 集数顶上，尽量凑满四格。
-    final duration = take('片长') ?? take('季数') ?? take('集数');
-    final spotlight = <WorkFact>[
-      ?take('年份'),
-      ?duration,
-      ?take('状态'),
-      ?take('原始语言', asLabel: '语言'),
-    ];
-    final rest = <WorkFact>[for (final fact in facts) if (!used.contains(fact.label)) fact];
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (spotlight.isNotEmpty) _MetricStrip(facts: spotlight),
-        if (spotlight.isNotEmpty && rest.isNotEmpty) const SizedBox(height: 14),
-        if (rest.isNotEmpty) _FactRows(facts: rest),
-      ],
-    );
-  }
-}
-
-class _MetricStrip extends StatelessWidget {
-  const _MetricStrip({required this.facts});
-
-  final List<WorkFact> facts;
-
-  @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        // 正常手机先看一行；过窄再落成 2×2。半透明底 + 描边，跟着页面 tint 走。
-        final singleRow = constraints.maxWidth >= 320 && facts.length <= 4;
-        const columns = 2;
-        return DecoratedBox(
-          decoration: BoxDecoration(
-            color: const Color(0x14F2EFE8),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: FolioColors.lineStrong),
-          ),
-          child: IntrinsicHeight(
-            child: singleRow
-                ? Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      for (var i = 0; i < facts.length; i++) ...[
-                        if (i > 0) const VerticalDivider(width: 1, thickness: 1, color: Color(0x0AF2EFE8)),
-                        Expanded(child: _MetricCell(fact: facts[i])),
-                      ],
-                    ],
-                  )
-                : Column(
-                    children: [
-                      for (var row = 0; row < facts.length; row += columns) ...[
-                        if (row > 0) const Divider(height: 1, thickness: 1, color: Color(0x0AF2EFE8)),
-                        IntrinsicHeight(
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              for (var col = 0; col < columns; col++) ...[
-                                if (col > 0) const VerticalDivider(width: 1, thickness: 1, color: Color(0x0AF2EFE8)),
-                                Expanded(
-                                  child: row + col < facts.length
-                                      ? _MetricCell(fact: facts[row + col])
-                                      : const SizedBox.shrink(),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-          ),
-        );
-      },
-    );
-  }
-}
-
-class _MetricCell extends StatelessWidget {
-  const _MetricCell({required this.fact});
-
-  final WorkFact fact;
-
-  @override
-  Widget build(BuildContext context) {
-    final status = fact.label == '状态';
-    final valueStyle = _body(
-      color: status
-          ? FolioColors.teal
-          : fact.href != null
-              ? FolioColors.teal
-              : FolioColors.ink,
-      height: 1.2,
-    );
-    final value = Text(
-      fact.value,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      textAlign: TextAlign.center,
-      style: valueStyle,
-    );
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text(
-            fact.label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
-            style: _caption(size: 11, color: FolioColors.inkMuted),
-          ),
-          const SizedBox(height: 6),
-          if (fact.href != null)
-            GestureDetector(onTap: () => _openExternal(fact.href!), child: value)
-          else
-            value,
-        ],
-      ),
-    );
-  }
 }
 
 class _FactRows extends StatelessWidget {
@@ -1116,6 +1111,153 @@ class _FactRows extends StatelessWidget {
           ),
         ],
       ],
+    );
+  }
+}
+
+class _ContentRatingRail extends StatelessWidget {
+  const _ContentRatingRail({required this.items});
+
+  final List<ContentRating> items;
+
+  static const _previewCount = 12;
+  static const _cardWidth = 148.0;
+
+  void _openAll(BuildContext context) {
+    showFolioSheet<void>(
+      context: context,
+      maxHeightFactor: 0.8,
+      builder: (context) {
+        return ListView(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+          children: [
+            Text('分级', style: folioDisplay(size: 20, color: FolioColors.ink)),
+            const SizedBox(height: 4),
+            Text('共 ${items.length} 个', style: _caption(size: 13, color: FolioColors.inkFaint)),
+            const SizedBox(height: 14),
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                maxCrossAxisExtent: 180,
+                mainAxisExtent: 72,
+                crossAxisSpacing: 10,
+                mainAxisSpacing: 10,
+              ),
+              itemCount: items.length,
+              itemBuilder: (context, index) => _ContentRatingCard(item: items[index]),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final preview = items.take(_previewCount).toList();
+    final hasMore = items.length > _previewCount;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('分级（${items.length}）', style: folioDisplay(size: 18, color: FolioColors.copper)),
+        const SizedBox(height: 12),
+        SizedBox(
+          height: 72,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: preview.length + (hasMore ? 1 : 0),
+            separatorBuilder: (_, _) => const SizedBox(width: 10),
+            itemBuilder: (context, index) {
+              if (index >= preview.length) {
+                return SizedBox(
+                  width: _cardWidth,
+                  child: Material(
+                    color: const Color(0x14D4A574),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      side: const BorderSide(color: FolioColors.lineStrong),
+                    ),
+                    child: InkWell(
+                      onTap: () => _openAll(context),
+                      borderRadius: BorderRadius.circular(12),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('全部', style: _caption(size: 15, color: FolioColors.copper).copyWith(fontWeight: FontWeight.w700)),
+                            const SizedBox(height: 4),
+                            Text('共 ${items.length} 个', style: _caption(size: 12, color: FolioColors.inkFaint)),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              }
+              return SizedBox(width: _cardWidth, child: _ContentRatingCard(item: preview[index]));
+            },
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ContentRatingCard extends StatelessWidget {
+  const _ContentRatingCard({required this.item});
+
+  final ContentRating item;
+
+  @override
+  Widget build(BuildContext context) {
+    final flag = contentRatingFlagCode(item.countryCode);
+    final base = ProviderScope.containerOf(context).read(apiClientProvider).baseUrl?.replaceAll(RegExp(r'/+$'), '');
+    final flagUrl = flag.isEmpty || base == null || base.isEmpty ? null : '$base/assets/flags/$flag.svg';
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      decoration: BoxDecoration(
+        color: const Color(0x0AF2EFE8),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: FolioColors.lineStrong),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              if (flagUrl != null) ...[
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(2),
+                  child: SvgPicture.network(
+                    flagUrl,
+                    width: 18,
+                    height: 13,
+                    fit: BoxFit.cover,
+                    errorBuilder: (context, error, stackTrace) => const SizedBox.shrink(),
+                  ),
+                ),
+                const SizedBox(width: 6),
+              ],
+              Expanded(
+                child: Text(
+                  contentRatingCountry(item.countryCode),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: _caption(size: 12, color: FolioColors.inkFaint),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            item.rating.trim(),
+            style: _caption(size: 15, color: FolioColors.ink).copyWith(fontWeight: FontWeight.w700),
+          ),
+        ],
+      ),
     );
   }
 }

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { confirmManualMatch, getCollection, getSeason, getWork, getWorkByExternal, getWorkPlayback, getWorkWanted, getWorkWatch, putWorkWanted, putWorkWatch, refreshWork } from '../api/client'
 import { subscribeScrapeEvents } from '../api/events'
@@ -171,7 +171,7 @@ const facts = computed(() => {
   push('类型', w.kind === 'series' ? '剧集' : '电影')
   push('来源', w.sourceProvider ? w.sourceProvider.toUpperCase() : null)
   push('原始片名', w.originalTitle)
-  push('原始语言', w.originalLanguage)
+  push('原始语言', languageLabel(w.originalLanguage))
   push('年份', w.year != null ? String(w.year) : null)
   push('首映/首播', w.premiereDate)
   push('最后播出', w.lastAirDate)
@@ -421,6 +421,238 @@ function seasonHeading(season: { seasonNumber: number; name: string | null }) {
   const name = season.name?.trim()
   if (!name || name === base || /^season\s*\d+$/i.test(name)) return base
   return `${base} ${name}`
+}
+
+const contentRatingOrder = ['CN', 'HK', 'TW', 'MO', 'US', 'GB', 'JP', 'KR', 'DE', 'FR', 'CA', 'AU']
+
+const contentRatingCountries: Record<string, string> = {
+  CN: '中国大陆',
+  HK: '中国香港',
+  TW: '中国台湾',
+  MO: '中国澳门',
+  US: '美国',
+  GB: '英国',
+  JP: '日本',
+  KR: '韩国',
+  DE: '德国',
+  FR: '法国',
+  CA: '加拿大',
+  AU: '澳大利亚',
+  RU: '俄罗斯',
+  IN: '印度',
+  BR: '巴西',
+  IT: '意大利',
+  ES: '西班牙',
+  NL: '荷兰',
+  SE: '瑞典',
+  NO: '挪威',
+  DK: '丹麦',
+  FI: '芬兰',
+  PL: '波兰',
+  NZ: '新西兰',
+  SG: '新加坡',
+  TH: '泰国',
+  MX: '墨西哥',
+  AR: '阿根廷',
+  IE: '爱尔兰',
+  CH: '瑞士',
+  AT: '奥地利',
+  BE: '比利时',
+  PT: '葡萄牙',
+  CZ: '捷克',
+  GR: '希腊',
+  HU: '匈牙利',
+  MY: '马来西亚',
+  RO: '罗马尼亚',
+  TR: '土耳其',
+  PH: '菲律宾',
+  ID: '印度尼西亚',
+  ZA: '南非',
+  IL: '以色列',
+  UA: '乌克兰',
+  CL: '智利',
+  CO: '哥伦比亚',
+  SK: '斯洛伐克',
+  HR: '克罗地亚',
+  BG: '保加利亚',
+  IS: '冰岛',
+  LU: '卢森堡',
+}
+
+function regionKey(code: string) {
+  const key = code.trim().toUpperCase().replace(/[\s._-]/g, '')
+  if (key === 'HK' || key === 'HKG' || key === 'HONGKONG') return 'HK'
+  if (key === 'MO' || key === 'MAC' || key === 'MACAO' || key === 'MACAU') return 'MO'
+  if (key === 'TW' || key === 'TWN' || key === 'TAIWAN') return 'TW'
+  return key
+}
+
+function contentRatingName(code: string) {
+  switch (regionKey(code)) {
+    case 'HK':
+      return '中国香港'
+    case 'MO':
+      return '中国澳门'
+    case 'TW':
+      return '中国台湾'
+    default: {
+      const key = code.trim().toUpperCase()
+      return contentRatingCountries[key] ?? key
+    }
+  }
+}
+
+function contentRatingFlag(code: string) {
+  const region = regionKey(code)
+  if (region === 'HK' || region === 'MO' || region === 'TW') return 'cn'
+  const key = code.trim().toLowerCase()
+  return key.length === 2 ? key : ''
+}
+
+function sortedContentRatings(rows: { countryCode: string; rating: string }[] | undefined) {
+  return [...(rows ?? [])]
+    .filter((row) => row.countryCode?.trim() && row.rating?.trim())
+    .sort((a, b) => {
+      const rank = (code: string) => {
+        const index = contentRatingOrder.indexOf(regionKey(code))
+        return index < 0 ? contentRatingOrder.length : index
+      }
+      const byRank = rank(a.countryCode) - rank(b.countryCode)
+      if (byRank !== 0) return byRank
+      return regionKey(a.countryCode).localeCompare(regionKey(b.countryCode))
+    })
+}
+
+const failedFlags = ref(new Set<string>())
+
+function hideFlag(code: string) {
+  failedFlags.value = new Set(failedFlags.value).add(code)
+}
+
+const contentRatingCards = computed(() =>
+  sortedContentRatings(work.value?.contentRatings).map((row) => {
+    const code = row.countryCode.toUpperCase()
+    const flag = contentRatingFlag(code)
+    return {
+      countryCode: code,
+      country: contentRatingName(code),
+      rating: row.rating.trim(),
+      flag: flag ? `/assets/flags/${flag}.svg` : '',
+    }
+  }),
+)
+
+const contentRatingLabel = computed(() => contentRatingCards.value[0]?.rating || null)
+
+const ratingPreviewCount = 12
+const ratingRailEl = ref<HTMLElement | null>(null)
+const ratingCanLeft = ref(false)
+const ratingCanRight = ref(false)
+const ratingsOpen = ref(false)
+let ratingResizeObserver: ResizeObserver | null = null
+
+const ratingPreview = computed(() => contentRatingCards.value.slice(0, ratingPreviewCount))
+const ratingHasMore = computed(() => contentRatingCards.value.length > ratingPreviewCount)
+const ratingShowArrows = computed(() => ratingCanLeft.value || ratingCanRight.value)
+
+function ratingOverflow(el: HTMLElement) {
+  const byScroll = el.scrollWidth - el.clientWidth
+  if (byScroll > 2) return byScroll
+  const style = getComputedStyle(el)
+  const gap = Number.parseFloat(style.columnGap || style.gap || '0') || 0
+  let total = 0
+  const children = Array.from(el.children) as HTMLElement[]
+  children.forEach((child, index) => {
+    total += child.getBoundingClientRect().width
+    if (index > 0) total += gap
+  })
+  return total - el.clientWidth
+}
+
+function updateRatingScroll() {
+  const el = ratingRailEl.value
+  if (!el) {
+    ratingCanLeft.value = false
+    ratingCanRight.value = false
+    return
+  }
+  const max = Math.max(0, ratingOverflow(el))
+  ratingCanLeft.value = el.scrollLeft > 2
+  ratingCanRight.value = max > 2 && el.scrollLeft < max - 2
+}
+
+function bindRatingObserver() {
+  const el = ratingRailEl.value
+  if (!el || typeof ResizeObserver === 'undefined') return
+  ratingResizeObserver?.disconnect()
+  ratingResizeObserver = new ResizeObserver(() => updateRatingScroll())
+  ratingResizeObserver.observe(el)
+  if (el.parentElement) ratingResizeObserver.observe(el.parentElement)
+}
+
+function refreshRatingScroll() {
+  bindRatingObserver()
+  updateRatingScroll()
+  requestAnimationFrame(() => {
+    updateRatingScroll()
+    window.setTimeout(updateRatingScroll, 120)
+    window.setTimeout(updateRatingScroll, 400)
+  })
+}
+
+function scrollRatings(dir: -1 | 1) {
+  const el = ratingRailEl.value
+  if (!el) return
+  const step = Math.max(el.clientWidth * 0.75, 220)
+  const max = Math.max(0, ratingOverflow(el))
+  const next = Math.min(max, Math.max(0, el.scrollLeft + dir * step))
+  el.scrollTo({ left: next, behavior: 'smooth' })
+  window.setTimeout(updateRatingScroll, 80)
+  window.setTimeout(updateRatingScroll, 320)
+}
+
+function onRatingKey(event: KeyboardEvent) {
+  if (event.key === 'Escape' && ratingsOpen.value) ratingsOpen.value = false
+}
+
+watch(ratingsOpen, (value) => {
+  document.body.style.overflow = value ? 'hidden' : ''
+})
+
+watch(contentRatingCards, async () => {
+  await nextTick()
+  refreshRatingScroll()
+})
+
+onMounted(() => {
+  window.addEventListener('keydown', onRatingKey)
+  window.addEventListener('resize', updateRatingScroll)
+  void nextTick(() => refreshRatingScroll())
+})
+
+onUnmounted(() => {
+  window.removeEventListener('keydown', onRatingKey)
+  window.removeEventListener('resize', updateRatingScroll)
+  ratingResizeObserver?.disconnect()
+  ratingResizeObserver = null
+  if (ratingsOpen.value) document.body.style.overflow = ''
+})
+
+function countryKindLabel(kind: string) {
+  if (kind === 'production') return '制作'
+  if (kind === 'origin') return '原产'
+  return kind
+}
+
+function languageLabel(code: string | null | undefined) {
+  const raw = code?.trim()
+  if (!raw) return null
+  const match = work.value?.spokenLanguages.find(
+    (item) => item.code.trim().toLowerCase() === raw.toLowerCase() && item.name?.trim(),
+  )
+  const name = match?.name?.trim()
+  if (name && name.toLowerCase() !== raw.toLowerCase()) return `${name}（${raw}）`
+  return raw
 }
 
 function libraryQuery() {
@@ -851,7 +1083,7 @@ onUnmounted(() => {
   <div v-else-if="work" class="detail" :style="pageStyle">
     <div
       class="hero"
-      :style="backdropUrl ? { backgroundImage: `url(${backdropUrl})` } : undefined"
+      :style="backdropUrl ? { '--hero-image': `url('${backdropUrl}')` } : undefined"
     >
       <div class="hero-shade" />
       <div class="hero-inner">
@@ -881,6 +1113,7 @@ onUnmounted(() => {
             <div class="hero-meta">
             <div class="chips">
               <span v-if="work.year">{{ work.year }}</span>
+              <span v-if="contentRatingLabel">{{ contentRatingLabel }}</span>
               <component
                 :is="ratingHref(row.provider) ? 'a' : 'span'"
                 v-for="row in heroRatings"
@@ -1111,6 +1344,68 @@ onUnmounted(() => {
         </dl>
       </section>
 
+      <section v-if="contentRatingCards.length" class="block">
+        <div class="rating-head">
+          <h2>分级（{{ contentRatingCards.length }}）</h2>
+          <div v-if="ratingShowArrows" class="rating-arrows">
+            <button type="button" class="rating-arrow" aria-label="向左滑动" :disabled="!ratingCanLeft" @click="scrollRatings(-1)">‹</button>
+            <button type="button" class="rating-arrow" aria-label="向右滑动" :disabled="!ratingCanRight" @click="scrollRatings(1)">›</button>
+          </div>
+        </div>
+        <div class="rating-rail-shell">
+        <div ref="ratingRailEl" class="rating-rail" @scroll.passive="updateRatingScroll">
+          <div v-for="row in ratingPreview" :key="row.countryCode" class="rating-card">
+            <small>
+              <img
+                v-if="row.flag && !failedFlags.has(row.countryCode)"
+                class="rating-flag"
+                :src="row.flag"
+                alt=""
+                @error="hideFlag(row.countryCode)"
+              />
+              <span>{{ row.country }}</span>
+            </small>
+            <strong>{{ row.rating }}</strong>
+          </div>
+          <button v-if="ratingHasMore" type="button" class="rating-all" @click="ratingsOpen = true">
+            <strong>全部</strong>
+            <small>共 {{ contentRatingCards.length }} 个</small>
+          </button>
+        </div>
+        </div>
+        <Teleport to="body">
+          <div v-if="ratingsOpen" class="rating-modal" role="dialog" aria-modal="true" aria-label="分级">
+            <div class="rating-modal-backdrop" @click="ratingsOpen = false" />
+            <div class="rating-modal-panel">
+              <header class="rating-modal-head">
+                <div>
+                  <h3>分级</h3>
+                  <p>共 {{ contentRatingCards.length }} 个</p>
+                </div>
+                <button type="button" class="rating-modal-close" aria-label="关闭" @click="ratingsOpen = false">×</button>
+              </header>
+              <div class="rating-modal-body">
+                <div class="rating-modal-grid">
+                  <div v-for="row in contentRatingCards" :key="`all-${row.countryCode}`" class="rating-card">
+                    <small>
+                      <img
+                        v-if="row.flag && !failedFlags.has(row.countryCode)"
+                        class="rating-flag"
+                        :src="row.flag"
+                        alt=""
+                        @error="hideFlag(row.countryCode)"
+                      />
+                      <span>{{ row.country }}</span>
+                    </small>
+                    <strong>{{ row.rating }}</strong>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </Teleport>
+      </section>
+
       <section v-if="work.keywords.length" class="block">
         <h2>关键词</h2>
         <div class="tags muted">
@@ -1180,7 +1475,7 @@ onUnmounted(() => {
         <div class="chip-rail">
           <div v-for="c in work.countries" :key="`${c.code}-${c.kind}`" class="meta-chip">
             <strong>{{ c.name || c.code }}</strong>
-            <small>{{ c.code }} · {{ c.kind }}</small>
+            <small>{{ [c.code, countryKindLabel(c.kind)].filter(Boolean).join(' · ') }}</small>
           </div>
         </div>
       </section>
@@ -1345,6 +1640,7 @@ onUnmounted(() => {
   z-index: 2;
   min-height: min(72vh, 640px);
   background-color: var(--detail-bg);
+  background-image: var(--hero-image);
   background-size: cover;
   background-position: center top;
 }
@@ -1353,7 +1649,13 @@ onUnmounted(() => {
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(180deg, rgba(8, 10, 14, 0.6) 0%, rgba(8, 10, 14, 0.4) 42%, rgba(8, 10, 14, 0.7) 75%, var(--detail-bg) 100%),
+    linear-gradient(
+      180deg,
+      rgba(8, 10, 14, 0.55) 0%,
+      rgba(8, 10, 14, 0.22) 38%,
+      color-mix(in srgb, var(--detail-bg) 18%, transparent) 62%,
+      var(--detail-bg) 100%
+    ),
     linear-gradient(90deg, rgba(10, 12, 16, 0.72) 0%, rgba(10, 12, 16, 0.25) 55%, rgba(10, 12, 16, 0.55) 100%);
 }
 
@@ -1668,20 +1970,27 @@ onUnmounted(() => {
 }
 
 .fact {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
   padding-bottom: 0.7rem;
   border-bottom: 1px solid var(--line);
 }
 
 .fact dt {
+  flex: 0 0 auto;
   font-size: 0.75rem;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--ink-faint);
-  margin-bottom: 0.25rem;
+  margin-bottom: 0;
 }
 
 .fact dd {
   margin: 0;
+  margin-left: auto;
+  text-align: right;
   color: var(--ink);
   word-break: break-word;
 }
@@ -1776,6 +2085,232 @@ onUnmounted(() => {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.block .rating-head h2 {
+  margin: 0;
+}
+
+.rating-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.85rem;
+}
+
+.rating-arrows {
+  display: inline-flex;
+  gap: 0.35rem;
+  flex-shrink: 0;
+}
+
+.rating-arrow {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--ink);
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.rating-arrow:hover:not(:disabled) {
+  border-color: rgba(212, 165, 116, 0.5);
+  background: rgba(212, 165, 116, 0.12);
+  color: var(--copper);
+}
+
+.rating-arrow:disabled {
+  opacity: 0.28;
+  cursor: default;
+}
+
+.rating-rail-shell {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.rating-rail {
+  display: flex;
+  gap: 0.65rem;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.rating-rail::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.rating-rail .rating-card,
+.rating-all {
+  flex: 0 0 8.75rem;
+  width: 8.75rem;
+}
+
+.rating-all {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0.2rem;
+  padding: 0.7rem 0.75rem;
+  border-radius: 12px;
+  border: 1px solid var(--line-strong);
+  background: rgba(212, 165, 116, 0.08);
+  color: var(--copper);
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
+
+.rating-all strong {
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.rating-all small {
+  color: var(--ink-faint);
+  font-size: 0.75rem;
+}
+
+.rating-all:hover {
+  border-color: rgba(212, 165, 116, 0.5);
+  background: rgba(212, 165, 116, 0.14);
+}
+
+.rating-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 1.25rem;
+}
+
+.rating-modal-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(4, 6, 10, 0.45);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+.rating-modal-panel {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  width: min(920px, 100%);
+  max-height: min(82vh, 820px);
+  overflow: hidden;
+  border-radius: 18px;
+  border: 1px solid var(--line-strong);
+  background: linear-gradient(180deg, #141822 0%, var(--bg-deep) 100%);
+  box-shadow: var(--shadow);
+}
+
+.rating-modal-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  flex-shrink: 0;
+  padding: 1.25rem 1.25rem 0.85rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.rating-modal-head h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+}
+
+.rating-modal-head p {
+  margin: 0.3rem 0 0;
+  color: var(--ink-faint);
+  font-size: 0.85rem;
+}
+
+.rating-modal-close {
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: rgba(10, 12, 16, 0.45);
+  color: var(--ink);
+  font-size: 1.35rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.rating-modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 1.15rem 1.25rem 1.5rem;
+}
+
+.rating-modal-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8.75rem, 1fr));
+  gap: 0.65rem;
+}
+
+.rating-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+  padding: 0.7rem 0.75rem;
+  border-radius: 12px;
+  background: rgba(242, 239, 232, 0.04);
+  border: 1px solid var(--line-strong);
+}
+
+.rating-card small {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+  color: var(--ink-faint);
+  font-size: 0.75rem;
+}
+
+.rating-card small span {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rating-flag {
+  width: 1.15rem;
+  height: 0.82rem;
+  flex: 0 0 auto;
+  object-fit: cover;
+  border-radius: 2px;
+}
+
+.rating-card strong {
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
 }
 
 .external-grid {
@@ -2042,6 +2577,21 @@ a.external-card:hover {
 }
 
 @media (max-width: 720px) {
+  .rating-modal {
+    padding: 0;
+    place-items: end stretch;
+  }
+
+  .rating-modal-panel {
+    width: 100%;
+    max-height: min(94dvh, 100%);
+    border-radius: 18px 18px 0 0;
+  }
+
+  .rating-modal-body {
+    padding-bottom: calc(1.25rem + var(--safe-bottom));
+  }
+
   .hero-inner,
   .body {
     width: min(100% - 1.1rem, 1100px);
@@ -2070,19 +2620,30 @@ a.external-card:hover {
 @media (max-width: 560px) {
   .hero {
     min-height: 0;
-    /* 按宽度铺开，避免封面去填满整段头部后被放大裁切。 */
-    background-size: 100% auto;
+    background-image: none;
+  }
+
+  .hero::before {
+    content: '';
+    position: absolute;
+    z-index: 0;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 70vw;
+    background-image: var(--hero-image);
+    background-size: cover;
+    background-position: center 20%;
     background-repeat: no-repeat;
+    pointer-events: none;
+    -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 48%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 0%, #000 48%, transparent 100%);
   }
 
   .hero-shade {
-    background: linear-gradient(
-      180deg,
-      rgba(8, 10, 14, 0.35) 0,
-      rgba(8, 10, 14, 0.08) 16vw,
-      rgba(8, 10, 14, 0.45) 42vw,
-      var(--detail-bg) 56vw
-    );
+    bottom: auto;
+    height: 32vw;
+    background: linear-gradient(to bottom, rgba(8, 10, 14, 0.4), transparent);
   }
 
   .back {

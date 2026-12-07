@@ -164,6 +164,7 @@ class TvdbClient(
                 keywords = emptyList(),
                 videos = emptyList(),
                 personImages = personImages(credits),
+                contentRatings = contentRatings(data),
             )
             log.info("TVDB 拉取目录 结束 id={} title={} 总耗时={}ms", best.id, work.originalTitle, elapsedMs(started))
             work
@@ -358,6 +359,64 @@ class TvdbClient(
                 JsonBodies.text(type, "name") ?: fallbackRole,
             )
         }
+
+    private fun contentRatings(data: Map<String, Any?>): List<CanonicalWork.ContentRating> {
+        val rows = linkedMapOf<String, String>()
+        for (item in JsonBodies.maps(data["contentRatings"])) {
+            val rating = JsonBodies.text(item, "name")?.trim()?.takeIf { it.isNotEmpty() } ?: continue
+            val code = isoCountry(
+                JsonBodies.text(item, "country")
+                    ?: JsonBodies.text(item, "countryCode")
+                    ?: JsonBodies.text(item, "iso_3166_1"),
+            ) ?: continue
+            rows.putIfAbsent(code, rating)
+        }
+        if (rows.isEmpty()) {
+            val rating = JsonBodies.text(data, "contentRating")?.trim()?.takeIf { it.isNotEmpty() }
+            val code = isoCountry(JsonBodies.text(data, "originalCountry"))
+            if (rating != null && code != null) rows[code] = rating
+        }
+        return rows.map { CanonicalWork.ContentRating(it.key, it.value) }
+    }
+
+    private fun isoCountry(raw: String?): String? {
+        val value = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        if (value.length == 2 && value.all { it.isLetter() }) return value.uppercase()
+        return when (value.lowercase()) {
+            "usa", "united states" -> "US"
+            "gbr", "uk", "united kingdom" -> "GB"
+            "deu", "ger", "germany" -> "DE"
+            "fra", "france" -> "FR"
+            "can", "canada" -> "CA"
+            "aus", "australia" -> "AU"
+            "jpn", "japan" -> "JP"
+            "kor", "korea", "south korea" -> "KR"
+            "chn", "china" -> "CN"
+            "hkg", "hong kong" -> "HK"
+            "twn", "taiwan" -> "TW"
+            "bra", "brazil" -> "BR"
+            "nld", "netherlands" -> "NL"
+            "esp", "spain" -> "ES"
+            "ita", "italy" -> "IT"
+            "rus", "russia" -> "RU"
+            "ind", "india" -> "IN"
+            "mex", "mexico" -> "MX"
+            "nzl", "new zealand" -> "NZ"
+            "swe", "sweden" -> "SE"
+            "nor", "norway" -> "NO"
+            "dnk", "denmark" -> "DK"
+            "fin", "finland" -> "FI"
+            "pol", "poland" -> "PL"
+            "che", "switzerland" -> "CH"
+            "aut", "austria" -> "AT"
+            "bel", "belgium" -> "BE"
+            "prt", "portugal" -> "PT"
+            "irl", "ireland" -> "IE"
+            "sgp", "singapore" -> "SG"
+            "tha", "thailand" -> "TH"
+            else -> null
+        }
+    }
 
     private fun countries(data: Map<String, Any?>): List<CanonicalWork.CountryRef> {
         val code = JsonBodies.text(data, "originalCountry") ?: return emptyList()

@@ -206,11 +206,13 @@ class PosterImage extends StatefulWidget {
     required this.url,
     this.fallback = '',
     this.sizeKind = ImageSizeKind.poster,
+    this.fit = BoxFit.cover,
   });
 
   final String? url;
   final String fallback;
   final ImageSizeKind sizeKind;
+  final BoxFit fit;
 
   /// 占位：低对比柔和底 + 无彩色 Folio mark（避免对角半透明渐变留下色带）。
   static Widget placeholder() {
@@ -292,7 +294,7 @@ class _PosterImageState extends State<PosterImage> {
                 width: width,
                 height: height,
                 memCacheWidth: width == null ? null : folioMemCachePx(context, width),
-                fit: BoxFit.cover,
+                fit: widget.fit,
                 fadeInDuration: Duration.zero,
                 fadeOutDuration: Duration.zero,
                 placeholder: (_, _) => fallbackBox,
