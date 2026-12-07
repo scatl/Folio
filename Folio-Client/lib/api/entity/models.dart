@@ -1228,6 +1228,7 @@ class WorkCredit {
     required this.job,
     required this.character,
     required this.order,
+    this.episodeCount,
   });
 
   final String provider;
@@ -1238,6 +1239,7 @@ class WorkCredit {
   final String? job;
   final String? character;
   final int order;
+  final int? episodeCount;
 
   bool get isCast =>
       (character != null && character!.isNotEmpty) ||
@@ -1247,9 +1249,14 @@ class WorkCredit {
       job == 'actor' ||
       job == 'guest_star';
 
-  String get subtitle => isCast
-      ? (character?.isNotEmpty == true ? character! : (job == 'guest_star' ? '嘉宾' : '演员'))
-      : (job ?? department ?? '制作');
+  String get subtitle {
+    final role = isCast
+        ? (character?.isNotEmpty == true ? character! : (job == 'guest_star' ? '嘉宾' : '演员'))
+        : (job ?? department ?? '制作');
+    final count = episodeCount;
+    if (count == null) return role;
+    return '$role · $count 集';
+  }
 
   factory WorkCredit.fromJson(Map<String, dynamic> json) {
     return WorkCredit(
@@ -1261,6 +1268,7 @@ class WorkCredit {
       job: json['job']?.toString(),
       character: json['character']?.toString(),
       order: asIntOrNull(json['order']) ?? 0,
+      episodeCount: asIntOrNull(json['episodeCount']),
     );
   }
 }
@@ -1444,6 +1452,17 @@ class WorkCountry {
 
   String get label => name?.trim().isNotEmpty == true ? name!.trim() : code;
 
+  String get kindLabel {
+    switch (kind.trim()) {
+      case 'production':
+        return '制作';
+      case 'origin':
+        return '原产';
+      default:
+        return kind.trim();
+    }
+  }
+
   factory WorkCountry.fromJson(Map<String, dynamic> json) {
     return WorkCountry(
       code: json['code']?.toString() ?? '',
@@ -1451,6 +1470,145 @@ class WorkCountry {
       kind: json['kind']?.toString() ?? '',
     );
   }
+}
+
+class ContentRating {
+  const ContentRating({required this.countryCode, required this.rating});
+
+  final String countryCode;
+  final String rating;
+
+  factory ContentRating.fromJson(Map<String, dynamic> json) {
+    return ContentRating(
+      countryCode: json['countryCode']?.toString() ?? '',
+      rating: json['rating']?.toString() ?? '',
+    );
+  }
+}
+
+const _contentRatingOrder = ['CN', 'HK', 'TW', 'MO', 'US', 'GB', 'JP', 'KR', 'DE', 'FR', 'CA', 'AU'];
+
+const _contentRatingCountries = {
+  'CN': '中国大陆',
+  'HK': '中国香港',
+  'TW': '中国台湾',
+  'MO': '中国澳门',
+  'US': '美国',
+  'GB': '英国',
+  'JP': '日本',
+  'KR': '韩国',
+  'DE': '德国',
+  'FR': '法国',
+  'CA': '加拿大',
+  'AU': '澳大利亚',
+  'RU': '俄罗斯',
+  'IN': '印度',
+  'BR': '巴西',
+  'IT': '意大利',
+  'ES': '西班牙',
+  'NL': '荷兰',
+  'SE': '瑞典',
+  'NO': '挪威',
+  'DK': '丹麦',
+  'FI': '芬兰',
+  'PL': '波兰',
+  'NZ': '新西兰',
+  'SG': '新加坡',
+  'TH': '泰国',
+  'MX': '墨西哥',
+  'AR': '阿根廷',
+  'IE': '爱尔兰',
+  'CH': '瑞士',
+  'AT': '奥地利',
+  'BE': '比利时',
+  'PT': '葡萄牙',
+  'CZ': '捷克',
+  'GR': '希腊',
+  'HU': '匈牙利',
+  'MY': '马来西亚',
+  'RO': '罗马尼亚',
+  'TR': '土耳其',
+  'PH': '菲律宾',
+  'ID': '印度尼西亚',
+  'ZA': '南非',
+  'IL': '以色列',
+  'UA': '乌克兰',
+  'CL': '智利',
+  'CO': '哥伦比亚',
+  'SK': '斯洛伐克',
+  'HR': '克罗地亚',
+  'BG': '保加利亚',
+  'IS': '冰岛',
+  'LU': '卢森堡',
+};
+
+String _regionKey(String code) {
+  final key = code.trim().toUpperCase().replaceAll(RegExp(r'[\s._-]'), '');
+  switch (key) {
+    case 'HK':
+    case 'HKG':
+    case 'HONGKONG':
+      return 'HK';
+    case 'MO':
+    case 'MAC':
+    case 'MACAO':
+    case 'MACAU':
+      return 'MO';
+    case 'TW':
+    case 'TWN':
+    case 'TAIWAN':
+      return 'TW';
+    default:
+      return key;
+  }
+}
+
+int _contentRatingRank(String code) {
+  final index = _contentRatingOrder.indexOf(_regionKey(code));
+  return index < 0 ? _contentRatingOrder.length : index;
+}
+
+List<ContentRating> sortedContentRatings(List<ContentRating> rows) {
+  final copy = [
+    for (final row in rows)
+      if (row.countryCode.trim().isNotEmpty && row.rating.trim().isNotEmpty) row,
+  ];
+  copy.sort((a, b) {
+    final rank = _contentRatingRank(a.countryCode).compareTo(_contentRatingRank(b.countryCode));
+    if (rank != 0) return rank;
+    return a.countryCode.toUpperCase().compareTo(b.countryCode.toUpperCase());
+  });
+  return copy;
+}
+
+String? preferredContentRating(List<ContentRating> rows) {
+  final sorted = sortedContentRatings(rows);
+  if (sorted.isEmpty) return null;
+  return sorted.first.rating.trim();
+}
+
+String contentRatingCountry(String code) {
+  switch (_regionKey(code)) {
+    case 'HK':
+      return '中国香港';
+    case 'MO':
+      return '中国澳门';
+    case 'TW':
+      return '中国台湾';
+  }
+  final key = code.trim().toUpperCase();
+  return _contentRatingCountries[key] ?? key;
+}
+
+String contentRatingFlagCode(String code) {
+  switch (_regionKey(code)) {
+    case 'HK':
+    case 'MO':
+    case 'TW':
+      return 'cn';
+  }
+  final key = code.trim().toLowerCase();
+  return key.length == 2 ? key : '';
 }
 
 class WorkLanguage {
@@ -1803,6 +1961,7 @@ class WorkDetail {
     required this.files,
     required this.posterUrl,
     required this.backdropUrl,
+    required this.contentRatings,
   });
 
   final int id;
@@ -1843,6 +2002,7 @@ class WorkDetail {
   final List<LibraryFileBrief> files;
   final String? posterUrl;
   final String? backdropUrl;
+  final List<ContentRating> contentRatings;
 
   bool get isSeries => kind == 'series';
 
@@ -1926,6 +2086,19 @@ class WorkDetail {
       return value ? '是' : '否';
     }
 
+    String? namedLanguage(String? code) {
+      final raw = code?.trim();
+      if (raw == null || raw.isEmpty) return null;
+      for (final item in spokenLanguages) {
+        if (item.code.trim().toLowerCase() != raw.toLowerCase()) continue;
+        final name = item.name?.trim();
+        if (name != null && name.isNotEmpty && name.toLowerCase() != raw.toLowerCase()) {
+          return '$name（$raw）';
+        }
+      }
+      return raw;
+    }
+
     String? money(int? value) {
       if (value == null) return null;
       final digits = value.abs().toString();
@@ -1941,7 +2114,7 @@ class WorkDetail {
     push('类型', kind == 'series' ? '剧集' : '电影');
     push('来源', sourceProvider?.trim().isNotEmpty == true ? sourceProvider!.toUpperCase() : null);
     push('原始片名', originalTitle);
-    push('原始语言', originalLanguage);
+    push('原始语言', namedLanguage(originalLanguage));
     push('年份', year?.toString());
     push('首映/首播', premiereDate);
     push('最后播出', lastAirDate);
@@ -1950,8 +2123,11 @@ class WorkDetail {
     push('节目形态', showType);
     push('制作中', flag(inProduction));
     push('成人内容', flag(adult));
-    push('季数', numberOfSeasons?.toString());
-    push('集数', numberOfEpisodes?.toString());
+    final seasonEpisode = [
+      if (numberOfSeasons != null) '${numberOfSeasons}季',
+      if (numberOfEpisodes != null) '${numberOfEpisodes}集',
+    ].join();
+    push('季集', seasonEpisode.isEmpty ? null : seasonEpisode);
     push('热度', popularity?.toStringAsFixed(3));
     push('预算', money(budget));
     push('票房', money(revenue));
@@ -2014,6 +2190,10 @@ class WorkDetail {
       files: _maps(json['libraryFiles']).map(LibraryFileBrief.fromJson).toList(),
       posterUrl: pickArt('poster', locale: 'zh-CN') ?? pickArt('poster'),
       backdropUrl: pickArt('backdrop'),
+      contentRatings: _maps(json['contentRatings'])
+          .map(ContentRating.fromJson)
+          .where((item) => item.countryCode.isNotEmpty && item.rating.isNotEmpty)
+          .toList(),
     );
   }
 }
@@ -2152,6 +2332,7 @@ class EpisodeDetail {
 class SeasonDetail {
   const SeasonDetail({
     required this.workTitle,
+    required this.originalTitle,
     required this.seasonNumber,
     required this.name,
     required this.overview,
@@ -2160,9 +2341,15 @@ class SeasonDetail {
     required this.episodeCount,
     required this.airDate,
     required this.episodes,
+    required this.seriesTmdbId,
+    required this.credits,
+    required this.externalIds,
+    required this.videos,
+    required this.posters,
   });
 
   final String workTitle;
+  final String originalTitle;
   final int seasonNumber;
   final String? name;
   final String? overview;
@@ -2171,6 +2358,11 @@ class SeasonDetail {
   final int? episodeCount;
   final String? airDate;
   final List<EpisodeRow> episodes;
+  final String? seriesTmdbId;
+  final List<WorkCredit> credits;
+  final List<WorkExternalId> externalIds;
+  final List<WorkVideo> videos;
+  final List<WorkArtwork> posters;
 
   String get heading => SeasonCard(
         seasonNumber: seasonNumber,
@@ -2181,12 +2373,70 @@ class SeasonDetail {
         posterUrl: posterUrl,
       ).heading;
 
+  String? get backdropUrl {
+    for (final episode in episodes) {
+      final still = episode.stillUrl?.trim();
+      if (still != null && still.isNotEmpty) return still;
+    }
+    return posterUrl;
+  }
+
+  bool get backdropIsStill => episodes.any((episode) => episode.stillUrl?.trim().isNotEmpty == true);
+
+  String? get airedSpan {
+    final dates = [
+      for (final episode in episodes)
+        if (episode.airDate?.trim().isNotEmpty == true) episode.airDate!.trim(),
+    ]..sort();
+    if (dates.isEmpty) {
+      final single = airDate?.trim();
+      return single == null || single.isEmpty ? null : single;
+    }
+    if (dates.first == dates.last) return dates.first;
+    return '${dates.first} – ${dates.last}';
+  }
+
+  String? get runtimeLabel {
+    final minutes = episodes.fold<int>(0, (sum, episode) => sum + (episode.runtimeMinutes ?? 0));
+    if (minutes <= 0) return null;
+    final hours = minutes ~/ 60;
+    final rest = minutes % 60;
+    if (hours <= 0) return '$rest 分钟';
+    if (rest == 0) return '$hours 小时';
+    return '$hours 小时 $rest 分钟';
+  }
+
+  String? get averageScore {
+    final scores = [
+      for (final episode in episodes)
+        if (episode.voteAverage != null && episode.voteAverage! > 0) episode.voteAverage!,
+    ];
+    if (scores.isEmpty) return null;
+    final average = scores.reduce((sum, score) => sum + score) / scores.length;
+    return average.toStringAsFixed(1);
+  }
+
+  List<WorkCredit> get cast {
+    final rows = credits.where((item) => item.isCast).toList();
+    rows.sort((a, b) => a.order.compareTo(b.order));
+    return rows;
+  }
+
+  List<WorkCredit> get crew {
+    final rows = credits.where((item) => !item.isCast).toList();
+    rows.sort((a, b) => a.order.compareTo(b.order));
+    return rows;
+  }
+
   factory SeasonDetail.fromJson(Map<String, dynamic> json) {
     final season = Map<String, dynamic>.from(json['season'] as Map);
     final card = SeasonCard.fromJson(season);
     final zh = json['workTitle']?.toString();
+    final original = json['originalTitle']?.toString() ?? '';
+    final arts = _maps(season['artworks']).map(WorkArtwork.fromJson).where((item) => item.remoteUrl.isNotEmpty).toList();
     return SeasonDetail(
-      workTitle: (zh != null && zh.isNotEmpty) ? zh : (json['originalTitle']?.toString() ?? ''),
+      workTitle: (zh != null && zh.isNotEmpty) ? zh : original,
+      originalTitle: original,
       seasonNumber: card.seasonNumber,
       name: card.name,
       overview: season['overview']?.toString(),
@@ -2195,6 +2445,11 @@ class SeasonDetail {
       episodeCount: card.episodeCount,
       airDate: card.airDate,
       episodes: _maps(season['episodes']).map(EpisodeRow.fromJson).toList(),
+      seriesTmdbId: json['seriesTmdbId']?.toString(),
+      credits: _maps(json['credits']).map(WorkCredit.fromJson).where((item) => item.name.isNotEmpty).toList(),
+      externalIds: _maps(json['externalIds']).map(WorkExternalId.fromJson).where((item) => item.externalId.isNotEmpty).toList(),
+      videos: _maps(json['videos']).map(WorkVideo.fromJson).toList(),
+      posters: [for (final art in arts) if (art.kind == 'poster') art],
     );
   }
 }

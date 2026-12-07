@@ -24,6 +24,11 @@ class StaticAssetCacheConfig {
         object : WebMvcConfigurer {
             override fun addResourceHandlers(registry: ResourceHandlerRegistry) {
                 registry
+                    .addResourceHandler("/assets/flags/**")
+                    .addResourceLocations("classpath:/static/assets/flags/")
+                    .setCacheControl(CacheControl.maxAge(7, TimeUnit.DAYS).cachePublic())
+
+                registry
                     .addResourceHandler("/assets/**")
                     .addResourceLocations("classpath:/static/assets/")
                     .setCacheControl(

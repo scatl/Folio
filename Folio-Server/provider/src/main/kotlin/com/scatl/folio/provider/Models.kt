@@ -56,6 +56,18 @@ data class TmdbEpisodeDetail(
     val externalIds: List<CanonicalWork.ExternalRef>,
 )
 
+data class TmdbSeasonCredit(
+    val credit: CanonicalWork.CreditRef,
+    val episodeCount: Int?,
+)
+
+data class TmdbSeasonDetail(
+    val credits: List<TmdbSeasonCredit>,
+    val posters: List<CanonicalWork.ArtworkRef>,
+    val videos: List<CanonicalWork.VideoRef>,
+    val externalIds: List<CanonicalWork.ExternalRef>,
+)
+
 data class TmdbPerson(
     val id: Long,
     val name: String,
@@ -118,6 +130,7 @@ data class CanonicalWork(
     val keywords: List<NamedRef>,
     val videos: List<VideoRef>,
     val personImages: List<PersonImages>,
+    val contentRatings: List<ContentRating> = emptyList(),
 ) {
     data class Translation(val locale: String, val title: String?, val overview: String?, val tagline: String?)
     data class ExternalRef(val provider: ExternalProvider, val externalId: String)
@@ -181,6 +194,7 @@ data class CanonicalWork(
         val language: String?,
         val official: Boolean?,
     )
+    data class ContentRating(val countryCode: String, val rating: String)
 }
 
 data class SeriesEnrichment(

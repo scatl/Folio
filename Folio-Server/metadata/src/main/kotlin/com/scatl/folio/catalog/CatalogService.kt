@@ -27,6 +27,8 @@ import com.scatl.folio.repository.VideoRepository
 import com.scatl.folio.entity.Work
 import com.scatl.folio.entity.WorkCompany
 import com.scatl.folio.repository.WorkCompanyRepository
+import com.scatl.folio.entity.WorkContentRating
+import com.scatl.folio.repository.WorkContentRatingRepository
 import com.scatl.folio.entity.WorkCountry
 import com.scatl.folio.repository.WorkCountryRepository
 import com.scatl.folio.entity.WorkGenre
@@ -67,6 +69,7 @@ open class CatalogService(
     private val companies: CompanyRepository,
     private val workCompanies: WorkCompanyRepository,
     private val workCountries: WorkCountryRepository,
+    private val workContentRatings: WorkContentRatingRepository,
     private val workLanguages: WorkLanguageRepository,
     private val keywords: KeywordRepository,
     private val workKeywords: WorkKeywordRepository,
@@ -210,6 +213,7 @@ open class CatalogService(
         replaceGenres(workId, source.provider, canonical.genres)
         replaceCompanies(workId, source.provider, canonical.companies)
         replaceCountries(workId, canonical.countries)
+        replaceContentRatings(workId, canonical.contentRatings)
         replaceLanguages(workId, canonical.spokenLanguages)
         replaceKeywords(workId, source.provider, canonical.keywords)
         replaceVideos(workId, source.provider, canonical.videos)
@@ -468,6 +472,19 @@ open class CatalogService(
                 countryCode = limit(ref.code, 8)!!
                 name = limit(ref.name, 255)
                 countryKind = ref.kind
+            })
+        }
+    }
+
+    private fun replaceContentRatings(workId: Long, incoming: List<CanonicalWork.ContentRating>) {
+        workContentRatings.deleteByWorkId(workId)
+        incoming.distinctBy { it.countryCode }.forEach { ref ->
+            val code = limit(ref.countryCode, 8)?.trim()?.takeIf { it.isNotEmpty() } ?: return@forEach
+            val rating = limit(ref.rating, 32)?.trim()?.takeIf { it.isNotEmpty() } ?: return@forEach
+            workContentRatings.save(WorkContentRating().apply {
+                this.workId = workId
+                countryCode = code
+                this.rating = rating
             })
         }
     }

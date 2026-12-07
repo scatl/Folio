@@ -513,6 +513,7 @@ export interface CreditView {
   job: string | null
   character: string | null
   order: number
+  episodeCount?: number | null
 }
 
 export interface PersonView {
@@ -586,6 +587,10 @@ export interface SeasonDetailView {
   workTitle: string
   originalTitle: string
   season: SeasonView
+  seriesTmdbId?: string | null
+  credits?: CreditView[]
+  externalIds?: ExternalIdView[]
+  videos?: VideoView[]
 }
 
 export interface EpisodeDetailView {
@@ -650,6 +655,11 @@ export interface VideoView {
   official: boolean | null
 }
 
+export interface ContentRatingView {
+  countryCode: string
+  rating: string
+}
+
 export interface WorkView {
   id: number
   kind: WorkKind | string
@@ -687,6 +697,7 @@ export interface WorkView {
   videos: VideoView[]
   seasons: SeasonView[]
   libraryFiles: ReviewFileRow[]
+  contentRatings?: ContentRatingView[]
 }
 
 export interface ServerLogFile {

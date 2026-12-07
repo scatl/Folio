@@ -2,11 +2,15 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getSeason, getWorkPlayback } from '../api/client'
-import type { PlaybackProgress, ReviewFileRow } from '../api/types'
+import type { CreditView, PlaybackProgress, ReviewFileRow, VideoView } from '../api/types'
 import type { SeasonDetailView as SeasonDetail } from '../api/types'
+import ArtworkRail from '../components/ArtworkRail.vue'
+import PeopleRail from '../components/PeopleRail.vue'
+import type { PersonItem } from '../components/PeopleRail.vue'
 import PosterMedia from '../components/PosterMedia.vue'
 import WorkDetailSkeleton from '../components/WorkDetailSkeleton.vue'
 import { useArtworkTint } from '../lib/artworkColor'
+import { displayImageUrl } from '../lib/imageSource'
 
 const route = useRoute()
 const router = useRouter()
@@ -29,7 +33,14 @@ const posterUrl = computed(() => {
   )
 })
 
-const { pageStyle } = useArtworkTint(posterUrl)
+const backdropUrl = computed(() => {
+  const episodes = season.value?.episodes ?? []
+  const still = episodes.map((episode) => stillOfEpisode(episode.artworks)).find((url) => url)
+  if (still) return displayImageUrl(still, 'still') ?? still
+  return displayImageUrl(posterUrl.value, 'poster') ?? posterUrl.value
+})
+
+const { pageStyle } = useArtworkTint(backdropUrl)
 
 const seasonTitle = computed(() => {
   if (!season.value) return ''
@@ -39,8 +50,106 @@ const seasonTitle = computed(() => {
   return `${base} ${name}`
 })
 
+const secondTitle = computed(() => {
+  const heading = seasonTitle.value
+  const work = detail.value?.workTitle?.trim() ?? ''
+  if (work && work !== heading) return work
+  const original = detail.value?.originalTitle?.trim() ?? ''
+  if (original && original !== heading) return original
+  return ''
+})
+
 function stillOfEpisode(artworks: { kind: string; remoteUrl: string }[]) {
   return artworks.find((a) => a.kind === 'still')?.remoteUrl ?? artworks[0]?.remoteUrl ?? null
+}
+
+const totalRuntime = computed(() => {
+  const minutes = (season.value?.episodes ?? []).reduce((sum, episode) => sum + (episode.runtimeMinutes ?? 0), 0)
+  if (minutes <= 0) return null
+  const hours = Math.floor(minutes / 60)
+  const rest = minutes % 60
+  if (hours <= 0) return `${rest}分`
+  if (rest === 0) return `${hours}小时`
+  return `${hours}小时${rest}分`
+})
+
+const averageScore = computed(() => {
+  const scores = (season.value?.episodes ?? [])
+    .map((episode) => Number(episode.voteAverage))
+    .filter((score) => Number.isFinite(score) && score > 0)
+  if (!scores.length) return null
+  return (scores.reduce((sum, score) => sum + score, 0) / scores.length).toFixed(1)
+})
+
+const localComplete = computed(() => {
+  const episodes = season.value?.episodes.length ?? 0
+  if (episodes <= 0) return false
+  return (season.value?.localEpisodeCount ?? 0) >= episodes
+})
+
+const posterArts = computed(() => (season.value?.artworks ?? []).filter((art) => art.kind === 'poster'))
+
+function isCast(credit: CreditView) {
+  return Boolean(credit.character) || credit.department === 'Acting' || credit.department === 'cast' || credit.job === 'actor'
+}
+
+function creditSubtitle(credit: CreditView) {
+  const role = isCast(credit) ? credit.character || '演员' : credit.job || credit.department || '制作'
+  return credit.episodeCount != null ? `${role} · ${credit.episodeCount} 集` : role
+}
+
+function toPeople(credits: CreditView[], cast: boolean): PersonItem[] {
+  return credits
+    .filter((credit) => isCast(credit) === cast)
+    .slice()
+    .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name))
+    .map((credit) => ({
+      key: `${cast ? 'cast' : 'crew'}-${credit.externalId}-${credit.order}-${credit.character}-${credit.job}`,
+      name: credit.name,
+      subtitle: creditSubtitle(credit),
+      imageUrl: credit.profileUrl,
+      provider: credit.provider,
+      externalId: credit.externalId,
+    }))
+}
+
+const castItems = computed(() => toPeople(detail.value?.credits ?? [], true))
+const crewItems = computed(() => toPeople(detail.value?.credits ?? [], false))
+
+function episodeScore(value: number | null) {
+  const score = Number(value)
+  if (!Number.isFinite(score) || score <= 0) return null
+  return score.toFixed(1)
+}
+
+function videoUrl(video: VideoView) {
+  if (!video.key) return null
+  const site = (video.site ?? '').toLowerCase()
+  if (site.includes('youtube')) return `https://www.youtube.com/watch?v=${video.key}`
+  if (site.includes('vimeo')) return `https://vimeo.com/${video.key}`
+  return null
+}
+
+function providerTitle(provider: string) {
+  const labels: Record<string, string> = {
+    tmdb: 'TMDB',
+    tvdb: 'TVDB',
+    imdb: 'IMDb',
+    wikidata: 'Wikidata',
+    tvrage: 'TVRage',
+    freebase: 'Freebase',
+  }
+  return labels[provider] ?? provider.toUpperCase()
+}
+
+function externalHref(provider: string, id: string) {
+  if (id.startsWith('http://') || id.startsWith('https://')) return id
+  if (provider === 'tmdb' && detail.value?.seriesTmdbId && season.value) {
+    return `https://www.themoviedb.org/tv/${detail.value.seriesTmdbId}/season/${season.value.seasonNumber}`
+  }
+  if (provider === 'wikidata') return `https://www.wikidata.org/wiki/${id}`
+  if (provider === 'tvdb') return `https://www.thetvdb.com/dereferrer/season/${id}`
+  return null
 }
 
 const seasonPlayable = computed(() => (season.value?.localEpisodeCount ?? 0) > 0)
@@ -181,7 +290,10 @@ onMounted(() => {
     </div>
 
     <template v-else-if="detail && season">
-      <div class="hero">
+      <div
+        class="hero"
+        :style="backdropUrl ? { '--hero-image': `url('${backdropUrl}')` } : undefined"
+      >
         <div class="hero-shade" />
         <div class="hero-inner">
           <button class="back" type="button" @click="goBack">← 返回 {{ detail.workTitle }}</button>
@@ -191,12 +303,31 @@ onMounted(() => {
               <PosterMedia :src="posterUrl" :alt="seasonTitle" loading="eager" />
             </div>
             <div class="hero-copy">
-              <p class="eyebrow">{{ detail.workTitle }}</p>
               <h1>{{ seasonTitle }}</h1>
-              <div class="chips">
-                <span>{{ season.localEpisodeCount }} 集本地</span>
-                <span v-if="season.airDate">{{ season.airDate }}</span>
-                <span v-if="season.episodeCount != null">共 {{ season.episodeCount }} 集</span>
+              <p v-if="secondTitle" class="season-show">{{ secondTitle }}</p>
+              <div v-if="totalRuntime || averageScore || season.episodes.length" class="metrics">
+                <div v-if="totalRuntime" class="metric">
+                  <strong>{{ totalRuntime }}</strong>
+                  <span>本季片长</span>
+                </div>
+                <div v-if="averageScore" class="metric">
+                  <strong>{{ averageScore }}</strong>
+                  <span>分集均分</span>
+                </div>
+                <div v-if="season.episodes.length" class="metric">
+                  <strong class="metric-local">
+                    <span>{{ season.localEpisodeCount }}/{{ season.episodes.length }}</span>
+                    <i class="local-mark" :class="localComplete ? 'is-complete' : 'is-partial'" aria-hidden="true">
+                      <svg v-if="localComplete" viewBox="0 0 24 24">
+                        <path d="M9.2 16.6 4.8 12.2l1.4-1.4 3 3 8.6-8.6 1.4 1.4z" fill="currentColor" />
+                      </svg>
+                      <svg v-else viewBox="0 0 24 24">
+                        <path d="M11 5h2v9h-2zm0 11h2v2h-2z" fill="currentColor" />
+                      </svg>
+                    </i>
+                  </strong>
+                  <span>本地 / 资料</span>
+                </div>
               </div>
               <div v-if="seasonPlayable" class="play-actions">
                 <button type="button" class="play-primary" @click="openSeasonPlay">
@@ -217,7 +348,7 @@ onMounted(() => {
             <li
               v-for="ep in season.episodes"
               :key="ep.id"
-              class="episode-item"
+              class="episode"
               role="link"
               tabindex="0"
               @click="openEpisode(ep.episodeNumber)"
@@ -226,24 +357,24 @@ onMounted(() => {
               <div class="ep-still">
                 <PosterMedia
                   :src="stillOfEpisode(ep.artworks)"
-                  :alt="ep.title || `E${ep.episodeNumber}`"
+                  :alt="ep.title || `第 ${ep.episodeNumber} 集`"
                   size-kind="still"
                 />
+                <span v-if="ep.files?.length" class="ep-badge">本地</span>
               </div>
-              <div>
-                <strong>
-                  E{{ ep.episodeNumber }}
-                  <template v-if="ep.absoluteNumber != null">（绝对集 {{ ep.absoluteNumber }}）</template>
-                  · {{ ep.title || '未命名' }}
-                </strong>
-                <small class="dim">
-                  <template v-if="ep.files.length">本地</template>
-                  <template v-if="ep.files.length && ep.airDate"> · </template>
+              <div class="ep-copy">
+                <div class="ep-head">
+                  <strong><span class="ep-no">{{ ep.episodeNumber }}、</span>{{ ep.title || '未命名' }}</strong>
+                  <span v-if="episodeScore(ep.voteAverage)" class="ep-score">{{ episodeScore(ep.voteAverage) }}</span>
+                </div>
+                <small>
                   <template v-if="ep.airDate">{{ ep.airDate }}</template>
-                  <template v-if="ep.runtimeMinutes"> · {{ ep.runtimeMinutes }} 分钟</template>
-                  <template v-if="ep.voteAverage != null">
-                    · 评分 {{ Number(ep.voteAverage).toFixed(1) }}
-                    <template v-if="ep.voteCount != null">({{ ep.voteCount }})</template>
+                  <template v-if="ep.runtimeMinutes">
+                    <template v-if="ep.airDate"> · </template>{{ ep.runtimeMinutes }} 分钟
+                  </template>
+                  <template v-if="ep.absoluteNumber != null"> · 绝对集 {{ ep.absoluteNumber }}</template>
+                  <template v-if="ep.voteCount != null && episodeScore(ep.voteAverage)">
+                    · {{ ep.voteCount.toLocaleString('zh-CN') }} 票
                   </template>
                 </small>
                 <p v-if="ep.overview">{{ ep.overview }}</p>
@@ -251,6 +382,52 @@ onMounted(() => {
             </li>
           </ul>
           <p v-else class="empty">暂无分集资料</p>
+        </section>
+
+        <PeopleRail title="演员" :items="castItems" />
+        <PeopleRail title="制作人员" :items="crewItems" />
+
+        <section v-if="detail.videos?.length" class="block">
+          <h2>相关视频</h2>
+          <ul class="video-list">
+            <li v-for="video in detail.videos" :key="video.externalId">
+              <div>
+                <strong>{{ video.name || video.type || '视频' }}</strong>
+                <small>
+                  {{ video.site || '—' }}
+                  <template v-if="video.type"> · {{ video.type }}</template>
+                  <template v-if="video.language"> · {{ video.language }}</template>
+                  <template v-if="video.official != null"> · {{ video.official ? '官方' : '非官方' }}</template>
+                </small>
+              </div>
+              <a
+                v-if="videoUrl(video)"
+                :href="videoUrl(video)!"
+                target="_blank"
+                rel="noreferrer"
+              >打开</a>
+            </li>
+          </ul>
+        </section>
+
+        <ArtworkRail v-if="posterArts.length > 1" title="季海报" kind="poster" :items="posterArts" />
+
+        <section v-if="detail.externalIds?.length" class="block">
+          <h2>外部 ID</h2>
+          <div class="external-grid">
+            <component
+              :is="externalHref(ext.provider, ext.externalId) ? 'a' : 'div'"
+              v-for="ext in detail.externalIds"
+              :key="`${ext.provider}-${ext.externalId}`"
+              class="external-card"
+              :href="externalHref(ext.provider, ext.externalId) || undefined"
+              :target="externalHref(ext.provider, ext.externalId) ? '_blank' : undefined"
+              :rel="externalHref(ext.provider, ext.externalId) ? 'noreferrer' : undefined"
+            >
+              <small>{{ providerTitle(ext.provider) }}</small>
+              <strong>{{ ext.externalId }}</strong>
+            </component>
+          </div>
         </section>
       </div>
     </template>
@@ -286,16 +463,25 @@ onMounted(() => {
 
 .hero {
   position: relative;
-  min-height: min(48vh, 420px);
+  min-height: min(68vh, 620px);
   background-color: var(--detail-bg);
+  background-image: var(--hero-image);
+  background-size: cover;
+  background-position: center 20%;
 }
 
 .hero-shade {
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(180deg, rgba(8, 10, 14, 0.6) 0%, rgba(8, 10, 14, 0.4) 42%, rgba(8, 10, 14, 0.7) 75%, var(--detail-bg) 100%),
-    radial-gradient(ellipse at 20% 10%, rgba(212, 165, 116, 0.12), transparent 55%);
+    linear-gradient(
+      180deg,
+      rgba(8, 10, 14, 0.5) 0%,
+      rgba(8, 10, 14, 0.16) 36%,
+      color-mix(in srgb, var(--detail-bg) 18%, transparent) 62%,
+      var(--detail-bg) 100%
+    ),
+    linear-gradient(90deg, rgba(8, 10, 14, 0.72) 0%, rgba(8, 10, 14, 0.2) 58%, rgba(8, 10, 14, 0.45) 100%);
 }
 
 .hero-inner {
@@ -342,13 +528,13 @@ onMounted(() => {
 }
 
 .hero-body {
-  --poster-width: 160px;
+  --poster-width: 200px;
   --poster-height: calc(var(--poster-width) * 3 / 2);
   margin-top: auto;
   display: grid;
   grid-template-columns: var(--poster-width) minmax(0, 1fr);
-  gap: 1.5rem;
-  align-items: stretch;
+  gap: 1.75rem;
+  align-items: end;
 }
 
 .hero-poster {
@@ -362,65 +548,128 @@ onMounted(() => {
 }
 
 .hero-copy {
-  height: var(--poster-height);
-  max-height: var(--poster-height);
-  min-height: 0;
+  min-height: var(--poster-height);
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
-  overflow: hidden;
-}
-
-.eyebrow {
-  margin: 0;
-  color: var(--ink-faint);
-  font-size: 0.9rem;
 }
 
 .hero-copy h1 {
-  margin: 0.35rem 0 0;
+  margin: 0;
   font-family: var(--font-display);
-  font-size: clamp(1.8rem, 4vw, 2.8rem);
-  line-height: 1.1;
+  font-size: clamp(2rem, 4.6vw, 3.3rem);
+  line-height: 1.05;
   letter-spacing: -0.03em;
 }
 
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.45rem;
-  margin-top: 0.9rem;
+.season-show {
+  display: none;
+  margin: 0.4rem 0 0;
+  color: var(--ink-muted);
+  font-size: 0.95rem;
+  line-height: 1.3;
+  text-align: center;
 }
 
-.chips span {
+.metrics {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0.5rem;
+  width: min(100%, 28rem);
+  margin-top: 0.95rem;
+}
+
+.metric {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0.62rem 0.45rem 0.55rem;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: rgba(10, 12, 16, 0.42);
+  text-align: center;
+}
+
+.metric strong {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+
+.metric strong.metric-local {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  margin-bottom: 0.15rem;
+}
+
+.local-mark {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
   display: inline-flex;
   align-items: center;
-  padding: 0.2rem 0.7rem;
-  min-height: 1.7rem;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  background: rgba(10, 12, 16, 0.35);
-  color: var(--ink-muted);
-  font-size: 0.82rem;
+  justify-content: center;
+  flex: none;
+  color: var(--bg-deep);
+}
+
+.local-mark svg {
+  width: 12px;
+  height: 12px;
+  display: block;
+}
+
+.local-mark.is-complete {
+  background: var(--teal);
+}
+
+.local-mark.is-partial {
+  background: var(--copper);
+}
+
+.metric > span {
+  display: block;
+  margin-top: 0.4rem;
+  color: var(--ink-faint);
+  font-size: 0.75rem;
 }
 
 .overview {
-  margin: 0.85rem 0 0;
+  max-width: 68ch;
+  margin: 1.15rem 0 0;
   color: var(--ink-muted);
-  line-height: 1.6;
-  font-size: 0.95rem;
+  line-height: 1.65;
+  font-size: 0.98rem;
 }
 
 .body {
   width: min(1100px, calc(100% - 2.5rem));
   margin: 0 auto;
   padding: 0.5rem 0 3.5rem;
+  display: grid;
+  gap: 2.15rem;
+}
+
+.body > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.block {
+  min-width: 0;
 }
 
 .block h2 {
-  margin: 0 0 1rem;
+  margin: 0 0 0.85rem;
   font-family: var(--font-display);
-  font-size: 1.35rem;
+  font-size: 0.95rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--copper);
 }
 
 .episode-list {
@@ -428,39 +677,63 @@ onMounted(() => {
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 1rem;
+  gap: 0.75rem;
 }
 
-.episode-list li {
+.episode {
   display: grid;
-  grid-template-columns: 168px minmax(0, 1fr);
-  gap: 1rem;
-  padding: 0.85rem 0;
-  border-top: 1px solid var(--line);
+  grid-template-columns: minmax(168px, 220px) minmax(0, 1fr);
+  gap: 0.85rem 1rem;
+  align-items: center;
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.025);
   cursor: pointer;
+  transition:
+    border-color 0.2s ease,
+    background 0.2s ease,
+    transform 0.2s ease;
 }
 
-.episode-list li:first-child {
-  border-top: 0;
-  padding-top: 0;
+.episode:hover {
+  border-color: rgba(212, 165, 116, 0.45);
+  background: rgba(212, 165, 116, 0.06);
+  transform: translateY(-1px);
 }
 
-.episode-list li > div:not(.ep-still) {
-  display: grid;
-  gap: 0.35rem;
+.episode strong {
   min-width: 0;
-  align-content: start;
-}
-
-.episode-list strong {
-  display: block;
+  color: var(--copper);
+  font-weight: 600;
   line-height: 1.35;
 }
 
-.episode-list small,
-.dim {
-  display: block;
-  line-height: 1.4;
+.ep-no {
+  font-weight: 600;
+}
+
+.ep-copy {
+  display: grid;
+  gap: 0.28rem;
+  min-width: 0;
+}
+
+.ep-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.ep-score {
+  flex: 0 0 auto;
+  color: var(--copper);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.episode small {
   color: var(--ink-faint);
   font-size: 0.82rem;
 }
@@ -472,6 +745,7 @@ onMounted(() => {
 }
 
 .ep-still {
+  position: relative;
   width: 100%;
   aspect-ratio: 16 / 9;
   border-radius: 10px;
@@ -480,11 +754,93 @@ onMounted(() => {
   overflow: hidden;
 }
 
-.episode-list p {
-  margin: 0;
+.ep-badge {
+  position: absolute;
+  left: 0.4rem;
+  bottom: 0.4rem;
+  z-index: 2;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  background: rgba(8, 10, 14, 0.78);
+  border: 1px solid rgba(212, 165, 116, 0.55);
+  color: var(--copper);
+  font-size: 0.72rem;
+  line-height: 1.3;
+}
+
+.episode p {
+  margin: 0.15rem 0 0;
   color: var(--ink-muted);
-  line-height: 1.55;
-  font-size: 0.9rem;
+  line-height: 1.5;
+  font-size: 0.88rem;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.video-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.55rem;
+}
+
+.video-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 0.85rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.video-list strong,
+.video-list small {
+  display: block;
+}
+
+.video-list small {
+  margin-top: 0.2rem;
+  color: var(--ink-faint);
+  font-size: 0.8rem;
+}
+
+.video-list a {
+  flex: 0 0 auto;
+  color: var(--copper);
+}
+
+.external-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 0.6rem;
+}
+
+.external-card {
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: inherit;
+  text-decoration: none;
+}
+
+a.external-card:hover {
+  border-color: rgba(212, 165, 116, 0.5);
+}
+
+.external-card small {
+  color: var(--ink-faint);
+}
+
+.external-card strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .file-pick {
@@ -562,58 +918,136 @@ onMounted(() => {
     white-space: nowrap;
   }
 
-  .hero-body {
-    --poster-width: 120px;
-    grid-template-columns: var(--poster-width) minmax(0, 1fr);
-    gap: 0.85rem;
+  .hero {
+    min-height: 0;
+    background-size: cover;
+    background-position: center top;
   }
 
-  .hero-copy {
-    height: var(--poster-height);
-    max-height: var(--poster-height);
+  .hero-body {
+    --poster-width: 112px;
+    grid-template-columns: var(--poster-width) minmax(0, 1fr);
+    gap: 0.85rem;
+    align-items: end;
   }
 
   .hero-copy h1 {
     overflow-wrap: anywhere;
+    font-size: 1.7rem;
   }
 
-  .episode-list li {
-    grid-template-columns: 9.25rem minmax(0, 1fr);
-    column-gap: 0.7rem;
-    row-gap: 0.2rem;
-    align-items: center;
+  .metrics {
+    gap: 0.4rem;
   }
 
-  .episode-list li > div:not(.ep-still) {
-    display: contents;
+  .metric {
+    padding-inline: 0.3rem;
+  }
+
+  .episode {
+    display: flex;
+    align-items: stretch;
+    grid-template-columns: none;
+    gap: 0.65rem;
   }
 
   .ep-still {
-    grid-column: 1;
-    grid-row: 1 / span 2;
-    align-self: start;
+    flex: 0 0 auto;
+    width: auto;
+    min-width: 7.5rem;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    max-width: 48%;
+    align-self: stretch;
   }
 
-  .episode-list strong {
-    grid-column: 2;
-    grid-row: 1;
-    align-self: end;
+  .ep-still :deep(.poster-media-img) {
+    object-fit: contain;
+    object-position: center;
   }
 
-  .episode-list small {
-    grid-column: 2;
-    grid-row: 2;
-    align-self: start;
-  }
-
-  .episode-list p {
-    grid-column: 1 / -1;
-    grid-row: 3;
-    margin-top: 0.35rem;
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
+  .episode p {
     -webkit-line-clamp: 2;
+  }
+}
+
+@media (max-width: 560px) {
+  .hero {
+    min-height: 0;
+    background-image: none;
+  }
+
+  .hero::before {
+    content: '';
+    position: absolute;
+    z-index: 0;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 70vw;
+    background-image: var(--hero-image);
+    background-size: cover;
+    background-position: center 20%;
+    background-repeat: no-repeat;
+    pointer-events: none;
+    -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 48%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 0%, #000 48%, transparent 100%);
+  }
+
+  .hero-shade {
+    bottom: auto;
+    height: 32vw;
+    background: linear-gradient(to bottom, rgba(8, 10, 14, 0.4), transparent);
+  }
+
+  .back {
+    max-width: 100%;
+    margin-bottom: 0;
     overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .hero-body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+    margin-top: 42vw;
+    text-align: center;
+  }
+
+  .hero-poster {
+    width: 104px;
+    height: 156px;
+  }
+
+  .hero-copy {
+    align-items: center;
+    width: 100%;
+    min-height: 0;
+  }
+
+  .hero-copy h1 {
+    font-size: 1.85rem;
+    text-align: center;
+  }
+
+  .season-show {
+    display: block;
+  }
+
+  .metrics {
+    width: 100%;
+  }
+
+  .play-actions {
+    justify-content: center;
+    width: 100%;
+  }
+
+  .play-hint {
+    text-align: center;
   }
 }
 

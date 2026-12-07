@@ -10,6 +10,7 @@ import type {
 } from '../api/types'
 import ArtworkRail from '../components/ArtworkRail.vue'
 import PeopleRail, { type PersonItem } from '../components/PeopleRail.vue'
+import PosterMedia from '../components/PosterMedia.vue'
 import WorkDetailSkeleton from '../components/WorkDetailSkeleton.vue'
 import VideoInfoDialog from '../components/VideoInfoDialog.vue'
 import PlaylistPickerDialog from '../components/PlaylistPickerDialog.vue'
@@ -333,32 +334,45 @@ onUnmounted(() => document.removeEventListener('pointerdown', onDocPointerDown))
       <div class="hero-inner">
         <div class="hero-toolbar">
           <button class="back" type="button" @click="goBack">← 返回 {{ detail.workTitle }} {{ seasonLabel }}</button>
-          <div ref="moreWrap" class="chip-more">
-            <button
-              type="button"
-              class="chip-more-btn"
-              :aria-expanded="moreOpen"
-              aria-haspopup="menu"
-              @click="toggleMore"
-            >
-              更多
-            </button>
-            <div v-if="moreOpen" class="chip-menu" role="menu">
-              <button type="button" role="menuitem" @click="playlistOpen = true; moreOpen = false">
-                添加到播放列表
-              </button>
-              <button v-if="episode.files.length" type="button" role="menuitem" @click="openVideoInfo">视频信息</button>
-            </div>
-          </div>
         </div>
 
         <div class="hero-body">
-          <h1>{{ episodeTitle }}</h1>
-          <p v-if="headerMeta" class="header-meta">{{ headerMeta }}</p>
-          <div v-if="episode.files.length" class="play-actions">
-            <button type="button" class="play-primary" @click="openPlay">
-              {{ resumeFileId ? '继续观看' : '播放' }}
-            </button>
+          <div class="hero-still">
+            <PosterMedia :src="stillUrl" :alt="episodeTitle" fit="contain" size-kind="still" />
+          </div>
+          <div class="hero-copy">
+            <h1>{{ episodeTitle }}</h1>
+            <p v-if="headerMeta" class="header-meta">{{ headerMeta }}</p>
+            <div class="play-actions">
+              <button v-if="episode.files.length" type="button" class="play-primary" @click="openPlay">
+                {{ resumeFileId ? '继续观看' : '播放' }}
+              </button>
+              <div class="icon-actions">
+                <div ref="moreWrap" class="chip-more">
+                  <button
+                    type="button"
+                    class="play-icon"
+                    aria-label="更多"
+                    title="更多"
+                    :aria-expanded="moreOpen"
+                    aria-haspopup="menu"
+                    @click="toggleMore"
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <circle cx="12" cy="5.5" r="1.6" fill="currentColor" />
+                      <circle cx="12" cy="12" r="1.6" fill="currentColor" />
+                      <circle cx="12" cy="18.5" r="1.6" fill="currentColor" />
+                    </svg>
+                  </button>
+                  <div v-if="moreOpen" class="chip-menu" role="menu">
+                    <button type="button" role="menuitem" @click="playlistOpen = true; moreOpen = false">
+                      添加到播放列表
+                    </button>
+                    <button v-if="episode.files.length" type="button" role="menuitem" @click="openVideoInfo">视频信息</button>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -528,19 +542,38 @@ onUnmounted(() => document.removeEventListener('pointerdown', onDocPointerDown))
 }
 
 .hero-body {
+  --still-width: 280px;
   margin-top: auto;
+  display: grid;
+  grid-template-columns: var(--still-width) minmax(0, 1fr);
+  gap: 1.75rem;
+  align-items: end;
+  padding-top: 4rem;
+}
+
+.hero-still {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 12px;
+  border: 1px solid var(--line-strong);
+  box-shadow: var(--shadow);
+  background: var(--bg-soft);
+  overflow: hidden;
+}
+
+.hero-copy {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  text-align: center;
-  padding-top: 18vh;
+  align-items: flex-start;
+  justify-content: flex-end;
+  min-width: 0;
+  text-align: left;
 }
 
 .hero-body h1 {
   margin: 0;
-  max-width: 40rem;
   font-family: var(--font-display);
-  font-size: clamp(1.8rem, 4.5vw, 3rem);
+  font-size: clamp(1.8rem, 4vw, 3rem);
   line-height: 1.08;
   letter-spacing: -0.03em;
 }
@@ -553,7 +586,43 @@ onUnmounted(() => document.removeEventListener('pointerdown', onDocPointerDown))
 }
 
 .hero-body .play-actions {
-  justify-content: center;
+  justify-content: flex-start;
+  align-items: center;
+  width: fit-content;
+  max-width: 100%;
+}
+
+.icon-actions {
+  display: flex;
+  align-items: center;
+}
+
+.play-icon {
+  box-sizing: border-box;
+  width: 2.45rem;
+  height: 2.45rem;
+  flex: 0 0 2.45rem;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--line-strong);
+  background: rgba(10, 12, 16, 0.45);
+  color: var(--ink);
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.play-icon svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  display: block;
+}
+
+.play-icon:hover,
+.play-icon[aria-expanded='true'] {
+  border-color: rgba(212, 165, 116, 0.8);
+  color: var(--ink);
+  background: rgba(212, 165, 116, 0.12);
 }
 
 .chip-more-btn {
@@ -730,11 +799,49 @@ onUnmounted(() => document.removeEventListener('pointerdown', onDocPointerDown))
   }
 
   .hero-body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    grid-template-columns: none;
     padding-top: 34vw;
+    text-align: center;
+  }
+
+  .hero-still {
+    display: none;
+  }
+
+  .hero-copy {
+    align-items: center;
+    width: 100%;
+    text-align: center;
   }
 
   .hero-body h1 {
     font-size: clamp(1.6rem, 7vw, 2.2rem);
+  }
+
+  .hero-body .play-actions {
+    justify-content: center;
+    width: 100%;
+  }
+
+  .icon-actions {
+    position: absolute;
+    top: calc(0.9rem + var(--safe-top));
+    right: 0;
+    z-index: 3;
+  }
+
+  .icon-actions .play-icon {
+    width: 2.2rem;
+    height: 2.2rem;
+    flex-basis: 2.2rem;
+  }
+
+  .chip-menu {
+    left: auto;
+    right: 0;
   }
 }
 </style>

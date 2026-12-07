@@ -143,7 +143,7 @@ class TmdbClient(
         log.info("TMDB 拉取电影详情 开始 id={}", id)
         val started = System.nanoTime()
         return try {
-            val body = get("请求电影详情接口", "/movie/$id", detailQuery())
+            val body = get("请求电影详情接口", "/movie/$id", detailQuery("release_dates"))
             val root = JsonBodies.read("tmdb", body)
             val premiere = Dates.parse(JsonBodies.text(root, "release_date"))
             val originalTitle = firstNonBlank(JsonBodies.text(root, "original_title"), JsonBodies.text(root, "title"))
@@ -291,7 +291,7 @@ class TmdbClient(
         log.info("TMDB 拉取剧集详情 开始 id={} season={}", id, seasonNumber)
         val started = System.nanoTime()
         return try {
-            val body = get("请求剧集详情接口", "/tv/$id", detailQuery())
+            val body = get("请求剧集详情接口", "/tv/$id", detailQuery("content_ratings"))
             val root = JsonBodies.read("tmdb", body)
             val premiere = Dates.parse(JsonBodies.text(root, "first_air_date"))
             val originalTitle = firstNonBlank(JsonBodies.text(root, "original_name"), JsonBodies.text(root, "name"))
@@ -325,8 +325,8 @@ class TmdbClient(
         }
     }
 
-    private fun detailQuery(): Map<String, Any?> = mapOf(
-        "append_to_response" to "credits,external_ids,translations,keywords,videos,images",
+    private fun detailQuery(ratingsAppend: String): Map<String, Any?> = mapOf(
+        "append_to_response" to "credits,external_ids,translations,keywords,videos,images,$ratingsAppend",
         "language" to settings.tmdbLanguage,
     )
 
@@ -371,6 +371,66 @@ class TmdbClient(
             )
             throw ex
         }
+    }
+
+    fun seasonEnrich(seriesId: Long, seasonNumber: Int): TmdbSeasonDetail? = try {
+        val root = getObject(
+            "拉取季补充资料 seriesId=$seriesId season=$seasonNumber",
+            "/tv/$seriesId/season/$seasonNumber",
+            mapOf(
+                "append_to_response" to "aggregate_credits,credits,external_ids,images,videos",
+                "language" to settings.tmdbLanguage,
+            ),
+        )
+        val posters = mutableListOf<CanonicalWork.ArtworkRef>()
+        addArtwork(posters, ArtworkKind.poster, null, image(JsonBodies.text(root, "poster_path")))
+        imageList(JsonBodies.map(root["images"])["posters"], ArtworkKind.poster, posters)
+        TmdbSeasonDetail(
+            seasonCredits(root),
+            posters.distinctBy { it.remoteUrl }.take(24),
+            videos(root),
+            episodeExternalRefs(root),
+        )
+    } catch (ex: ProviderException) {
+        if (ex.status == 404) null else throw ex
+    }
+
+    private fun seasonCredits(root: Map<String, Any?>): List<TmdbSeasonCredit> {
+        val aggregate = JsonBodies.map(root["aggregate_credits"])
+        if (aggregate.isEmpty()) {
+            return episodeCredits(root).map { TmdbSeasonCredit(it, null) }
+        }
+        val credits = mutableListOf<TmdbSeasonCredit>()
+        var order = 0
+        for (person in JsonBodies.maps(aggregate["cast"])) {
+            val roles = JsonBodies.maps(person["roles"])
+            val character = roles.mapNotNull { JsonBodies.text(it, "character")?.trim()?.takeIf { name -> name.isNotEmpty() } }
+                .distinct()
+                .joinToString(" / ")
+                .ifBlank { null }
+            val ref = credit(person, "cast", "actor", character, JsonBodies.integer(person, "order") ?: order) ?: continue
+            credits += TmdbSeasonCredit(ref, JsonBodies.integer(person, "total_episode_count"))
+            order++
+        }
+        val cast = credits.take(80)
+        val crew = mutableListOf<TmdbSeasonCredit>()
+        for (person in JsonBodies.maps(aggregate["crew"])) {
+            val jobs = JsonBodies.maps(person["jobs"])
+            val job = jobs.mapNotNull { JsonBodies.text(it, "job")?.trim()?.takeIf { name -> name.isNotEmpty() } }
+                .distinct()
+                .joinToString(" / ")
+                .ifBlank { null }
+            val ref = credit(
+                person,
+                JsonBodies.text(person, "department") ?: "crew",
+                job ?: "crew",
+                null,
+                order,
+            ) ?: continue
+            crew += TmdbSeasonCredit(ref, JsonBodies.integer(person, "total_episode_count"))
+            order++
+        }
+        return cast + crew.take(40)
     }
 
     private fun season(seriesId: Long, seasonNumber: Int): CanonicalWork.SeasonDetail? = try {
@@ -466,6 +526,7 @@ class TmdbClient(
             keywords(root),
             videos(root),
             creditPersonImages(creditList),
+            contentRatings(root),
         )
     }
 
@@ -503,6 +564,39 @@ class TmdbClient(
             }
         }
         return refs
+    }
+
+    private fun contentRatings(root: Map<String, Any?>): List<CanonicalWork.ContentRating> {
+        val byCountry = linkedMapOf<String, String>()
+        for (item in JsonBodies.maps(JsonBodies.map(root["content_ratings"])["results"])) {
+            val code = JsonBodies.text(item, "iso_3166_1")?.trim()?.uppercase()?.takeIf { it.length == 2 } ?: continue
+            val rating = JsonBodies.text(item, "rating")?.trim()?.takeIf { it.isNotEmpty() } ?: continue
+            byCountry.putIfAbsent(code, rating)
+        }
+        for (country in JsonBodies.maps(JsonBodies.map(root["release_dates"])["results"])) {
+            val code = JsonBodies.text(country, "iso_3166_1")?.trim()?.uppercase()?.takeIf { it.length == 2 } ?: continue
+            if (byCountry.containsKey(code)) continue
+            val rating = pickCertification(JsonBodies.maps(country["release_dates"])) ?: continue
+            byCountry[code] = rating
+        }
+        return byCountry.map { CanonicalWork.ContentRating(it.key, it.value) }
+    }
+
+    private fun pickCertification(dates: List<Map<String, Any?>>): String? {
+        val ranked = dates.mapNotNull { item ->
+            val cert = JsonBodies.text(item, "certification")?.trim()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+            val rank = when (JsonBodies.integer(item, "type")) {
+                3 -> 0
+                2 -> 1
+                4 -> 2
+                5 -> 3
+                1 -> 4
+                6 -> 5
+                else -> 6
+            }
+            rank to cert
+        }
+        return ranked.minByOrNull { it.first }?.second
     }
 
     private fun ratings(root: Map<String, Any?>): List<CanonicalWork.RatingValue> {
