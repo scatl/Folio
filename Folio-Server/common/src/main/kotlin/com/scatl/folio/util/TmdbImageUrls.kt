@@ -17,7 +17,7 @@ object TmdbImageUrls {
         return trimSlash(CANONICAL_BASE) + suffix
     }
 
-    /** 读接口用：已存 URL 按官方前缀 + 尺寸重写 */
+    /** 读接口用：已存 URL 按官方前缀重写。展示尺寸由网页和客户端的本机设置决定。 */
     fun resolve(stored: String?, imageBaseUrl: String = CANONICAL_BASE, size: String? = null): String? {
         if (stored.isNullOrBlank()) return stored
         val path = filePath(stored) ?: return stored

@@ -1,6 +1,7 @@
 import { ref } from 'vue'
-import { getAuthMe, login as loginRequest, logout as logoutRequest, updateAccount } from '../api/client'
+import { getAuthMe, getUserImageSizes, login as loginRequest, logout as logoutRequest, updateAccount } from '../api/client'
 import type { AuthUser } from '../api/types'
+import { applyUserImageSizes, resetUserImageSizes } from '../lib/imageSource'
 import { clearDeviceNameCache, loadDeviceIdentity } from './deviceIdentity'
 
 export const currentUser = ref<AuthUser | null>(null)
@@ -10,19 +11,35 @@ export const sessionEpoch = ref(0)
 
 let inflight: Promise<AuthUser | null> | null = null
 
+async function syncImageSizes() {
+  try {
+    applyUserImageSizes(await getUserImageSizes())
+  } catch {
+    resetUserImageSizes()
+  }
+}
+
+/** 进入图片设置页时重新读取账号尺寸。失败时保留当前值。 */
+export function refreshUserImageSizes() {
+  if (!currentUser.value) return
+  void getUserImageSizes().then(applyUserImageSizes).catch(() => {})
+}
+
 export function clearSession() {
   currentUser.value = null
   inflight = null
   sessionEpoch.value += 1
   clearDeviceNameCache()
+  resetUserImageSizes()
 }
 
 export async function loadSession(): Promise<AuthUser | null> {
   if (currentUser.value) return currentUser.value
   if (!inflight) {
     inflight = getAuthMe()
-      .then((user) => {
+      .then(async (user) => {
         currentUser.value = user
+        if (user) await syncImageSizes()
         return user
       })
       .catch(() => {
@@ -40,6 +57,7 @@ export async function signIn(username: string, password: string): Promise<AuthUs
   const user = await loginRequest(username, password, await loadDeviceIdentity())
   currentUser.value = user
   sessionEpoch.value += 1
+  await syncImageSizes()
   return user
 }
 

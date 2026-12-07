@@ -6,6 +6,7 @@ import {
   deleteUser,
   getSettings,
   getTmdbImageSizes,
+  updateUserImageSizes,
   listAllLoginLogs,
   listLibraries,
   listMyDevices,
@@ -15,8 +16,8 @@ import {
   updateSettings,
   updateUser,
 } from '../api/client'
-import type { AppSettings, AuthDevice, AuthLoginLog, AuthUser, MediaLibrary, TmdbImageSizes } from '../api/types'
-import { changeAccount, currentUser, loadSession, signOut } from '../auth/session'
+import type { AppSettings, AuthDevice, AuthLoginLog, AuthUser, MediaLibrary, TmdbImageSizes, UserImageSizes } from '../api/types'
+import { changeAccount, currentUser, loadSession, refreshUserImageSizes, signOut } from '../auth/session'
 import FolioCheck from '../components/FolioCheck.vue'
 import FolioRadio from '../components/FolioRadio.vue'
 import { confirmDialog } from '../lib/confirm'
@@ -24,16 +25,14 @@ import {
   DEFAULT_CUSTOM_IMAGE_BASE,
   getImageCustomBase,
   getImageSourceMode,
+  applyUserImageSizes,
   localImageSizes,
-  setImageSizePreference,
   setImageSourcePreference,
   type ImageSizeKind,
   type ImageSourceMode,
 } from '../lib/imageSource'
 
 const MASK = '********'
-const DEFAULT_TMDB_IMAGE_BASE_URL = 'https://images.tmdb.org/t/p/original'
-
 const router = useRouter()
 const route = useRoute()
 const fromLibrary = computed(() => route.query.from === 'library')
@@ -95,12 +94,6 @@ const tvdbPin = ref('')
 
 const form = reactive({
   tmdbBaseUrl: '',
-  tmdbImageBaseUrl: '',
-  tmdbPosterSize: 'w500',
-  tmdbBackdropSize: 'w780',
-  tmdbStillSize: 'w300',
-  tmdbProfileSize: 'w185',
-  tmdbLogoSize: 'original',
   tmdbLanguage: '',
   tmdbSearchLanguage: '',
   tmdbRequestsPerSecond: 30,
@@ -167,11 +160,17 @@ function openSizeDialog(field: (typeof imageSizeFields)[number]) {
   void ensureImageSizeOptions()
 }
 
-function pickImageSize(size: string) {
-  if (!sizeDialog.value) return
-  setImageSizePreference(sizeDialog.value.kind, size)
-  sizeDialog.value = null
-  showToast('图片尺寸已更新')
+async function pickImageSize(size: string) {
+  const field = sizeDialog.value
+  if (!field) return
+  const next: UserImageSizes = { ...localImageSizes, [field.kind]: size }
+  try {
+    applyUserImageSizes(await updateUserImageSizes(next))
+    sizeDialog.value = null
+    showToast('图片尺寸已更新')
+  } catch (e) {
+    showToast(e instanceof Error ? e.message : '保存失败')
+  }
 }
 
 function onSizeDialogKey(e: KeyboardEvent) {
@@ -179,7 +178,10 @@ function onSizeDialogKey(e: KeyboardEvent) {
 }
 
 watch(section, (value) => {
-  if (value === 'images') void ensureImageSizeOptions()
+  if (value === 'images') {
+    refreshUserImageSizes()
+    void ensureImageSizeOptions()
+  }
 })
 
 const allNav = [
@@ -357,12 +359,6 @@ const statusText = computed(() => {
 function apply(data: AppSettings) {
   snapshot.value = data
   form.tmdbBaseUrl = data.tmdbBaseUrl
-  form.tmdbImageBaseUrl = data.tmdbImageBaseUrl
-  form.tmdbPosterSize = data.tmdbPosterSize || 'w500'
-  form.tmdbBackdropSize = data.tmdbBackdropSize || 'w780'
-  form.tmdbStillSize = data.tmdbStillSize || 'w300'
-  form.tmdbProfileSize = data.tmdbProfileSize || 'w185'
-  form.tmdbLogoSize = data.tmdbLogoSize || 'original'
   form.tmdbLanguage = data.tmdbLanguage
   form.tmdbSearchLanguage = data.tmdbSearchLanguage
   form.tmdbRequestsPerSecond = data.tmdbRequestsPerSecond
@@ -657,12 +653,6 @@ async function save() {
     const updated = await updateSettings({
       tmdbApiKey: secretPayload(tmdbApiKey.value, !!snapshot.value?.tmdbApiKeyConfigured),
       tmdbBaseUrl: form.tmdbBaseUrl,
-      tmdbImageBaseUrl: DEFAULT_TMDB_IMAGE_BASE_URL,
-      tmdbPosterSize: form.tmdbPosterSize,
-      tmdbBackdropSize: form.tmdbBackdropSize,
-      tmdbStillSize: form.tmdbStillSize,
-      tmdbProfileSize: form.tmdbProfileSize,
-      tmdbLogoSize: form.tmdbLogoSize,
       tmdbLanguage: form.tmdbLanguage,
       tmdbSearchLanguage: form.tmdbSearchLanguage,
       tmdbRequestsPerSecond: Number(form.tmdbRequestsPerSecond),
@@ -1018,7 +1008,7 @@ onMounted(async () => {
           </label>
 
           <h3 class="image-sizes-title">图片尺寸</h3>
-          <p class="lede image-sizes-lede">本机展示偏好，改后立刻生效。</p>
+          <p class="lede image-sizes-lede">保存在当前账号，换设备也会用同一套尺寸。</p>
           <label v-for="field in imageSizeFields" :key="field.kind" class="size-field">
             <span>{{ field.label }}</span>
             <button type="button" class="size-input" @click="openSizeDialog(field)">

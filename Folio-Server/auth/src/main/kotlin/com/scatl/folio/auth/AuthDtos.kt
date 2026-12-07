@@ -46,6 +46,37 @@ data class UpdateUserRequest(
     val libraries: List<LibraryPermissionInput>? = null,
 )
 
+data class UserImageSizesView(
+    val poster: String,
+    val backdrop: String,
+    val still: String,
+    val profile: String,
+    val logo: String,
+) {
+    companion object {
+        fun defaults() = UserImageSizesView(
+            poster = "original",
+            backdrop = "original",
+            still = "original",
+            profile = "original",
+            logo = "original",
+        )
+    }
+}
+
+data class UserImageSizesUpdate(
+    @field:NotBlank(message = "不能为空")
+    val poster: String,
+    @field:NotBlank(message = "不能为空")
+    val backdrop: String,
+    @field:NotBlank(message = "不能为空")
+    val still: String,
+    @field:NotBlank(message = "不能为空")
+    val profile: String,
+    @field:NotBlank(message = "不能为空")
+    val logo: String,
+)
+
 data class AuthUserView(
     val id: Long,
     val username: String,

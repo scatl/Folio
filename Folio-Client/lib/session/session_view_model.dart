@@ -85,6 +85,8 @@ class SessionViewModel extends Notifier<SessionUiState> {
       final user = await _api.get(ApiPath.auth.me, parser: jsonParser(AuthUser.fromJson));
       if (!ref.mounted || !state.signedIn) return;
       _startEvents();
+      await _syncImageSizes();
+      if (!ref.mounted || !state.signedIn) return;
       state = state.copyWith(
         profileReady: true,
         username: user.username,
@@ -125,6 +127,7 @@ class SessionViewModel extends Notifier<SessionUiState> {
       parser: jsonParser(AuthUser.fromJson),
     );
     _api.use(connection);
+    await _syncImageSizes();
     await prefs.setString(_serverKey, connection.baseUrl);
     await prefs.setString(_usernameKey, user.username);
     _startEvents();
@@ -148,6 +151,7 @@ class SessionViewModel extends Notifier<SessionUiState> {
       // 会话失效时仍然清理本地登录态。
     }
     _stopEvents();
+    resetUserImageSizes();
     await _api.clearCookies();
     _profileLoad = null;
     state = state.copyWith(
@@ -159,6 +163,34 @@ class SessionViewModel extends Notifier<SessionUiState> {
       taskBadge: 0,
       reviewTotal: 0,
     );
+  }
+
+  Future<void> _syncImageSizes() async {
+    final applied = await _fetchImageSizes();
+    if (!applied && ref.mounted) resetUserImageSizes();
+  }
+
+  /// 重新读取账号尺寸。失败时保留当前值，返回是否写进了内存。
+  Future<bool> refreshImageSizes() async {
+    if (!state.signedIn) return false;
+    return _fetchImageSizes();
+  }
+
+  Future<bool> _fetchImageSizes() async {
+    try {
+      final sizes = await _api.get(ApiPath.auth.imageSizes, parser: jsonParser(UserImageSizes.fromJson));
+      if (!ref.mounted) return false;
+      applyUserImageSizes(
+        poster: sizes.poster,
+        backdrop: sizes.backdrop,
+        still: sizes.still,
+        profile: sizes.profile,
+        logo: sizes.logo,
+      );
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<void> refreshTaskBadge() async {

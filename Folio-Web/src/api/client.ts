@@ -38,6 +38,7 @@ import type {
   ServerLogList,
   AuthDevice,
   AuthLoginLogPage,
+  UserImageSizes,
 } from './types'
 import { folioDeviceHeaders } from '../auth/deviceIdentity'
 
@@ -595,6 +596,18 @@ export function updateServerRemote(remoteUrl: string | null) {
 
 export function getSettings() {
   return request<AppSettings>('/api/settings')
+}
+
+export function getUserImageSizes() {
+  return request<UserImageSizes>('/api/auth/image-sizes', { cache: 'no-store' })
+}
+
+export function updateUserImageSizes(body: UserImageSizes) {
+  return request<UserImageSizes>('/api/auth/image-sizes', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
 }
 
 export function getTmdbImageSizes() {

@@ -4,7 +4,9 @@ import com.scatl.folio.repository.AppUserRepository
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import jakarta.validation.Valid
+import org.springframework.http.CacheControl
 import org.springframework.http.HttpStatus
+import org.springframework.http.ResponseEntity
 import org.springframework.security.authentication.AuthenticationManager
 import org.springframework.security.authentication.DisabledException
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
@@ -18,6 +20,7 @@ import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
@@ -31,6 +34,7 @@ class AuthController(
     private val securityContextRepository: SecurityContextRepository,
     private val sessionAuthenticationStrategy: SessionAuthenticationStrategy,
     private val authService: AuthService,
+    private val imageSettings: UserImageSettingsService,
     private val devices: DeviceService,
     private val loginLogs: LoginLogService,
     private val users: AppUserRepository,
@@ -94,6 +98,18 @@ class AuthController(
 
     @GetMapping("/me")
     fun me(authentication: Authentication): AuthUserView = authService.viewByUsername(authentication.name)
+
+    @GetMapping("/image-sizes")
+    fun imageSizes(authentication: Authentication): ResponseEntity<UserImageSizesView> =
+        ResponseEntity.ok()
+            .cacheControl(CacheControl.noStore())
+            .body(imageSettings.view(authentication.name))
+
+    @PutMapping("/image-sizes")
+    fun updateImageSizes(
+        authentication: Authentication,
+        @Valid @RequestBody body: UserImageSizesUpdate,
+    ): UserImageSizesView = imageSettings.update(authentication.name, body)
 
     @GetMapping("/posters")
     fun posters(): List<String> = authService.loginPosters()

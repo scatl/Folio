@@ -196,6 +196,44 @@ const facts = computed(() => {
   return rows
 })
 
+const factTip = ref<{ text: string; x: number; y: number } | null>(null)
+const factTipEl = ref<HTMLElement | null>(null)
+
+function placeFactTip(event: MouseEvent) {
+  const el = event.currentTarget as HTMLElement | null
+  if (!el) return
+  moveFactTip(el, event.clientX, event.clientY)
+}
+
+function moveFactTip(el: HTMLElement, clientX: number, clientY: number, retry = true) {
+  const node = el.querySelector('a') ?? el
+  const text = (el.textContent ?? '').trim()
+  if (!text || node.scrollWidth <= node.clientWidth + 1) {
+    factTip.value = null
+    return
+  }
+  const gap = 14
+  let x = clientX + gap
+  let y = clientY + gap
+  const tip = factTipEl.value
+  if (tip && factTip.value) {
+    const width = tip.offsetWidth
+    const height = tip.offsetHeight
+    if (x + width > window.innerWidth - 8) x = Math.max(8, clientX - width - gap)
+    if (y + height > window.innerHeight - 8) y = Math.max(8, clientY - height - gap)
+  }
+  factTip.value = { text, x, y }
+  if (!tip && retry) {
+    void nextTick(() => {
+      if (factTip.value?.text === text) moveFactTip(el, clientX, clientY, false)
+    })
+  }
+}
+
+function hideFactTip() {
+  factTip.value = null
+}
+
 const castItems = computed<PersonItem[]>(() =>
   (work.value?.credits ?? [])
     .filter((c) => isCast(c))
@@ -545,8 +583,6 @@ const contentRatingCards = computed(() =>
     }
   }),
 )
-
-const contentRatingLabel = computed(() => contentRatingCards.value[0]?.rating || null)
 
 const ratingPreviewCount = 12
 const ratingRailEl = ref<HTMLElement | null>(null)
@@ -1164,7 +1200,6 @@ onUnmounted(() => {
             <div class="hero-meta">
             <div class="chips">
               <span v-if="work.year">{{ work.year }}</span>
-              <span v-if="contentRatingLabel">{{ contentRatingLabel }}</span>
               <component
                 :is="ratingHref(row.provider) ? 'a' : 'span'"
                 v-for="row in heroRatings"
@@ -1387,7 +1422,7 @@ onUnmounted(() => {
         <dl class="facts">
           <div v-for="row in facts" :key="row.label" class="fact">
             <dt>{{ row.label }}</dt>
-            <dd>
+            <dd @mouseenter="placeFactTip" @mousemove="placeFactTip" @mouseleave="hideFactTip">
               <a v-if="row.href" :href="row.href" target="_blank" rel="noreferrer">{{ row.value }}</a>
               <template v-else>{{ row.value }}</template>
             </dd>
@@ -1466,31 +1501,36 @@ onUnmounted(() => {
 
       <section v-if="work.ratings.length" class="block">
         <h2>评分</h2>
-        <dl class="facts">
-          <div v-for="r in work.ratings" :key="r.provider" class="fact">
-            <dt>
-              {{ providerTitle(r.provider) }}
-              <template v-if="ratingKind(r.provider) && ratingKind(r.provider) !== providerTitle(r.provider)">
-                · {{ ratingKind(r.provider) }}
-              </template>
-            </dt>
-            <dd>
-              <a
-                v-if="ratingHref(r.provider)"
-                :href="ratingHref(r.provider)!"
-                target="_blank"
-                rel="noreferrer"
-              >
+        <div class="external-grid">
+          <component
+            :is="ratingHref(r.provider) ? 'a' : 'div'"
+            v-for="r in work.ratings"
+            :key="r.provider"
+            class="external-card"
+            :href="ratingHref(r.provider) || undefined"
+            :target="ratingHref(r.provider) ? '_blank' : undefined"
+            :rel="ratingHref(r.provider) ? 'noreferrer' : undefined"
+          >
+            <span class="external-logo">
+              <img
+                v-if="providerLogo(r.provider)"
+                :src="providerLogo(r.provider)!"
+                :alt="providerTitle(r.provider)"
+              />
+              <span v-else>{{ providerTitle(r.provider).slice(0, 1) }}</span>
+            </span>
+            <span class="external-meta">
+              <small>
+                {{ providerTitle(r.provider) }}
+                <template v-if="ratingKind(r.provider)"> · {{ ratingKind(r.provider) }}</template>
+              </small>
+              <strong>
                 {{ formatRating(r) }}
                 <template v-if="r.votes != null">（{{ r.votes.toLocaleString('zh-CN') }} 票）</template>
-              </a>
-              <template v-else>
-                {{ formatRating(r) }}
-                <template v-if="r.votes != null">（{{ r.votes.toLocaleString('zh-CN') }} 票）</template>
-              </template>
-            </dd>
-          </div>
-        </dl>
+              </strong>
+            </span>
+          </component>
+        </div>
       </section>
 
       <section v-if="work.externalIds.length" class="block">
@@ -1621,6 +1661,15 @@ onUnmounted(() => {
       @confirm="onConfirmMatch"
     />
   </div>
+
+  <Teleport to="body">
+    <div
+      v-if="factTip"
+      ref="factTipEl"
+      class="fact-tip"
+      :style="{ left: `${factTip.x}px`, top: `${factTip.y}px` }"
+    >{{ factTip.text }}</div>
+  </Teleport>
 </template>
 
 <style scoped>
@@ -1694,6 +1743,12 @@ onUnmounted(() => {
   background-image: var(--hero-image);
   background-size: cover;
   background-position: center top;
+}
+
+@media (min-width: 900px) {
+  .hero {
+    min-height: min(78vh, 760px);
+  }
 }
 
 .hero-shade {
@@ -2032,32 +2087,57 @@ onUnmounted(() => {
   margin: 0;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 0.85rem 1rem;
+  align-items: start;
+  gap: 0.85rem 3rem;
 }
 
 .fact {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 1rem;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  gap: 0.28rem;
   padding-bottom: 0.7rem;
   border-bottom: 1px solid var(--line);
 }
 
 .fact dt {
-  flex: 0 0 auto;
   font-size: 0.75rem;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--ink-faint);
-  margin-bottom: 0;
 }
 
 .fact dd {
+  width: 100%;
+  min-width: 0;
   margin: 0;
-  margin-left: auto;
-  text-align: right;
   color: var(--ink);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.fact dd a {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.fact-tip {
+  position: fixed;
+  z-index: 80;
+  max-width: min(22rem, calc(100vw - 1rem));
+  padding: 0.45rem 0.7rem;
+  border-radius: 10px;
+  background: var(--bg-panel);
+  border: 1px solid var(--line-strong);
+  box-shadow: var(--shadow);
+  color: var(--ink);
+  font-size: 0.9rem;
+  line-height: 1.45;
+  pointer-events: none;
   word-break: break-word;
 }
 
@@ -2674,6 +2754,26 @@ a.external-card:hover {
 
   .facts {
     grid-template-columns: 1fr;
+    column-gap: 1rem;
+  }
+
+  .fact {
+    flex-direction: row;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
+  .fact dd,
+  .fact dd a {
+    width: auto;
+    max-width: 100%;
+    margin-left: auto;
+    overflow: visible;
+    white-space: normal;
+    text-overflow: unset;
+    text-align: right;
+    word-break: break-word;
   }
 
   .mate-grid,

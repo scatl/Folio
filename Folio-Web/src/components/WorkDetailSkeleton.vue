@@ -64,6 +64,12 @@
   background-color: transparent;
 }
 
+@media (min-width: 900px) {
+  .hero {
+    min-height: min(78vh, 760px);
+  }
+}
+
 .hero-shade {
   position: absolute;
   inset: 0;
@@ -186,7 +192,7 @@
 .facts {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 0.85rem 1rem;
+  gap: 0.85rem 3rem;
 }
 
 .fact {
