@@ -2,6 +2,7 @@ package com.scatl.folio.library
 
 import com.scatl.folio.catalog.CatalogService
 import com.scatl.folio.settings.FolioSettings
+import com.scatl.folio.settings.ScrapeLanguages
 import com.scatl.folio.catalog.SavedRef
 import com.scatl.folio.parse.FilenameParser
 import com.scatl.folio.parse.ParsedName
@@ -478,24 +479,26 @@ open class FilenameScrapeService(
     private fun withLocalizedScore(current: Selection?, parsed: ParsedName, year: Int?, series: Boolean): Selection? {
         val settings = appSettings.current()
         val title = parsed.title?.trim().orEmpty()
+        val language = settings.tmdbLanguage
         if (
             title.isEmpty() ||
             !TitleScore.needsLocalizedSearch(title) ||
-            settings.tmdbLanguage.equals(settings.tmdbSearchLanguage, ignoreCase = true) ||
+            language.isNullOrBlank() ||
+            language.equals(ScrapeLanguages.SEARCH, ignoreCase = true) ||
             (current != null && current.autoAcceptable(settings.matchAutoThreshold))
         ) {
             return current
         }
         val hits = if (series) {
-            tmdb.searchSeries(title, year, settings.tmdbLanguage)
+            tmdb.searchSeries(title, year, language)
         } else {
-            tmdb.searchMovies(title, year, settings.tmdbLanguage)
+            tmdb.searchMovies(title, year, language)
         }
         val localized = score(hits, parsed) ?: return current
         if (!preferLocalized(current, localized)) return current
         log.info(
             "界面语言补搜命中 language={} kind={} tmdbId={} title={} score={} ambiguous={}",
-            settings.tmdbLanguage,
+            language,
             if (series) "series" else "movie",
             localized.hit.id,
             localized.hit.title ?: localized.hit.originalTitle,

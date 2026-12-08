@@ -8,6 +8,7 @@ import 'package:folio/http/scrape_events.dart';
 import 'package:folio/session/device_identity.dart';
 import 'package:folio/session/session_ui_state.dart';
 import 'package:folio/util/image_source.dart';
+import 'package:folio/util/scrape_language.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -87,12 +88,15 @@ class SessionViewModel extends Notifier<SessionUiState> {
       _startEvents();
       await _syncImageSizes();
       if (!ref.mounted || !state.signedIn) return;
+      activeScrapeLanguage = user.scrapeLanguage;
       state = state.copyWith(
         profileReady: true,
         username: user.username,
         userId: user.id,
         role: user.role,
         libraries: user.libraries,
+        scrapeLanguage: user.scrapeLanguage ?? '',
+        setupComplete: user.scrapeLanguage != null && user.scrapeLanguage!.isNotEmpty,
       );
       if (state.isAdmin) unawaited(refreshTaskBadge());
     } on ApiFailure catch (failure) {
@@ -131,6 +135,7 @@ class SessionViewModel extends Notifier<SessionUiState> {
     await prefs.setString(_serverKey, connection.baseUrl);
     await prefs.setString(_usernameKey, user.username);
     _startEvents();
+    activeScrapeLanguage = user.scrapeLanguage;
     state = state.copyWith(
       signedIn: true,
       profileReady: true,
@@ -139,9 +144,16 @@ class SessionViewModel extends Notifier<SessionUiState> {
       userId: user.id,
       role: user.role,
       libraries: user.libraries,
+      scrapeLanguage: user.scrapeLanguage ?? '',
+      setupComplete: user.scrapeLanguage != null && user.scrapeLanguage!.isNotEmpty,
       bootstrapping: false,
     );
     if (state.isAdmin) unawaited(refreshTaskBadge());
+  }
+
+  void finishSetup(String language) {
+    activeScrapeLanguage = language;
+    state = state.copyWith(scrapeLanguage: language, setupComplete: true);
   }
 
   Future<void> signOut() async {
@@ -151,6 +163,7 @@ class SessionViewModel extends Notifier<SessionUiState> {
       // 会话失效时仍然清理本地登录态。
     }
     _stopEvents();
+    activeScrapeLanguage = null;
     resetUserImageSizes();
     await _api.clearCookies();
     _profileLoad = null;
@@ -160,6 +173,8 @@ class SessionViewModel extends Notifier<SessionUiState> {
       userId: 0,
       role: 'USER',
       libraries: const [],
+      scrapeLanguage: '',
+      setupComplete: false,
       taskBadge: 0,
       reviewTotal: 0,
     );

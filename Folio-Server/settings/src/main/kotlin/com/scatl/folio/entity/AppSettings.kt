@@ -18,11 +18,8 @@ open class AppSettings {
     @Column(name = "tmdb_base_url", nullable = false, length = 512)
     open var tmdbBaseUrl: String = "https://api.tmdb.org/3"
 
-    @Column(name = "tmdb_language", nullable = false, length = 32)
-    open var tmdbLanguage: String = "zh-CN"
-
-    @Column(name = "tmdb_search_language", nullable = false, length = 32)
-    open var tmdbSearchLanguage: String = "en-US"
+    @Column(name = "tmdb_language", length = 32)
+    open var tmdbLanguage: String? = null
 
     @Column(name = "tmdb_requests_per_second", nullable = false)
     open var tmdbRequestsPerSecond: Double = 30.0

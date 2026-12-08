@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getLoginPosters } from '../api/client'
 import { signIn } from '../auth/session'
+import FolioFlowLight from '../components/FolioFlowLight.vue'
 import { displayImageUrl } from '../lib/imageSource'
 
 const ROW_COUNT = 5
@@ -19,6 +20,7 @@ const error = ref<string | null>(null)
 const posterUrls = ref<string[]>([])
 
 const canSubmit = computed(() => username.value.trim().length > 0 && password.value.length > 0 && !submitting.value)
+const hasPosters = computed(() => posterUrls.value.length > 0)
 
 const rows = computed(() => {
   const urls = posterUrls.value
@@ -77,7 +79,8 @@ async function submit() {
 <template>
   <div class="login">
     <div class="stage" aria-hidden="true">
-      <div class="wall">
+      <FolioFlowLight v-if="!hasPosters" />
+      <div v-else class="wall">
         <div
           v-for="row in rows"
           :key="row.key"
@@ -97,7 +100,7 @@ async function submit() {
           </div>
         </div>
       </div>
-      <div class="veil" />
+      <div v-if="hasPosters" class="veil" />
     </div>
 
     <main class="panel">
@@ -155,6 +158,7 @@ async function submit() {
   inset: 0;
   pointer-events: none;
   overflow: hidden;
+  background: #080a0e;
 }
 
 .wall {

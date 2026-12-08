@@ -6,7 +6,7 @@ package com.scatl.folio.util
 object TmdbImageUrls {
     /**
      * 国内部分线路对 `image.tmdb.org` 握手会被掐，`images.tmdb.org`（BunnyCDN）通常可达。
-     * 入库 / 读接口统一用复数域名；旧数据里的 image.tmdb.org 仍可由 [filePath] 识别。
+     * 入库 / 读接口统一用复数域名，[filePath] 从 `/t/p/` 取出文件路径。
      */
     const val CANONICAL_BASE = "https://images.tmdb.org/t/p/original"
 

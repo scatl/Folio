@@ -3,8 +3,7 @@ package com.scatl.folio.settings
 data class RuntimeSettings(
     val tmdbApiKey: String,
     val tmdbBaseUrl: String,
-    val tmdbLanguage: String,
-    val tmdbSearchLanguage: String,
+    val tmdbLanguage: String?,
     val tmdbRequestsPerSecond: Double,
     val omdbApiKey: String,
     val omdbBaseUrl: String,
@@ -25,6 +24,8 @@ data class RuntimeSettings(
     val playbackCompleteRemainingSeconds: Int,
 ) {
     fun tmdbConfigured(): Boolean = tmdbApiKey.isNotBlank()
+
+    fun scrapeReady(): Boolean = tmdbConfigured() && !tmdbLanguage.isNullOrBlank()
 
     fun omdbConfigured(): Boolean = omdbApiKey.isNotBlank()
 

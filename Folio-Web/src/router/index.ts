@@ -5,6 +5,7 @@ import PosterWallView from '../views/PosterWallView.vue'
 import ScrapeTasksView from '../views/ScrapeTasksView.vue'
 import LogsView from '../views/LogsView.vue'
 import SettingsView from '../views/SettingsView.vue'
+import SetupView from '../views/SetupView.vue'
 import CollectionDetailView from '../views/CollectionDetailView.vue'
 import EpisodeDetailView from '../views/EpisodeDetailView.vue'
 import PersonDetailView from '../views/PersonDetailView.vue'
@@ -26,6 +27,11 @@ const router = createRouter({
       path: '/',
       name: 'wall',
       component: PosterWallView,
+    },
+    {
+      path: '/setup',
+      name: 'setup',
+      component: SetupView,
     },
     {
       path: '/tasks',
@@ -118,6 +124,12 @@ router.beforeEach(async (to) => {
   }
   if (!session) {
     return { name: 'login', query: { redirect: to.fullPath } }
+  }
+  if (!session.scrapeLanguage) {
+    return to.name === 'setup' ? true : { name: 'setup' }
+  }
+  if (to.name === 'setup') {
+    return { name: 'wall' }
   }
   if (to.meta.admin && session.role !== 'ADMIN') {
     return { name: 'wall' }

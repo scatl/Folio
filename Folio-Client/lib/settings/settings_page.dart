@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:folio/settings/settings_ui_state.dart';
 import 'package:folio/settings/settings_view_model.dart';
 import 'package:folio/theme/folio_theme.dart';
+import 'package:folio/util/scrape_language.dart';
+import 'package:folio/widget/dialog/select_dialog.dart';
 import 'package:folio/widget/folio_widgets.dart';
 import 'package:go_router/go_router.dart';
 
@@ -26,7 +28,7 @@ class SettingsSectionPage extends ConsumerWidget {
     final fromLibrary = GoRouterState.of(context).uri.queryParameters['from'] == 'library';
     final title = titles[section] ?? '设置';
     final fields = switch (section) {
-      'source' => _source(ui, vm, fromLibrary),
+      'source' => _source(context, ui, vm, fromLibrary),
       'playback' => _playback(vm),
       'match' => _match(ui, vm),
       'worker' => _worker(vm),
@@ -92,7 +94,22 @@ class SettingsSectionPage extends ConsumerWidget {
     messenger.showSnackBar(SnackBar(content: Text(message)));
   }
 
-  List<Widget> _source(SettingsUiState ui, SettingsViewModel vm, bool fromLibrary) => [
+  Future<void> _pickLanguage(BuildContext context, SettingsUiState ui, SettingsViewModel vm) async {
+    if (!ui.languageEditable || ui.saving) return;
+    final selected = await FolioSelectDialog.show<String>(
+      context,
+      title: '影库语言',
+      hint: '库里还没有作品时可修改。海报墙和详情页会按这个语言显示。',
+      selected: ui.tmdbLanguage,
+      options: [
+        for (final item in scrapeLanguageChoices) FolioSelectOption(value: item.$1, label: item.$2),
+      ],
+    );
+    if (selected == null) return;
+    vm.setTmdbLanguage(selected);
+  }
+
+  List<Widget> _source(BuildContext context, SettingsUiState ui, SettingsViewModel vm, bool fromLibrary) => [
         if (ui.snapshot != null && !ui.snapshot!.tmdbApiKeyConfigured) ...[
           Text(
             fromLibrary
@@ -115,10 +132,40 @@ class SettingsSectionPage extends ConsumerWidget {
           decoration: const InputDecoration(hintText: '必填，唯一匹配来源'),
           onTap: () => vm.selectMask(vm.tmdbKey),
         ),
-        _label('详情语言'),
-        TextField(controller: vm.fields['tmdbLanguage']),
-        _label('搜索语言'),
-        TextField(controller: vm.fields['tmdbSearchLanguage']),
+        _label('影库语言'),
+        if (ui.languageEditable)
+          Material(
+            color: Colors.transparent,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: ui.saving ? null : () => _pickLanguage(context, ui, vm),
+              child: InputDecorator(
+                decoration: const InputDecoration(
+                  isDense: true,
+                  suffixIcon: Icon(Icons.chevron_right, color: FolioColors.inkFaint),
+                ),
+                child: Text(
+                  scrapeLanguageLabel(ui.tmdbLanguage),
+                  style: const TextStyle(color: FolioColors.ink, fontSize: 16, height: 1.25),
+                ),
+              ),
+            ),
+          )
+        else
+          InputDecorator(
+            decoration: const InputDecoration(),
+            child: Text(
+              scrapeLanguageLabel(ui.snapshot?.tmdbLanguage),
+              style: const TextStyle(color: FolioColors.ink, fontSize: 16, height: 1.25),
+            ),
+          ),
+        const SizedBox(height: 4),
+        Text(
+          ui.languageEditable
+              ? '库里还没有作品时可修改。海报墙和详情页会按这个语言显示。'
+              : '库里已有作品或正在刮削时不能修改。海报墙和详情页会按这个语言显示。',
+          style: const TextStyle(color: FolioColors.inkMuted, height: 1.4),
+        ),
         _label('OMDb API Key'),
         TextField(
           controller: vm.omdbKey,

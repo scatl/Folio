@@ -2,6 +2,7 @@ abstract final class RouterPath {
   static const splash = '/splash';
   static const login = '/login';
   static const home = '/';
+  static const setup = '/setup';
   static const settings = '/settings';
   static const logs = '/logs';
   static const tasks = '/tasks';

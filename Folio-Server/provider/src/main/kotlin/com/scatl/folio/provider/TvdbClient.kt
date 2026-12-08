@@ -5,6 +5,7 @@ import com.scatl.folio.catalog.ExternalProvider
 import com.scatl.folio.parse.TitleScore
 import com.scatl.folio.settings.AppSettingsChangedEvent
 import com.scatl.folio.settings.FolioSettings
+import com.scatl.folio.settings.ScrapeLanguages
 import org.slf4j.LoggerFactory
 import org.springframework.context.event.EventListener
 import org.springframework.stereotype.Component
@@ -63,17 +64,11 @@ class TvdbClient(
             val resource = (if (kind == "movie") "movies/" else "series/") + best.id
             val body = authorizedGet("补充拉取扩展详情 id=${best.id}", "/$resource/extended", emptyMap())
             val data = dataObject(body)
-            val translations = mutableListOf<CanonicalWork.Translation>()
-            addTranslation(translations, "en-US", JsonBodies.text(data, "name"), JsonBodies.text(data, "overview"))
-            val chinese = translation(resource)
-            if (chinese.isNotEmpty()) {
-                addTranslation(
-                    translations,
-                    "zh-CN",
-                    firstNonBlank(JsonBodies.text(chinese, "name"), JsonBodies.text(chinese, "title")),
-                    JsonBodies.text(chinese, "overview"),
-                )
-            }
+            val translations = lockedTranslations(
+                resource,
+                JsonBodies.text(data, "name"),
+                JsonBodies.text(data, "overview"),
+            )
             val externalIds = mutableListOf(CanonicalWork.ExternalRef(ExternalProvider.tvdb, best.id))
             for (remote in JsonBodies.maps(firstList(data, "remoteIds", "remote_ids"))) {
                 val source = firstNonBlank(JsonBodies.text(remote, "sourceName"), JsonBodies.text(remote, "source"))
@@ -113,17 +108,7 @@ class TvdbClient(
             val data = dataObject(body)
             val premiere = Dates.parse(firstNonBlank(JsonBodies.text(data, "firstAired"), JsonBodies.text(data, "first_aired")))
             val originalTitleValue = firstNonBlank(JsonBodies.text(data, "name"), JsonBodies.text(data, "title"))
-            val translations = mutableListOf<CanonicalWork.Translation>()
-            addTranslation(translations, "en-US", originalTitleValue, JsonBodies.text(data, "overview"))
-            val chinese = translation(resource)
-            if (chinese.isNotEmpty()) {
-                addTranslation(
-                    translations,
-                    "zh-CN",
-                    firstNonBlank(JsonBodies.text(chinese, "name"), JsonBodies.text(chinese, "title")),
-                    JsonBodies.text(chinese, "overview"),
-                )
-            }
+            val translations = lockedTranslations(resource, originalTitleValue, JsonBodies.text(data, "overview"))
             val seasons = seasonShells(data)
             val fetched = if (kind == "series") seasonDetails(best.id, seasons.map { it.seasonNumber }, seasonNumber) else emptyList()
             val credits = credits(data)
@@ -211,8 +196,27 @@ class TvdbClient(
         return best
     }
 
-    private fun translation(resource: String): Map<String, Any?> = try {
-        dataObject(authorizedGet("拉取中文翻译 resource=$resource", "/$resource/translations/zho", emptyMap()))
+    private fun lockedTranslations(resource: String, fallbackTitle: String?, fallbackOverview: String?): MutableList<CanonicalWork.Translation> {
+        val locale = settings.tmdbLanguage?.takeIf { it.isNotBlank() } ?: return mutableListOf()
+        val translations = mutableListOf<CanonicalWork.Translation>()
+        if (locale.equals(ScrapeLanguages.SEARCH, ignoreCase = true)) {
+            addTranslation(translations, locale, fallbackTitle, fallbackOverview)
+            return translations
+        }
+        val remote = translation(resource, ScrapeLanguages.tvdbCode(locale))
+        if (remote.isNotEmpty()) {
+            addTranslation(
+                translations,
+                locale,
+                firstNonBlank(JsonBodies.text(remote, "name"), JsonBodies.text(remote, "title")),
+                JsonBodies.text(remote, "overview"),
+            )
+        }
+        return translations
+    }
+
+    private fun translation(resource: String, code: String): Map<String, Any?> = try {
+        dataObject(authorizedGet("拉取翻译 resource=$resource language=$code", "/$resource/translations/$code", emptyMap()))
     } catch (ex: ProviderException) {
         if (ex.status == 404) emptyMap() else throw ex
     }
@@ -442,7 +446,7 @@ class TvdbClient(
             CanonicalWork.ArtworkRef(
                 ExternalProvider.tvdb,
                 kind,
-                if (language.equals("zho", ignoreCase = true)) "zh-CN" else language,
+                ScrapeLanguages.artworkLanguage(language),
                 url,
             )
         }.distinctBy { it.kind to it.remoteUrl }
@@ -507,7 +511,7 @@ class TvdbClient(
             val kind = artworkKind(item["type"]) ?: continue
             if ((kind == ArtworkKind.poster && poster) || (kind == ArtworkKind.backdrop && backdrop)) continue
             val language = JsonBodies.text(item, "language")
-            artworks += SeriesEnrichment.artwork(kind, if (language.equals("zho", ignoreCase = true)) "zh-CN" else language, url)
+            artworks += SeriesEnrichment.artwork(kind, ScrapeLanguages.artworkLanguage(language), url)
             poster = poster || kind == ArtworkKind.poster
             backdrop = backdrop || kind == ArtworkKind.backdrop
         }
@@ -626,9 +630,11 @@ class TvdbClient(
 
     private fun translatedName(translations: Any?): String? {
         val raw = translations as? Map<*, *> ?: return null
-        val chinese = raw["zho"] ?: raw["zh"] ?: return null
-        val text = chinese.toString().trim()
-        return if (text.isEmpty() || text == "null") null else text
+        val locale = settings.tmdbLanguage
+        val code = if (locale.isNullOrBlank()) null else ScrapeLanguages.tvdbCode(locale)
+        val preferred = if (code == null) null else raw[code]
+        val text = (preferred ?: raw["eng"] ?: raw["en"])?.toString()?.trim()
+        return if (text.isNullOrEmpty() || text == "null") null else text
     }
 
     private fun artworkKind(type: Any?): ArtworkKind? = when (type) {

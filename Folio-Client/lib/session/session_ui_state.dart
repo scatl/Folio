@@ -9,6 +9,8 @@ class SessionUiState {
     this.userId = 0,
     this.role = 'USER',
     this.libraries = const [],
+    this.scrapeLanguage = '',
+    this.setupComplete = false,
     this.profileReady = false,
     this.taskBadge = 0,
     this.reviewTotal = 0,
@@ -24,6 +26,8 @@ class SessionUiState {
   final int userId;
   final String role;
   final List<LibraryPermission> libraries;
+  final String scrapeLanguage;
+  final bool setupComplete;
 
   /// 登录响应或首页的 auth/me 已经写入角色和资料库权限。
   final bool profileReady;
@@ -45,6 +49,8 @@ class SessionUiState {
     int? userId,
     String? role,
     List<LibraryPermission>? libraries,
+    String? scrapeLanguage,
+    bool? setupComplete,
     bool? profileReady,
     int? taskBadge,
     int? reviewTotal,
@@ -60,6 +66,8 @@ class SessionUiState {
       userId: userId ?? this.userId,
       role: role ?? this.role,
       libraries: libraries ?? this.libraries,
+      scrapeLanguage: scrapeLanguage ?? this.scrapeLanguage,
+      setupComplete: setupComplete ?? this.setupComplete,
       profileReady: profileReady ?? this.profileReady,
       taskBadge: taskBadge ?? this.taskBadge,
       reviewTotal: reviewTotal ?? this.reviewTotal,

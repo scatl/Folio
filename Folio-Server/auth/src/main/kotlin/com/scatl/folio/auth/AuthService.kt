@@ -3,6 +3,7 @@ package com.scatl.folio.auth
 import com.scatl.folio.catalog.ArtworkKind
 import com.scatl.folio.catalog.OwnerType
 import com.scatl.folio.entity.AppUser
+import com.scatl.folio.settings.FolioSettings
 import com.scatl.folio.entity.LibraryAccess
 import com.scatl.folio.entity.UserLibraryPermission
 import com.scatl.folio.entity.UserLibraryPermissionId
@@ -27,6 +28,7 @@ open class AuthService(
     private val sessions: UserSessionService,
     private val libraryPermissions: UserLibraryPermissionRepository,
     private val entityManager: EntityManager,
+    private val appSettings: FolioSettings,
 ) {
     @Transactional
     open fun ensureDefaultUser() {
@@ -198,6 +200,7 @@ open class AuthService(
                 .sortedBy { it.id.libraryId }
                 .map { LibraryPermissionView(it.id.libraryId, it.access.name) }
         },
+        scrapeLanguage = appSettings.current().tmdbLanguage,
     )
 
     private fun replaceLibraries(userId: Long, role: UserRole, inputs: List<LibraryPermissionInput>) {

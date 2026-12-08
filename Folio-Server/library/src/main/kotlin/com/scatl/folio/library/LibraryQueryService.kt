@@ -1,6 +1,8 @@
 package com.scatl.folio.library
 
 import com.scatl.folio.auth.LibraryAccessService
+import com.scatl.folio.settings.FolioSettings
+import com.scatl.folio.settings.ScrapeLanguages
 import com.scatl.folio.util.DisplayLabels
 import com.scatl.folio.util.ProviderLogos
 import com.scatl.folio.util.TmdbImageUrls
@@ -118,6 +120,7 @@ open class LibraryQueryService(
     private val jsonMapper: JsonMapper,
     private val libraryAccess: LibraryAccessService,
     private val browse: WorkBrowse,
+    private val appSettings: FolioSettings,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -766,10 +769,8 @@ open class LibraryQueryService(
             val localeTranslations = translationMap[id].orEmpty()
             val preferred = pickTranslation(localeTranslations)
             val arts = artworkMap[id].orEmpty()
-            val poster = arts.firstOrNull { it.kind == ArtworkKind.poster && it.locale.equals("zh-CN", ignoreCase = true) }
-                ?: arts.firstOrNull { it.kind == ArtworkKind.poster }
-            val backdrop = arts.firstOrNull { it.kind == ArtworkKind.backdrop && it.locale.equals("zh-CN", ignoreCase = true) }
-                ?: arts.firstOrNull { it.kind == ArtworkKind.backdrop }
+            val poster = pickArtwork(arts, ArtworkKind.poster)
+            val backdrop = pickArtwork(arts, ArtworkKind.backdrop)
             val rating = ratingMap[id].orEmpty().maxByOrNull { it.votes ?: 0 }
             WorkCard(
                 id,
@@ -1173,8 +1174,19 @@ open class LibraryQueryService(
     private fun translationViews(workId: Long) = translations.findByWorkIdOrderByLocaleAsc(workId)
         .map { TranslationView(it.locale, it.title, it.overview, it.tagline) }
 
-    private fun pickTranslation(rows: List<WorkTranslation>) =
-        rows.firstOrNull { it.locale.equals("zh-CN", ignoreCase = true) }
+    private fun pickTranslation(rows: List<WorkTranslation>): WorkTranslation? {
+        val locale = appSettings.current().tmdbLanguage
+        if (locale.isNullOrBlank()) return null
+        return rows.firstOrNull { it.locale.equals(locale, ignoreCase = true) }
+    }
+
+    private fun pickArtwork(arts: List<Artwork>, kind: ArtworkKind): Artwork? {
+        val code = ScrapeLanguages.artworkCode(appSettings.current().tmdbLanguage)
+        val ofKind = arts.filter { it.kind == kind }
+        return ofKind.firstOrNull { code != null && it.locale.equals(code, ignoreCase = true) }
+            ?: ofKind.firstOrNull { it.locale.isNullOrBlank() }
+            ?: ofKind.firstOrNull()
+    }
 
     private fun artworkViews(ownerType: OwnerType, ownerId: Long) =
         artworkViews(artworks.findByOwnerTypeAndOwnerIdOrderByIdAsc(ownerType, ownerId))
@@ -1294,8 +1306,10 @@ open class LibraryQueryService(
         return ParsedSearch(raw, text, year)
     }
 
-    private fun tmdbMovieGenreNames(ids: List<Int>): List<String> =
-        ids.mapNotNull { TMDB_MOVIE_GENRES[it] }.distinct()
+    private fun tmdbMovieGenreNames(ids: List<Int>): List<String> {
+        if (!appSettings.current().tmdbLanguage.equals("zh-CN", ignoreCase = true)) return emptyList()
+        return ids.mapNotNull { TMDB_MOVIE_GENRES[it] }.distinct()
+    }
 
     private data class ParsedSearch(val raw: String?, val text: String?, val year: Int?)
 

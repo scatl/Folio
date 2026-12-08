@@ -1,6 +1,7 @@
 package com.scatl.folio.library
 
 import com.scatl.folio.auth.LibraryAccessService
+import com.scatl.folio.settings.FolioSettings
 import com.scatl.folio.catalog.WorkKind
 import com.scatl.folio.dto.BrowseEntry
 import com.scatl.folio.dto.BrowseResult
@@ -35,9 +36,16 @@ open class MediaLibraryService(
     private val events: ScrapeEventPublisher,
     private val entityManager: EntityManager,
     private val libraryAccess: LibraryAccessService,
+    private val appSettings: FolioSettings,
     transactionManager: PlatformTransactionManager,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
+
+    private fun requireScrapeReady() {
+        if (!appSettings.current().scrapeReady()) {
+            throw ResponseStatusException(HttpStatus.CONFLICT, "请先完成初始设置")
+        }
+    }
     private val tx = TransactionTemplate(transactionManager)
     @Transactional(readOnly = true)
     open fun workCounts(): Map<Long, Long> =
@@ -108,6 +116,7 @@ open class MediaLibraryService(
     }
 
     open fun create(name: String?, kind: WorkKind, rootPath: String): MediaLibraryDetail {
+        requireScrapeReady()
         val root = resolveAllowedDirectory(rootPath)
         val displayPath = toDisplayPath(root)
         val library = tx.execute {

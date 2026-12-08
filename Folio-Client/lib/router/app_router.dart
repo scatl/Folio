@@ -3,6 +3,7 @@ import 'package:folio/login/login_page.dart';
 import 'package:folio/logs/logs_page.dart';
 import 'package:folio/router/router_path.dart';
 import 'package:folio/session/session_view_model.dart';
+import 'package:folio/setup/setup_page.dart';
 import 'package:folio/settings/account_security_hub_page.dart';
 import 'package:folio/settings/account_settings_page.dart';
 import 'package:folio/settings/devices_page.dart';
@@ -40,7 +41,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       if (!session.signedIn) {
         return location == RouterPath.login ? null : RouterPath.login;
       }
+      if (session.profileReady && !session.setupComplete) {
+        return location == RouterPath.setup ? null : RouterPath.setup;
+      }
       if (location == RouterPath.login || location == RouterPath.splash) {
+        return RouterPath.home;
+      }
+      if (session.profileReady && session.setupComplete && location == RouterPath.setup) {
         return RouterPath.home;
       }
       // 首页的 auth/me 还没回来时先按普通用户，不要因此把深链踢走。
@@ -68,6 +75,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: RouterPath.login,
         builder: (context, state) => const LoginPage(),
+      ),
+      GoRoute(
+        path: RouterPath.setup,
+        builder: (context, state) => const SetupPage(),
       ),
       GoRoute(
         path: RouterPath.home,

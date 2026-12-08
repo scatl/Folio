@@ -16,6 +16,8 @@ class SpaForwardController {
             "/tasks/",
             "/settings",
             "/settings/",
+            "/setup",
+            "/setup/",
             "/logs",
             "/logs/",
             "/review",

@@ -19,7 +19,7 @@ class TmdbImageUrlsTest {
 
     @Test
     fun rewritesOfficialCdnWithNewBase() {
-        val stored = "https://image.tmdb.org/t/p/original/abc123.jpg"
+        val stored = "https://images.tmdb.org/t/p/original/abc123.jpg"
         val resolved = TmdbImageUrls.resolve(stored, "https://cdn.example.com/t/p/original")
         assertEquals("https://cdn.example.com/t/p/original/abc123.jpg", resolved)
     }
@@ -39,7 +39,6 @@ class TmdbImageUrlsTest {
 
     @Test
     fun extractsRelativeFilePath() {
-        assertEquals("/abc123.jpg", TmdbImageUrls.filePath("https://image.tmdb.org/t/p/w500/abc123.jpg"))
         assertEquals("/abc123.jpg", TmdbImageUrls.filePath("https://images.tmdb.org/t/p/w500/abc123.jpg"))
         assertEquals("/abc123.jpg", TmdbImageUrls.filePath("/abc123.jpg"))
         assertNull(TmdbImageUrls.filePath("https://example.com/foo.jpg"))

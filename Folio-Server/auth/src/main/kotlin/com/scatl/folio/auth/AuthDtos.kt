@@ -83,4 +83,5 @@ data class AuthUserView(
     val role: String,
     val disabled: Boolean,
     val libraries: List<LibraryPermissionView> = emptyList(),
+    val scrapeLanguage: String? = null,
 )
