@@ -5,6 +5,7 @@ class SettingsUiState {
     this.loading = true,
     this.saving = false,
     this.watchEnabled = true,
+    this.tmdbLanguage = 'zh-CN',
     this.section = 'source',
     this.error,
     this.snapshot,
@@ -15,16 +16,20 @@ class SettingsUiState {
   final bool loading;
   final bool saving;
   final bool watchEnabled;
+  final String tmdbLanguage;
   final String section;
   final String? error;
   final AppSettings? snapshot;
   final TmdbImageSizes? imageSizes;
   final bool imageSizesLoading;
 
+  bool get languageEditable => snapshot?.tmdbLanguageEditable == true;
+
   SettingsUiState copyWith({
     bool? loading,
     bool? saving,
     bool? watchEnabled,
+    String? tmdbLanguage,
     String? section,
     Object? error = _keep,
     Object? snapshot = _keep,
@@ -35,6 +40,7 @@ class SettingsUiState {
       loading: loading ?? this.loading,
       saving: saving ?? this.saving,
       watchEnabled: watchEnabled ?? this.watchEnabled,
+      tmdbLanguage: tmdbLanguage ?? this.tmdbLanguage,
       section: section ?? this.section,
       error: error == _keep ? this.error : error as String?,
       snapshot: snapshot == _keep ? this.snapshot : snapshot as AppSettings?,

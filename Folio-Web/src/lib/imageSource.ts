@@ -23,12 +23,9 @@ export const imageSourceVersion = ref(0)
 
 export const localImageSizes = reactive<Record<ImageSizeKind, string>>({ ...DEFAULT_IMAGE_SIZES })
 
-localStorage.removeItem('folio.imageSizes')
-
 function readMode(): ImageSourceMode {
   const value = localStorage.getItem(MODE_KEY)
   if (value === 'custom' || value === 'official') return value
-  // 旧版曾有 wsrv，统一回落到官方
   return 'official'
 }
 

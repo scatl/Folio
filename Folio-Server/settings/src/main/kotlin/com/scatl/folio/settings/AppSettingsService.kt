@@ -2,6 +2,7 @@ package com.scatl.folio.settings
 
 import com.scatl.folio.dto.AppSettingsUpdateRequest
 import com.scatl.folio.dto.AppSettingsView
+import com.scatl.folio.dto.SetupRequest
 import com.scatl.folio.entity.AppSettings
 import com.scatl.folio.repository.AppSettingsRepository
 import org.springframework.context.ApplicationEventPublisher
@@ -15,6 +16,7 @@ import java.time.Instant
 class AppSettingsService(
     private val repository: AppSettingsRepository,
     private val events: ApplicationEventPublisher,
+    private val languageLock: ScrapeLanguageLock,
 ) : FolioSettings {
     @Volatile
     private var cached: RuntimeSettings? = null
@@ -30,6 +32,33 @@ class AppSettingsService(
     }
 
     fun view(): AppSettingsView = toView(current())
+
+    @Transactional
+    fun completeSetup(body: SetupRequest): AppSettingsView {
+        val language = ScrapeLanguages.normalize(body.tmdbLanguage)
+            ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "不支持的刮削语言")
+        val apiKey = body.tmdbApiKey.trim()
+        if (apiKey.isEmpty()) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "TMDB API Key 不能为空")
+        }
+        val previous = cached
+        val row = repository.findById(ROW_ID).orElseGet { AppSettings().apply { id = ROW_ID } }
+        if (!row.tmdbLanguage.isNullOrBlank()) {
+            throw ResponseStatusException(HttpStatus.CONFLICT, "刮削语言已经选定")
+        }
+        row.tmdbApiKey = apiKey
+        row.tmdbLanguage = language
+        row.omdbApiKey = body.omdbApiKey?.trim()?.takeIf { it.isNotEmpty() }
+        row.tvdbApiKey = body.tvdbApiKey?.trim()?.takeIf { it.isNotEmpty() }
+        row.tvdbPin = body.tvdbPin?.trim()?.takeIf { it.isNotEmpty() }
+        row.tvdbEnabled = !row.tvdbApiKey.isNullOrBlank()
+        row.updatedAt = Instant.now()
+        repository.save(row)
+        val next = toRuntime(row)
+        cached = next
+        events.publishEvent(AppSettingsChangedEvent(this, previous, next))
+        return toView(next)
+    }
 
     @Transactional
     fun update(body: AppSettingsUpdateRequest): AppSettingsView {
@@ -56,9 +85,8 @@ class AppSettingsService(
 
     private fun apply(row: AppSettings, body: AppSettingsUpdateRequest) {
         row.tmdbApiKey = mergeSecret(body.tmdbApiKey, row.tmdbApiKey)
+        applyLanguage(row, body.tmdbLanguage)
         row.tmdbBaseUrl = trimUrl(body.tmdbBaseUrl, "TMDB API 地址")
-        row.tmdbLanguage = body.tmdbLanguage.trim()
-        row.tmdbSearchLanguage = body.tmdbSearchLanguage.trim()
         row.tmdbRequestsPerSecond = body.tmdbRequestsPerSecond
         row.omdbApiKey = mergeSecret(body.omdbApiKey, row.omdbApiKey)
         row.omdbBaseUrl = trimUrl(body.omdbBaseUrl, "OMDb 地址")
@@ -79,6 +107,27 @@ class AppSettingsService(
         row.playbackCompleteRemainingSeconds = body.playbackCompleteRemainingSeconds
     }
 
+    private fun applyLanguage(row: AppSettings, incoming: String?) {
+        if (incoming == null) return
+        val language = ScrapeLanguages.normalize(incoming)
+            ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "不支持的刮削语言")
+        val current = row.tmdbLanguage?.trim()?.takeIf { it.isNotEmpty() }
+        if (language.equals(current, ignoreCase = true)) return
+        ensureLanguageEditable()
+        row.tmdbLanguage = language
+    }
+
+    private fun ensureLanguageEditable() {
+        if (languageLock.hasWorks()) {
+            throw ResponseStatusException(HttpStatus.CONFLICT, "库里已有作品，不能修改影库语言")
+        }
+        if (languageLock.isScraping()) {
+            throw ResponseStatusException(HttpStatus.CONFLICT, "正在刮削中，暂不能修改影库语言")
+        }
+    }
+
+    private fun languageEditable(): Boolean = !languageLock.hasWorks() && !languageLock.isScraping()
+
     private fun mergeSecret(incoming: String?, current: String?): String? {
         if (incoming == null) return current
         val trimmed = incoming.trim()
@@ -96,8 +145,7 @@ class AppSettingsService(
     private fun toRuntime(row: AppSettings) = RuntimeSettings(
         tmdbApiKey = row.tmdbApiKey.orEmpty(),
         tmdbBaseUrl = row.tmdbBaseUrl,
-        tmdbLanguage = row.tmdbLanguage,
-        tmdbSearchLanguage = row.tmdbSearchLanguage,
+        tmdbLanguage = row.tmdbLanguage?.trim()?.takeIf { it.isNotEmpty() },
         tmdbRequestsPerSecond = row.tmdbRequestsPerSecond,
         omdbApiKey = row.omdbApiKey.orEmpty(),
         omdbBaseUrl = row.omdbBaseUrl,
@@ -122,7 +170,7 @@ class AppSettingsService(
         tmdbApiKeyConfigured = settings.tmdbConfigured(),
         tmdbBaseUrl = settings.tmdbBaseUrl,
         tmdbLanguage = settings.tmdbLanguage,
-        tmdbSearchLanguage = settings.tmdbSearchLanguage,
+        tmdbLanguageEditable = languageEditable(),
         tmdbRequestsPerSecond = settings.tmdbRequestsPerSecond,
         omdbApiKeyConfigured = settings.omdbConfigured(),
         omdbBaseUrl = settings.omdbBaseUrl,

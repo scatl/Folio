@@ -2,15 +2,21 @@ package com.scatl.folio.settings
 
 import com.scatl.folio.dto.AppSettingsUpdateRequest
 import com.scatl.folio.dto.AppSettingsView
+import com.scatl.folio.dto.SetupRequest
 import com.scatl.folio.dto.TmdbImageSizesView
+import com.scatl.folio.provider.ProviderException
+import com.scatl.folio.provider.RateLimitException
 import com.scatl.folio.provider.TmdbClient
 import com.scatl.folio.provider.TmdbImageSizeLists
 import jakarta.validation.Valid
+import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
+import org.springframework.web.server.ResponseStatusException
 
 @RestController
 @RequestMapping("/api/settings")
@@ -23,6 +29,29 @@ class SettingsController(
 
     @PutMapping
     fun update(@Valid @RequestBody body: AppSettingsUpdateRequest): AppSettingsView = settings.update(body)
+
+    @PostMapping("/setup")
+    fun setup(@Valid @RequestBody body: SetupRequest): AppSettingsView {
+        verifyTmdbApiKey(body.tmdbApiKey)
+        return settings.completeSetup(body)
+    }
+
+    private fun verifyTmdbApiKey(raw: String) {
+        try {
+            tmdb.verifyApiKey(raw)
+        } catch (ex: IllegalArgumentException) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, ex.message ?: "TMDB API Key 不能为空")
+        } catch (ex: ProviderException) {
+            when (ex.status) {
+                401, 403 -> throw ResponseStatusException(HttpStatus.BAD_REQUEST, "TMDB API Key 无效，请检查后重试")
+                else -> throw ResponseStatusException(HttpStatus.BAD_GATEWAY, "无法连接 TMDB，请稍后重试")
+            }
+        } catch (ex: RateLimitException) {
+            throw ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "TMDB 请求过于频繁，请稍后再试")
+        } catch (ex: RuntimeException) {
+            throw ResponseStatusException(HttpStatus.BAD_GATEWAY, "无法连接 TMDB，请稍后重试")
+        }
+    }
 
     @GetMapping("/tmdb-image-sizes")
     fun tmdbImageSizes(): TmdbImageSizesView {

@@ -86,6 +86,13 @@ CREATE TABLE people (
     provider_person_id VARCHAR(64) NOT NULL,
     name VARCHAR(512) NOT NULL,
     profile_url VARCHAR(1024) NULL,
+    biography TEXT NULL,
+    birthday DATE NULL,
+    deathday DATE NULL,
+    place_of_birth VARCHAR(512) NULL,
+    known_for_department VARCHAR(128) NULL,
+    also_known_as TEXT NULL,
+    detail_fetched_at DATETIME(3) NULL,
     PRIMARY KEY (id),
     UNIQUE KEY uk_person (provider, provider_person_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -232,6 +239,7 @@ CREATE TABLE media_libraries (
     name VARCHAR(128) NOT NULL,
     kind VARCHAR(16) NOT NULL,
     root_path VARCHAR(1024) NOT NULL,
+    sort_order INT NOT NULL DEFAULT 0,
     created_at DATETIME(6) NOT NULL,
     updated_at DATETIME(6) NOT NULL,
     PRIMARY KEY (id),
@@ -255,6 +263,8 @@ CREATE TABLE library_files (
     video_bitrate BIGINT NULL,
     video_bit_depth INT NULL,
     video_dynamic_range VARCHAR(32) NULL,
+    video_profile VARCHAR(64) NULL,
+    video_pixel_format VARCHAR(64) NULL,
     audio_tracks TEXT NULL,
     subtitle_tracks TEXT NULL,
     probed_at DATETIME(6) NULL,
@@ -320,6 +330,8 @@ CREATE TABLE app_users (
     id BIGINT NOT NULL AUTO_INCREMENT,
     username VARCHAR(64) NOT NULL,
     password_hash VARCHAR(120) NOT NULL,
+    role VARCHAR(16) NOT NULL DEFAULT 'USER',
+    disabled TINYINT(1) NOT NULL DEFAULT 0,
     created_at DATETIME(6) NOT NULL,
     updated_at DATETIME(6) NOT NULL,
     PRIMARY KEY (id),
@@ -330,11 +342,8 @@ CREATE TABLE app_settings (
     id BIGINT NOT NULL,
     tmdb_api_key VARCHAR(256) NULL,
     tmdb_base_url VARCHAR(512) NOT NULL,
-    tmdb_image_base_url VARCHAR(512) NOT NULL,
-    tmdb_language VARCHAR(32) NOT NULL,
-    tmdb_search_language VARCHAR(32) NOT NULL,
+    tmdb_language VARCHAR(32) NULL,
     tmdb_requests_per_second DOUBLE NOT NULL,
-    tmdb_person_images VARCHAR(16) NOT NULL,
     omdb_api_key VARCHAR(256) NULL,
     omdb_base_url VARCHAR(512) NOT NULL,
     omdb_requests_per_second DOUBLE NOT NULL,
@@ -350,6 +359,8 @@ CREATE TABLE app_settings (
     worker_concurrency INT NOT NULL,
     scan_interval_minutes INT NOT NULL,
     watch_enabled TINYINT(1) NOT NULL,
+    playback_ignore_below_seconds INT NOT NULL DEFAULT 10,
+    playback_complete_remaining_seconds INT NOT NULL DEFAULT 30,
     updated_at DATETIME(6) NOT NULL,
     PRIMARY KEY (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -358,11 +369,8 @@ INSERT INTO app_settings (
     id,
     tmdb_api_key,
     tmdb_base_url,
-    tmdb_image_base_url,
     tmdb_language,
-    tmdb_search_language,
     tmdb_requests_per_second,
-    tmdb_person_images,
     omdb_api_key,
     omdb_base_url,
     omdb_requests_per_second,
@@ -378,16 +386,15 @@ INSERT INTO app_settings (
     worker_concurrency,
     scan_interval_minutes,
     watch_enabled,
+    playback_ignore_below_seconds,
+    playback_complete_remaining_seconds,
     updated_at
 ) VALUES (
     1,
     NULL,
     'https://api.tmdb.org/3',
-    'https://image.tmdb.org/t/p/original',
-    'zh-CN',
-    'en-US',
+    NULL,
     30,
-    'credit',
     NULL,
     'https://www.omdbapi.com',
     30,
@@ -403,6 +410,8 @@ INSERT INTO app_settings (
     8,
     10,
     1,
+    10,
+    30,
     CURRENT_TIMESTAMP(6)
 );
 
@@ -419,4 +428,166 @@ CREATE TABLE file_fingerprints (
     KEY idx_file_fingerprint_work (work_id),
     CONSTRAINT fk_file_fingerprint_work FOREIGN KEY (work_id) REFERENCES works (id),
     CONSTRAINT fk_file_fingerprint_episode FOREIGN KEY (episode_id) REFERENCES episodes (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE person_credits (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    person_id BIGINT NOT NULL,
+    media_type VARCHAR(16) NOT NULL,
+    provider_media_id VARCHAR(64) NOT NULL,
+    title VARCHAR(512) NOT NULL,
+    original_title VARCHAR(512) NULL,
+    release_year INT NULL,
+    release_date DATE NULL,
+    poster_url VARCHAR(1024) NULL,
+    character_name VARCHAR(512) NULL,
+    job_name VARCHAR(64) NULL,
+    department VARCHAR(64) NULL,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_person_credit (person_id, media_type, provider_media_id),
+    KEY idx_person_credit_person (person_id),
+    CONSTRAINT fk_person_credit_person FOREIGN KEY (person_id) REFERENCES people (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE user_library_permissions (
+    user_id BIGINT NOT NULL,
+    library_id BIGINT NOT NULL,
+    access VARCHAR(8) NOT NULL,
+    PRIMARY KEY (user_id, library_id),
+    CONSTRAINT fk_ulp_user FOREIGN KEY (user_id) REFERENCES app_users (id) ON DELETE CASCADE,
+    CONSTRAINT fk_ulp_library FOREIGN KEY (library_id) REFERENCES media_libraries (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE watchlist (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    user_id BIGINT NOT NULL,
+    work_id BIGINT NOT NULL,
+    created_at DATETIME(6) NOT NULL,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_watchlist_user_work (user_id, work_id),
+    KEY idx_watchlist_user_created (user_id, created_at DESC),
+    CONSTRAINT fk_watchlist_user FOREIGN KEY (user_id) REFERENCES app_users (id) ON DELETE CASCADE,
+    CONSTRAINT fk_watchlist_work FOREIGN KEY (work_id) REFERENCES works (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE playlists (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    user_id BIGINT NOT NULL,
+    name VARCHAR(40) NOT NULL,
+    created_at DATETIME(6) NOT NULL,
+    updated_at DATETIME(6) NOT NULL,
+    PRIMARY KEY (id),
+    KEY idx_playlists_user_updated (user_id, updated_at DESC),
+    CONSTRAINT fk_playlists_user FOREIGN KEY (user_id) REFERENCES app_users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE playlist_items (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    playlist_id BIGINT NOT NULL,
+    work_id BIGINT NOT NULL,
+    position INT NOT NULL,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_playlist_item_work (playlist_id, work_id),
+    KEY idx_playlist_item_order (playlist_id, position),
+    CONSTRAINT fk_playlist_item_playlist FOREIGN KEY (playlist_id) REFERENCES playlists (id) ON DELETE CASCADE,
+    CONSTRAINT fk_playlist_item_work FOREIGN KEY (work_id) REFERENCES works (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE media_segment_cache (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    work_id BIGINT NOT NULL,
+    season_number INT NOT NULL,
+    episode_number INT NOT NULL,
+    duration_bucket INT NOT NULL,
+    payload TEXT NOT NULL,
+    empty_result TINYINT(1) NOT NULL,
+    fetched_at DATETIME(6) NOT NULL,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_media_segment_lookup (work_id, season_number, episode_number, duration_bucket),
+    CONSTRAINT fk_media_segment_work FOREIGN KEY (work_id) REFERENCES works (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE auth_devices (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    user_id BIGINT NOT NULL,
+    device_id VARCHAR(64) NOT NULL,
+    name VARCHAR(128) NOT NULL,
+    platform VARCHAR(32) NOT NULL,
+    last_ip VARCHAR(64) NULL,
+    last_user_agent VARCHAR(512) NULL,
+    last_seen_at DATETIME(6) NOT NULL,
+    created_at DATETIME(6) NOT NULL,
+    revoked_at DATETIME(6) NULL,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_auth_device_user_device (user_id, device_id),
+    KEY idx_auth_device_user_seen (user_id, last_seen_at DESC),
+    CONSTRAINT fk_auth_device_user FOREIGN KEY (user_id) REFERENCES app_users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE auth_login_logs (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    user_id BIGINT NULL,
+    username VARCHAR(64) NOT NULL,
+    success TINYINT(1) NOT NULL,
+    failure_reason VARCHAR(128) NULL,
+    device_id VARCHAR(64) NULL,
+    device_name VARCHAR(128) NULL,
+    ip VARCHAR(64) NULL,
+    user_agent VARCHAR(512) NULL,
+    created_at DATETIME(6) NOT NULL,
+    PRIMARY KEY (id),
+    KEY idx_auth_login_user_created (user_id, created_at DESC),
+    KEY idx_auth_login_created (created_at DESC),
+    CONSTRAINT fk_auth_login_user FOREIGN KEY (user_id) REFERENCES app_users (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE work_content_ratings (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    work_id BIGINT NOT NULL,
+    country_code VARCHAR(8) NOT NULL,
+    rating VARCHAR(32) NOT NULL,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_work_content_rating (work_id, country_code),
+    CONSTRAINT fk_work_content_rating_work FOREIGN KEY (work_id) REFERENCES works (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE app_user_settings (
+    user_id BIGINT NOT NULL,
+    tmdb_poster_size VARCHAR(32) NOT NULL DEFAULT 'original',
+    tmdb_backdrop_size VARCHAR(32) NOT NULL DEFAULT 'original',
+    tmdb_still_size VARCHAR(32) NOT NULL DEFAULT 'original',
+    tmdb_profile_size VARCHAR(32) NOT NULL DEFAULT 'original',
+    tmdb_logo_size VARCHAR(32) NOT NULL DEFAULT 'original',
+    updated_at DATETIME(6) NOT NULL,
+    PRIMARY KEY (user_id),
+    CONSTRAINT fk_app_user_settings_user FOREIGN KEY (user_id) REFERENCES app_users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE server_identity (
+    id BIGINT NOT NULL,
+    server_id VARCHAR(36) NOT NULL,
+    remote_url VARCHAR(512) NULL,
+    updated_at DATETIME(6) NOT NULL,
+    PRIMARY KEY (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT INTO server_identity (id, server_id, remote_url, updated_at)
+VALUES (1, UUID(), NULL, UTC_TIMESTAMP(6));
+
+CREATE TABLE playback_progress (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    user_id BIGINT NOT NULL,
+    library_file_id BIGINT NOT NULL,
+    work_id BIGINT NULL,
+    episode_id BIGINT NULL,
+    position_ms BIGINT NOT NULL,
+    duration_ms BIGINT NULL,
+    completed TINYINT(1) NOT NULL DEFAULT 0,
+    updated_at DATETIME(6) NOT NULL,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_playback_user_file (user_id, library_file_id),
+    KEY idx_playback_user_updated (user_id, updated_at DESC),
+    KEY idx_playback_user_work_updated (user_id, work_id, updated_at DESC),
+    CONSTRAINT fk_playback_user FOREIGN KEY (user_id) REFERENCES app_users (id) ON DELETE CASCADE,
+    CONSTRAINT fk_playback_file FOREIGN KEY (library_file_id) REFERENCES library_files (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -226,8 +226,10 @@ function formatRating(value: number | null) {
   font-family: var(--font-display);
   font-size: 0.98rem;
   font-weight: 700;
-  line-height: 1.3;
+  line-height: 1.4;
   letter-spacing: -0.01em;
+  overflow: visible;
+  padding-bottom: 0.08em;
 }
 
 .caption p {
@@ -271,6 +273,7 @@ function formatRating(value: number | null) {
 
   .caption h3 {
     font-size: 0.86rem;
+    line-height: 1.4;
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;

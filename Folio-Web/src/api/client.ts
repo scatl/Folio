@@ -614,6 +614,20 @@ export function getTmdbImageSizes() {
   return request<TmdbImageSizes>('/api/settings/tmdb-image-sizes')
 }
 
+export function completeSetup(body: {
+  tmdbApiKey: string
+  tmdbLanguage: string
+  omdbApiKey?: string | null
+  tvdbApiKey?: string | null
+  tvdbPin?: string | null
+}) {
+  return request<AppSettings>('/api/settings/setup', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+}
+
 export function updateSettings(body: AppSettingsUpdate) {
   return request<AppSettings>('/api/settings', {
     method: 'PUT',

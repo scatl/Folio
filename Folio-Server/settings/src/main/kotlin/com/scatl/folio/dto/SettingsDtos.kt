@@ -19,8 +19,8 @@ data class TmdbImageSizesView(
 data class AppSettingsView(
     val tmdbApiKeyConfigured: Boolean,
     val tmdbBaseUrl: String,
-    val tmdbLanguage: String,
-    val tmdbSearchLanguage: String,
+    val tmdbLanguage: String?,
+    val tmdbLanguageEditable: Boolean,
     val tmdbRequestsPerSecond: Double,
     val omdbApiKeyConfigured: Boolean,
     val omdbBaseUrl: String,
@@ -41,14 +41,21 @@ data class AppSettingsView(
     val playbackCompleteRemainingSeconds: Int,
 )
 
-data class AppSettingsUpdateRequest(
-    val tmdbApiKey: String? = null,
+data class SetupRequest(
     @field:NotBlank(message = "不能为空")
-    val tmdbBaseUrl: String,
+    val tmdbApiKey: String,
     @field:NotBlank(message = "不能为空")
     val tmdbLanguage: String,
+    val omdbApiKey: String? = null,
+    val tvdbApiKey: String? = null,
+    val tvdbPin: String? = null,
+)
+
+data class AppSettingsUpdateRequest(
+    val tmdbApiKey: String? = null,
+    val tmdbLanguage: String? = null,
     @field:NotBlank(message = "不能为空")
-    val tmdbSearchLanguage: String,
+    val tmdbBaseUrl: String,
     @field:Positive(message = "必须大于 0")
     val tmdbRequestsPerSecond: Double,
     val omdbApiKey: String? = null,

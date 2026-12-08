@@ -10,7 +10,9 @@ import type { PersonItem } from '../components/PeopleRail.vue'
 import PosterMedia from '../components/PosterMedia.vue'
 import WorkDetailSkeleton from '../components/WorkDetailSkeleton.vue'
 import { useArtworkTint } from '../lib/artworkColor'
+import { currentUser } from '../auth/session'
 import { displayImageUrl } from '../lib/imageSource'
+import { pickArtworkUrl } from '../lib/scrapeLanguage'
 
 const route = useRoute()
 const router = useRouter()
@@ -25,9 +27,10 @@ const season = computed(() => detail.value?.season ?? null)
 
 const posterUrl = computed(() => {
   const arts = season.value?.artworks ?? []
+  const locale = currentUser.value?.scrapeLanguage
   return (
-    arts.find((a) => a.kind === 'poster')?.remoteUrl ??
-    arts.find((a) => a.kind === 'still')?.remoteUrl ??
+    pickArtworkUrl(arts, 'poster', locale) ??
+    pickArtworkUrl(arts, 'still', locale) ??
     arts[0]?.remoteUrl ??
     null
   )

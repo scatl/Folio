@@ -16,6 +16,7 @@ import WorkDetailSkeleton from '../components/WorkDetailSkeleton.vue'
 import { currentUser } from '../auth/session'
 import { useArtworkTint } from '../lib/artworkColor'
 import { displayImageUrl } from '../lib/imageSource'
+import { pickArtworkUrl } from '../lib/scrapeLanguage'
 import { noteWatch, noteWatchlist } from '../lib/watchMarks'
 
 const route = useRoute()
@@ -104,8 +105,9 @@ const markLabel = computed(() => {
 const isExternalEntry = computed(() => route.name === 'work-external')
 
 function pickLocalized(field: 'overview' | 'tagline' | 'title'): string {
-  if (!work.value) return ''
-  return work.value.translations.find((t) => t.locale === 'zh-CN' && t[field])?.[field] ?? ''
+  const locale = currentUser.value?.scrapeLanguage
+  if (!work.value || !locale) return ''
+  return work.value.translations.find((t) => t.locale.toLowerCase() === locale.toLowerCase() && t[field])?.[field] ?? ''
 }
 
 const title = computed(() => {
@@ -117,14 +119,9 @@ const overview = computed(() => pickLocalized('overview'))
 
 const tagline = computed(() => pickLocalized('tagline'))
 
-const posterUrl = computed(() => {
-  const arts = work.value?.artworks ?? []
-  return (
-    arts.find((a) => a.kind === 'poster' && a.locale === 'zh-CN')?.remoteUrl ??
-    arts.find((a) => a.kind === 'poster')?.remoteUrl ??
-    null
-  )
-})
+const posterUrl = computed(() =>
+  pickArtworkUrl(work.value?.artworks ?? [], 'poster', currentUser.value?.scrapeLanguage),
+)
 
 const logoFailed = ref(false)
 const logoUrl = computed(() => {
@@ -137,7 +134,7 @@ watch(logoUrl, () => {
 })
 
 const backdropUrl = computed(() => {
-  const raw = work.value?.artworks.find((a) => a.kind === 'backdrop')?.remoteUrl ?? null
+  const raw = pickArtworkUrl(work.value?.artworks ?? [], 'backdrop', currentUser.value?.scrapeLanguage)
   return displayImageUrl(raw, 'backdrop') ?? null
 })
 
@@ -449,10 +446,11 @@ function personImage(person: PersonView) {
   )
 }
 
-function seasonPoster(artworks: { kind: string; remoteUrl: string }[]) {
+function seasonPoster(artworks: { kind: string; remoteUrl: string; locale?: string | null }[]) {
+  const locale = currentUser.value?.scrapeLanguage
   return (
-    artworks.find((a) => a.kind === 'poster')?.remoteUrl ??
-    artworks.find((a) => a.kind === 'still')?.remoteUrl ??
+    pickArtworkUrl(artworks, 'poster', locale) ??
+    pickArtworkUrl(artworks, 'still', locale) ??
     artworks[0]?.remoteUrl ??
     null
   )

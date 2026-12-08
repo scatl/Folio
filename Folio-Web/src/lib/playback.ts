@@ -32,9 +32,13 @@ export function formatClock(ms: number): string {
 export function localizedTitle(
   originalTitle: string,
   translations: { locale: string; title: string }[],
+  scrapeLanguage?: string | null,
 ): string {
-  const zh = translations.find((item) => item.locale === 'zh-CN' && item.title.trim())
-  return zh?.title.trim() || originalTitle
+  if (!scrapeLanguage) return originalTitle
+  const hit = translations.find(
+    (item) => item.locale.toLowerCase() === scrapeLanguage.toLowerCase() && item.title.trim(),
+  )
+  return hit?.title.trim() || originalTitle
 }
 
 export function resolutionLabel(width: number | null | undefined, height: number | null | undefined): string {

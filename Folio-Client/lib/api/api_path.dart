@@ -8,6 +8,7 @@ abstract final class ApiPath {
   static const watchlist = _Watchlist();
   static const playlists = _Playlists();
   static const settings = '/api/settings';
+  static const setup = '/api/settings/setup';
   static const tmdbImageSizes = '/api/settings/tmdb-image-sizes';
   static const home = '/api/home';
   static const events = '/api/events';

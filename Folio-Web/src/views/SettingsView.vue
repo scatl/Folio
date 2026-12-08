@@ -21,6 +21,7 @@ import { changeAccount, currentUser, loadSession, refreshUserImageSizes, signOut
 import FolioCheck from '../components/FolioCheck.vue'
 import FolioRadio from '../components/FolioRadio.vue'
 import { confirmDialog } from '../lib/confirm'
+import { SCRAPE_LANGUAGES, scrapeLanguageLabel } from '../lib/scrapeLanguage'
 import {
   DEFAULT_CUSTOM_IMAGE_BASE,
   getImageCustomBase,
@@ -93,9 +94,8 @@ const tvdbApiKey = ref('')
 const tvdbPin = ref('')
 
 const form = reactive({
+  tmdbLanguage: 'zh-CN',
   tmdbBaseUrl: '',
-  tmdbLanguage: '',
-  tmdbSearchLanguage: '',
   tmdbRequestsPerSecond: 30,
   omdbBaseUrl: '',
   omdbRequestsPerSecond: 30,
@@ -111,6 +111,24 @@ const form = reactive({
   playbackIgnoreBelowSeconds: 10,
   playbackCompleteRemainingSeconds: 30,
 })
+
+const languageDialogOpen = ref(false)
+const languageEditable = computed(() => !!snapshot.value?.tmdbLanguageEditable)
+const languageHint = computed(() =>
+  languageEditable.value
+    ? '库里还没有作品时可修改。海报墙和详情页会按这个语言显示。'
+    : '库里已有作品或正在刮削时不能修改。海报墙和详情页会按这个语言显示。',
+)
+
+function openLanguageDialog() {
+  if (!languageEditable.value) return
+  languageDialogOpen.value = true
+}
+
+function pickLanguage(code: string) {
+  form.tmdbLanguage = code
+  languageDialogOpen.value = false
+}
 
 const imageSizeFields: { kind: ImageSizeKind; label: string }[] = [
   { kind: 'poster', label: '海报尺寸' },
@@ -174,7 +192,9 @@ async function pickImageSize(size: string) {
 }
 
 function onSizeDialogKey(e: KeyboardEvent) {
-  if (e.key === 'Escape' && sizeDialog.value) sizeDialog.value = null
+  if (e.key !== 'Escape') return
+  if (sizeDialog.value) sizeDialog.value = null
+  if (languageDialogOpen.value) languageDialogOpen.value = false
 }
 
 watch(section, (value) => {
@@ -358,9 +378,8 @@ const statusText = computed(() => {
 
 function apply(data: AppSettings) {
   snapshot.value = data
+  form.tmdbLanguage = data.tmdbLanguage || 'zh-CN'
   form.tmdbBaseUrl = data.tmdbBaseUrl
-  form.tmdbLanguage = data.tmdbLanguage
-  form.tmdbSearchLanguage = data.tmdbSearchLanguage
   form.tmdbRequestsPerSecond = data.tmdbRequestsPerSecond
   form.omdbBaseUrl = data.omdbBaseUrl
   form.omdbRequestsPerSecond = data.omdbRequestsPerSecond
@@ -652,9 +671,8 @@ async function save() {
   try {
     const updated = await updateSettings({
       tmdbApiKey: secretPayload(tmdbApiKey.value, !!snapshot.value?.tmdbApiKeyConfigured),
+      tmdbLanguage: languageEditable.value ? form.tmdbLanguage : null,
       tmdbBaseUrl: form.tmdbBaseUrl,
-      tmdbLanguage: form.tmdbLanguage,
-      tmdbSearchLanguage: form.tmdbSearchLanguage,
       tmdbRequestsPerSecond: Number(form.tmdbRequestsPerSecond),
       omdbApiKey: secretPayload(omdbApiKey.value, !!snapshot.value?.omdbApiKeyConfigured),
       omdbBaseUrl: form.omdbBaseUrl,
@@ -675,6 +693,9 @@ async function save() {
       playbackCompleteRemainingSeconds: Number(form.playbackCompleteRemainingSeconds),
     })
     apply(updated)
+    if (currentUser.value && updated.tmdbLanguage) {
+      currentUser.value = { ...currentUser.value, scrapeLanguage: updated.tmdbLanguage }
+    }
     showToast('已保存')
   } catch (e) {
     showToast(e instanceof Error ? e.message : '保存失败')
@@ -1039,13 +1060,19 @@ onMounted(async () => {
               @focus="selectMask"
             />
           </label>
-          <label>
-            <span>详情语言</span>
-            <input v-model="form.tmdbLanguage" spellcheck="false" />
-          </label>
-          <label>
-            <span>搜索语言</span>
-            <input v-model="form.tmdbSearchLanguage" spellcheck="false" />
+          <label class="size-field">
+            <span>影库语言</span>
+            <button
+              v-if="languageEditable"
+              type="button"
+              class="size-input"
+              @click="openLanguageDialog"
+            >
+              <span class="size-input-value language-value">{{ scrapeLanguageLabel(form.tmdbLanguage) }}</span>
+              <span class="size-input-chevron" aria-hidden="true">›</span>
+            </button>
+            <input v-else :value="scrapeLanguageLabel(snapshot?.tmdbLanguage)" readonly />
+            <small class="hint">{{ languageHint }}</small>
           </label>
           <label>
             <span>OMDb API Key</span>
@@ -1243,6 +1270,35 @@ onMounted(async () => {
             >
               <span>{{ size }}</span>
               <span v-if="localImageSizes[sizeDialog.kind] === size" class="size-check">✓</span>
+            </button>
+          </li>
+        </ul>
+      </div>
+    </div>
+    <div
+      v-if="languageDialogOpen"
+      class="size-overlay"
+      @click.self="languageDialogOpen = false"
+    >
+      <div class="size-dialog" role="dialog" aria-modal="true" aria-label="影库语言">
+        <header class="size-dialog-head">
+          <div class="size-dialog-titles">
+            <h2>影库语言</h2>
+            <p class="size-dialog-hint">库里还没有作品时可修改。海报墙和详情页会按这个语言显示。</p>
+          </div>
+          <button type="button" class="ghost" @click="languageDialogOpen = false">关闭</button>
+        </header>
+        <div class="size-dialog-rule" />
+        <ul class="size-options">
+          <li v-for="item in SCRAPE_LANGUAGES" :key="item.code">
+            <button
+              type="button"
+              class="size-option language-option"
+              :class="{ active: form.tmdbLanguage === item.code }"
+              @click="pickLanguage(item.code)"
+            >
+              <span>{{ item.label }}</span>
+              <span v-if="form.tmdbLanguage === item.code" class="size-check">✓</span>
             </button>
           </li>
         </ul>
@@ -1482,6 +1538,10 @@ label .hint {
   font-size: 0.95rem;
 }
 
+.size-input-value.language-value {
+  font-family: inherit;
+}
+
 .size-input-chevron {
   color: var(--ink-faint);
   font-size: 1.15rem;
@@ -1581,6 +1641,10 @@ label .hint.warn {
   background: var(--copper-soft, rgba(212, 165, 116, 0.18));
   color: var(--copper);
   font-weight: 600;
+}
+
+.language-option {
+  font-family: inherit;
 }
 
 .size-check {

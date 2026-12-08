@@ -1,3 +1,5 @@
+import 'package:folio/util/scrape_language.dart';
+
 int asInt(dynamic value) {
   if (value is int) return value;
   if (value is num) return value.toInt();
@@ -140,6 +142,7 @@ class AuthUser {
     required this.role,
     required this.disabled,
     this.libraries = const [],
+    this.scrapeLanguage,
   });
 
   final int id;
@@ -147,6 +150,7 @@ class AuthUser {
   final String role;
   final bool disabled;
   final List<LibraryPermission> libraries;
+  final String? scrapeLanguage;
 
   bool get isAdmin => role == 'ADMIN';
 
@@ -159,6 +163,7 @@ class AuthUser {
       username: json['username']?.toString() ?? '',
       role: json['role']?.toString() ?? 'USER',
       disabled: asBool(json['disabled']),
+      scrapeLanguage: json['scrapeLanguage']?.toString(),
       libraries: librariesRaw is List
           ? librariesRaw
               .whereType<Map>()
@@ -1025,7 +1030,7 @@ class AppSettings {
     required this.tmdbApiKeyConfigured,
     required this.tmdbBaseUrl,
     required this.tmdbLanguage,
-    required this.tmdbSearchLanguage,
+    required this.tmdbLanguageEditable,
     required this.tmdbRequestsPerSecond,
     required this.omdbApiKeyConfigured,
     required this.omdbBaseUrl,
@@ -1048,8 +1053,8 @@ class AppSettings {
 
   final bool tmdbApiKeyConfigured;
   final String tmdbBaseUrl;
-  final String tmdbLanguage;
-  final String tmdbSearchLanguage;
+  final String? tmdbLanguage;
+  final bool tmdbLanguageEditable;
   final double tmdbRequestsPerSecond;
   final bool omdbApiKeyConfigured;
   final String omdbBaseUrl;
@@ -1073,8 +1078,8 @@ class AppSettings {
     return AppSettings(
       tmdbApiKeyConfigured: asBool(json['tmdbApiKeyConfigured']),
       tmdbBaseUrl: json['tmdbBaseUrl']?.toString() ?? '',
-      tmdbLanguage: json['tmdbLanguage']?.toString() ?? '',
-      tmdbSearchLanguage: json['tmdbSearchLanguage']?.toString() ?? '',
+      tmdbLanguage: json['tmdbLanguage']?.toString(),
+      tmdbLanguageEditable: asBool(json['tmdbLanguageEditable']),
       tmdbRequestsPerSecond: asDouble(json['tmdbRequestsPerSecond']) ?? 30,
       omdbApiKeyConfigured: asBool(json['omdbApiKeyConfigured']),
       omdbBaseUrl: json['omdbBaseUrl']?.toString() ?? '',
@@ -1317,16 +1322,25 @@ class SeasonCard {
 
   factory SeasonCard.fromJson(Map<String, dynamic> json) {
     final arts = _maps(json['artworks']);
-    String? poster;
+    final code = artworkLanguageCode(activeScrapeLanguage);
+    String? matched;
+    String? blankPoster;
+    String? anyPoster;
+    String? still;
+    String? any;
     for (final art in arts) {
       final url = art['remoteUrl']?.toString();
       if (url == null || url.isEmpty) continue;
-      if (art['kind'] == 'poster') {
-        poster = url;
-        break;
-      }
-      poster ??= url;
+      final kind = art['kind']?.toString();
+      final locale = art['locale']?.toString();
+      any ??= url;
+      if (kind == 'still' && still == null) still = url;
+      if (kind != 'poster') continue;
+      anyPoster ??= url;
+      if (code != null && locale?.toLowerCase() == code && matched == null) matched = url;
+      if ((locale == null || locale.isEmpty) && blankPoster == null) blankPoster = url;
     }
+    final poster = matched ?? blankPoster ?? anyPoster ?? still ?? any;
     return SeasonCard(
       seasonNumber: asInt(json['seasonNumber']),
       name: json['name']?.toString(),
@@ -1390,15 +1404,17 @@ class WorkExternalId {
 }
 
 class WorkArtwork {
-  const WorkArtwork({required this.kind, required this.remoteUrl});
+  const WorkArtwork({required this.kind, required this.remoteUrl, this.locale});
 
   final String kind;
   final String remoteUrl;
+  final String? locale;
 
   factory WorkArtwork.fromJson(Map<String, dynamic> json) {
     return WorkArtwork(
       kind: json['kind']?.toString() ?? '',
       remoteUrl: json['remoteUrl']?.toString() ?? '',
+      locale: json['locale']?.toString(),
     );
   }
 }
@@ -2018,7 +2034,7 @@ class WorkDetail {
 
   String get displayTitle {
     for (final item in translations) {
-      if (item.locale == 'zh-CN' && item.title.trim().isNotEmpty) return item.title.trim();
+      if (matchesScrapeLocale(item.locale) && item.title.trim().isNotEmpty) return item.title.trim();
     }
     return originalTitle;
   }
@@ -2026,7 +2042,7 @@ class WorkDetail {
   String? get overview {
     for (final item in translations) {
       final text = item.overview?.trim();
-      if (item.locale == 'zh-CN' && text != null && text.isNotEmpty) return text;
+      if (matchesScrapeLocale(item.locale) && text != null && text.isNotEmpty) return text;
     }
     return null;
   }
@@ -2034,7 +2050,7 @@ class WorkDetail {
   String? get tagline {
     for (final item in translations) {
       final text = item.tagline?.trim();
-      if (item.locale == 'zh-CN' && text != null && text.isNotEmpty) return text;
+      if (matchesScrapeLocale(item.locale) && text != null && text.isNotEmpty) return text;
     }
     return null;
   }
@@ -2151,14 +2167,20 @@ class WorkDetail {
 
   factory WorkDetail.fromJson(Map<String, dynamic> json) {
     final arts = _maps(json['artworks']);
-    String? pickArt(String kind, {String? locale}) {
+    String? pickArt(String kind) {
+      final code = artworkLanguageCode(activeScrapeLanguage);
+      String? blank;
+      String? any;
       for (final art in arts) {
         if (art['kind'] != kind) continue;
-        if (locale != null && art['locale'] != locale) continue;
         final url = art['remoteUrl']?.toString();
-        if (url != null && url.isNotEmpty) return url;
+        if (url == null || url.isEmpty) continue;
+        final locale = art['locale']?.toString();
+        if (code != null && locale?.toLowerCase() == code) return url;
+        if ((locale == null || locale.isEmpty) && blank == null) blank = url;
+        any ??= url;
       }
-      return null;
+      return blank ?? any;
     }
 
     return WorkDetail(
@@ -2198,7 +2220,7 @@ class WorkDetail {
       videos: _maps(json['videos']).map(WorkVideo.fromJson).toList(),
       seasons: _maps(json['seasons']).map(SeasonCard.fromJson).toList(),
       files: _maps(json['libraryFiles']).map(LibraryFileBrief.fromJson).toList(),
-      posterUrl: pickArt('poster', locale: 'zh-CN') ?? pickArt('poster'),
+      posterUrl: pickArt('poster'),
       backdropUrl: pickArt('backdrop'),
       contentRatings: _maps(json['contentRatings'])
           .map(ContentRating.fromJson)
@@ -2254,14 +2276,21 @@ class EpisodeRow {
 
   factory EpisodeRow.fromJson(Map<String, dynamic> json) {
     final arts = _maps(json['artworks']).map(WorkArtwork.fromJson).where((item) => item.remoteUrl.isNotEmpty).toList();
-    String? still;
-    for (final art in arts) {
-      if (art.kind == 'still') {
-        still = art.remoteUrl;
-        break;
+    String? pick(String kind) {
+      final code = artworkLanguageCode(activeScrapeLanguage);
+      String? blank;
+      String? any;
+      for (final art in arts) {
+        if (art.kind != kind) continue;
+        final locale = art.locale;
+        if (code != null && locale?.toLowerCase() == code) return art.remoteUrl;
+        if ((locale == null || locale.isEmpty) && blank == null) blank = art.remoteUrl;
+        any ??= art.remoteUrl;
       }
-      still ??= art.remoteUrl;
+      return blank ?? any;
     }
+
+    final still = pick('still') ?? pick('poster') ?? (arts.isEmpty ? null : arts.first.remoteUrl);
     return EpisodeRow(
       id: asInt(json['id']),
       number: asInt(json['episodeNumber']),

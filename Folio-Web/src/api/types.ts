@@ -19,6 +19,7 @@ export interface AuthUser {
   role: string
   disabled: boolean
   libraries?: LibraryPermission[]
+  scrapeLanguage?: string | null
 }
 
 export interface AuthDevice {
@@ -74,8 +75,8 @@ export interface ServerConnections {
 export interface AppSettings {
   tmdbApiKeyConfigured: boolean
   tmdbBaseUrl: string
-  tmdbLanguage: string
-  tmdbSearchLanguage: string
+  tmdbLanguage: string | null
+  tmdbLanguageEditable: boolean
   tmdbRequestsPerSecond: number
   omdbApiKeyConfigured: boolean
   omdbBaseUrl: string
@@ -107,9 +108,8 @@ export interface TmdbImageSizes {
 
 export interface AppSettingsUpdate {
   tmdbApiKey?: string | null
+  tmdbLanguage?: string | null
   tmdbBaseUrl: string
-  tmdbLanguage: string
-  tmdbSearchLanguage: string
   tmdbRequestsPerSecond: number
   omdbApiKey?: string | null
   omdbBaseUrl: string

@@ -24,8 +24,6 @@ class SettingsViewModel extends Notifier<SettingsUiState> {
   SettingsUiState build() {
     for (final key in const [
       'tmdbBaseUrl',
-      'tmdbLanguage',
-      'tmdbSearchLanguage',
       'tmdbRequestsPerSecond',
       'omdbBaseUrl',
       'omdbRequestsPerSecond',
@@ -56,6 +54,8 @@ class SettingsViewModel extends Notifier<SettingsUiState> {
   }
 
   void setWatchEnabled(bool value) => state = state.copyWith(watchEnabled: value);
+
+  void setTmdbLanguage(String value) => state = state.copyWith(tmdbLanguage: value);
 
   static const fallbackImageSizes = TmdbImageSizes(
     source: 'fallback',
@@ -112,8 +112,6 @@ class SettingsViewModel extends Notifier<SettingsUiState> {
 
   void _apply(AppSettings data) {
     _set('tmdbBaseUrl', data.tmdbBaseUrl);
-    _set('tmdbLanguage', data.tmdbLanguage);
-    _set('tmdbSearchLanguage', data.tmdbSearchLanguage);
     _set('tmdbRequestsPerSecond', _num(data.tmdbRequestsPerSecond));
     _set('omdbBaseUrl', data.omdbBaseUrl);
     _set('omdbRequestsPerSecond', _num(data.omdbRequestsPerSecond));
@@ -133,6 +131,7 @@ class SettingsViewModel extends Notifier<SettingsUiState> {
     tvdbPin.text = data.tvdbPinConfigured ? settingsSecretMask : '';
     state = state.copyWith(
       watchEnabled: data.watchEnabled,
+      tmdbLanguage: data.tmdbLanguage?.isNotEmpty == true ? data.tmdbLanguage! : 'zh-CN',
       snapshot: data,
     );
   }
@@ -146,9 +145,8 @@ class SettingsViewModel extends Notifier<SettingsUiState> {
     try {
       body = {
         'tmdbApiKey': _secret(tmdbKey.text, snapshot.tmdbApiKeyConfigured),
+        if (state.languageEditable) 'tmdbLanguage': state.tmdbLanguage,
         'tmdbBaseUrl': fields['tmdbBaseUrl']!.text,
-        'tmdbLanguage': fields['tmdbLanguage']!.text,
-        'tmdbSearchLanguage': fields['tmdbSearchLanguage']!.text,
         'tmdbRequestsPerSecond': _double('tmdbRequestsPerSecond'),
         'omdbApiKey': _secret(omdbKey.text, snapshot.omdbApiKeyConfigured),
         'omdbBaseUrl': fields['omdbBaseUrl']!.text,
@@ -180,6 +178,10 @@ class SettingsViewModel extends Notifier<SettingsUiState> {
           );
       if (!ref.mounted) return null;
       _apply(updated);
+      final language = updated.tmdbLanguage;
+      if (language != null && language.isNotEmpty) {
+        ref.read(sessionProvider.notifier).finishSetup(language);
+      }
       state = state.copyWith(saving: false, error: null, snapshot: updated);
       return '已保存';
     } on ApiFailure catch (failure) {

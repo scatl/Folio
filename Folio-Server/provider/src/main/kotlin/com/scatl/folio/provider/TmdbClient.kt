@@ -3,6 +3,7 @@ package com.scatl.folio.provider
 import com.scatl.folio.catalog.ArtworkKind
 import com.scatl.folio.catalog.ExternalProvider
 import com.scatl.folio.settings.FolioSettings
+import com.scatl.folio.settings.ScrapeLanguages
 import com.scatl.folio.util.TmdbImageUrls
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Component
@@ -20,6 +21,32 @@ class TmdbClient(
     private val pacer get() = providers.tmdb.pacer
 
     fun configured(): Boolean = settings.tmdbConfigured()
+
+    private fun catalogLanguage(): String =
+        settings.tmdbLanguage?.takeIf { it.isNotBlank() }
+            ?: throw IllegalStateException("刮削语言尚未设置")
+
+    /** 用给定 Key 请求 `/configuration`，校验能否访问 TMDB。 */
+    fun verifyApiKey(apiKey: String) {
+        val key = apiKey.trim()
+        if (key.isEmpty()) throw IllegalArgumentException("TMDB API Key 不能为空")
+        val started = System.nanoTime()
+        log.info("TMDB 校验 API Key 开始 /configuration")
+        try {
+            ProviderHttp.get(
+                client,
+                pacer,
+                "tmdb",
+                uri = { builder ->
+                    builder.path("/configuration").queryParam("api_key", key).build()
+                },
+            )
+            log.info("TMDB 校验 API Key 结束 耗时={}ms", elapsedMs(started))
+        } catch (ex: RuntimeException) {
+            log.warn("TMDB 校验 API Key 失败 耗时={}ms: {}", elapsedMs(started), ex.message)
+            throw ex
+        }
+    }
 
     /** TMDB `/configuration` 图片尺寸；未配置或失败时返回 null。 */
     fun configurationImageSizes(): TmdbImageSizeLists? {
@@ -44,7 +71,7 @@ class TmdbClient(
         val root = getObject(
             "搜索电影",
             "/search/movie",
-            queryParams(query, year, "year", language ?: settings.tmdbSearchLanguage),
+            queryParams(query, year, "year", language ?: ScrapeLanguages.SEARCH),
         )
         return hits("movie", "title", "original_title", "release_date", JsonBodies.maps(root["results"]))
     }
@@ -53,19 +80,19 @@ class TmdbClient(
         val root = getObject(
             "搜索剧集",
             "/search/tv",
-            queryParams(query, year, "first_air_date_year", language ?: settings.tmdbSearchLanguage),
+            queryParams(query, year, "first_air_date_year", language ?: ScrapeLanguages.SEARCH),
         )
         return hits("series", "name", "original_name", "first_air_date", JsonBodies.maps(root["results"]))
     }
 
     fun searchMovieCandidates(query: String, year: Int?): List<SearchCandidate> {
-        // 人工匹配展示用配置语言（默认 zh-CN），简介/标题走中文
-        val root = getObject("搜索电影候选", "/search/movie", queryParams(query, year, "year", settings.tmdbLanguage))
+        // 人工匹配展示用刮削语言
+        val root = getObject("搜索电影候选", "/search/movie", queryParams(query, year, "year", catalogLanguage()))
         return candidates("movie", "title", "original_title", "release_date", JsonBodies.maps(root["results"]))
     }
 
     fun searchSeriesCandidates(query: String, year: Int?): List<SearchCandidate> {
-        val root = getObject("搜索剧集候选", "/search/tv", queryParams(query, year, "first_air_date_year", settings.tmdbLanguage))
+        val root = getObject("搜索剧集候选", "/search/tv", queryParams(query, year, "first_air_date_year", catalogLanguage()))
         return candidates("series", "name", "original_name", "first_air_date", JsonBodies.maps(root["results"]))
     }
 
@@ -73,7 +100,7 @@ class TmdbClient(
         val root = getObject(
             "按 IMDb 反查",
             "/find/$imdbId",
-            mapOf("external_source" to "imdb_id", "language" to settings.tmdbSearchLanguage),
+            mapOf("external_source" to "imdb_id", "language" to ScrapeLanguages.SEARCH),
         )
         val found = mutableListOf<MediaHit>()
         found += hits("movie", "title", "original_title", "release_date", JsonBodies.maps(root["movie_results"]))
@@ -101,7 +128,7 @@ class TmdbClient(
             val root = getObject(
                 "请求系列详情接口",
                 "/collection/$id",
-                mapOf("language" to settings.tmdbLanguage),
+                mapOf("language" to catalogLanguage()),
             )
             val parts = JsonBodies.maps(root["parts"]).mapNotNull { item ->
                 val partId = JsonBodies.longValue(item, "id") ?: return@mapNotNull null
@@ -167,7 +194,7 @@ class TmdbClient(
             val root = getObject(
                 "请求人物详情接口",
                 "/person/$id",
-                mapOf("language" to settings.tmdbLanguage),
+                mapOf("language" to catalogLanguage()),
             )
             val alsoKnownAs = (root["also_known_as"] as? List<*>)
                 ?.mapNotNull { value -> value?.toString()?.trim()?.takeIf { it.isNotEmpty() } }
@@ -198,7 +225,7 @@ class TmdbClient(
             val root = getObject(
                 "请求人物作品接口",
                 "/person/$id/combined_credits",
-                mapOf("language" to settings.tmdbLanguage),
+                mapOf("language" to catalogLanguage()),
             )
             val byKey = linkedMapOf<String, TmdbPersonCredit>()
             fun putCredit(item: Map<String, Any?>, character: String?, job: String?, department: String?) {
@@ -327,7 +354,7 @@ class TmdbClient(
 
     private fun detailQuery(ratingsAppend: String): Map<String, Any?> = mapOf(
         "append_to_response" to "credits,external_ids,translations,keywords,videos,images,$ratingsAppend",
-        "language" to settings.tmdbLanguage,
+        "language" to catalogLanguage(),
     )
 
     fun episode(seriesId: Long, seasonNumber: Int, episodeNumber: Int): TmdbEpisodeDetail {
@@ -339,7 +366,7 @@ class TmdbClient(
                 "/tv/$seriesId/season/$seasonNumber/episode/$episodeNumber",
                 mapOf(
                     "append_to_response" to "credits,external_ids,images,videos",
-                    "language" to settings.tmdbLanguage,
+                    "language" to catalogLanguage(),
                 ),
             )
             val detail = TmdbEpisodeDetail(
@@ -379,7 +406,7 @@ class TmdbClient(
             "/tv/$seriesId/season/$seasonNumber",
             mapOf(
                 "append_to_response" to "aggregate_credits,credits,external_ids,images,videos",
-                "language" to settings.tmdbLanguage,
+                "language" to catalogLanguage(),
             ),
         )
         val posters = mutableListOf<CanonicalWork.ArtworkRef>()
@@ -437,7 +464,7 @@ class TmdbClient(
         val root = getObject(
             "拉取季详情 seriesId=$seriesId season=$seasonNumber",
             "/tv/$seriesId/season/$seasonNumber",
-            mapOf("language" to settings.tmdbLanguage),
+            mapOf("language" to catalogLanguage()),
         )
         val episodes = JsonBodies.maps(root["episodes"]).mapNotNull { item ->
             val number = JsonBodies.integer(item, "episode_number") ?: return@mapNotNull null
@@ -536,10 +563,10 @@ class TmdbClient(
         fallbackOverview: String?,
         fallbackTagline: String?,
     ): List<CanonicalWork.Translation> {
-        // 固定只用配置语言（默认 zh-CN），不落库其它语种/繁体
+        // 只落库向导选定的那一种语言
         if (fallbackTitle.isNullOrBlank()) return emptyList()
         return listOf(
-            CanonicalWork.Translation(settings.tmdbLanguage, fallbackTitle, fallbackOverview, fallbackTagline),
+            CanonicalWork.Translation(catalogLanguage(), fallbackTitle, fallbackOverview, fallbackTagline),
         )
     }
 
@@ -804,7 +831,7 @@ class TmdbClient(
         query: String,
         year: Int?,
         yearParam: String,
-        language: String = settings.tmdbSearchLanguage,
+        language: String = ScrapeLanguages.SEARCH,
     ): Map<String, Any?> {
         val params = linkedMapOf<String, Any?>(
             "query" to query,

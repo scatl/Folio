@@ -9,8 +9,10 @@ import com.scatl.folio.entity.ScrapeJob
 import com.scatl.folio.repository.LibraryFileRepository
 import com.scatl.folio.repository.ScrapeJobRepository
 import org.slf4j.LoggerFactory
+import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import org.springframework.web.server.ResponseStatusException
 import java.time.Instant
 
 @Service
@@ -30,6 +32,10 @@ open class FileIngestService(
         fileSize: Long? = null,
         sourceModifiedAt: Instant? = null,
     ): LibraryFile {
+        val settings = appSettings.current()
+        if (!settings.scrapeReady()) {
+            throw ResponseStatusException(HttpStatus.CONFLICT, "请先完成初始设置")
+        }
         val now = Instant.now()
         val storedLocator = if (locator.isNullOrBlank()) fileName else locator
         val file = files.save(LibraryFile().apply {
@@ -48,7 +54,7 @@ open class FileIngestService(
             status = JobStatus.queued
             progress = "等待执行"
             attempts = 0
-            maxAttempts = appSettings.current().workerMaxAttempts
+            maxAttempts = settings.workerMaxAttempts
             nextRunAt = now
             createdAt = now
             updatedAt = now

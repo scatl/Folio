@@ -69,7 +69,7 @@ docker save folio:0.1.0 -o .build/folio-0.1.0.tar</code></pre>
           <span class="num">04</span>
           <div>
             <h3>填写 TMDB</h3>
-            <p>浏览器打开 <code>http://&lt;群晖 IP&gt;:32700</code>。登录后进入设置，填上 TMDB API Key。不填就无法刮削。</p>
+            <p>浏览器打开 <code>http://&lt;群晖 IP&gt;:32700</code>。登录后进入设置向导，填写 TMDB API Key 并选定刮削语言。语言选定后不能改。不填 Key 就无法刮削。</p>
           </div>
         </li>
       </ol>
@@ -84,12 +84,8 @@ docker save folio:0.1.0 -o .build/folio-0.1.0.tar</code></pre>
           <dd>必填。海报、简介、演职员、类型和季集都从这里来。</dd>
         </div>
         <div>
-          <dt>详情语言</dt>
-          <dd>默认 zh-CN，决定写入的文案。</dd>
-        </div>
-        <div>
-          <dt>搜索语言</dt>
-          <dd>默认 en-US，用来按文件名检索。</dd>
+          <dt>刮削语言</dt>
+          <dd>登录后在设置向导里选定，之后不能改。文件名先用英文搜索，对不上再用这个语言补搜。</dd>
         </div>
         <div>
           <dt>自动匹配</dt>

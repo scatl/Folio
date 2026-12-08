@@ -40,7 +40,6 @@ Future<void> loadImageSourcePreference() async {
   if (_loaded) return;
   final prefs = await SharedPreferences.getInstance();
   final raw = prefs.getString(_modeKey);
-  // 旧版曾有 wsrv，统一回落到官方
   _mode = switch (raw) {
     'custom' => ImageSourceMode.custom,
     _ => ImageSourceMode.official,
@@ -48,7 +47,6 @@ Future<void> loadImageSourcePreference() async {
   _customBase = prefs.getString(_customKey)?.trim().isNotEmpty == true
       ? prefs.getString(_customKey)!.trim()
       : defaultCustomImageBase;
-  await prefs.remove('folio.imageSizes');
   _loaded = true;
 }
 

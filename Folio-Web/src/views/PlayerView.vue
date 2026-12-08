@@ -17,6 +17,8 @@ import {
   putPlaybackProgress,
 } from '../api/client'
 import type { EmbeddedSubtitle, EpisodeView, FileView, MediaSegment, PlaylistQueueEntry, RatingView, ReviewFileRow, WorkCard } from '../api/types'
+import { currentUser } from '../auth/session'
+import { pickArtworkUrl } from '../lib/scrapeLanguage'
 import { readSkipMode, skipAction, skipModeLabel, writeSkipMode, type SkipMode } from '../lib/skipSegments'
 import {
   codecLabel,
@@ -368,7 +370,7 @@ async function loadContext(
   episodeNumber: number | null | undefined,
 ): Promise<PrepareContext> {
   const fallbackTitle = file.work
-    ? localizedTitle(file.work.originalTitle, file.work.translations)
+    ? localizedTitle(file.work.originalTitle, file.work.translations, currentUser.value?.scrapeLanguage)
     : file.fileName
   if (file.work?.kind === 'series' && file.workId) {
     const season = seasonNumber ?? file.parsedSeason
@@ -413,7 +415,7 @@ async function loadContext(
     try {
       const work = await getWork(file.workId)
       const workTitle =
-        work.translations.find((item) => item.locale === 'zh-CN' && item.title)?.title || work.originalTitle
+        localizedTitle(work.originalTitle, work.translations, currentUser.value?.scrapeLanguage)
       return {
         files: withCurrent(file, work.libraryFiles),
         title: workTitle,
@@ -445,12 +447,8 @@ async function loadContext(
 }
 
 function artworkUrl(artworks: { kind: string; remoteUrl: string; locale?: string | null }[]) {
-  return (
-    artworks.find((item) => item.kind === 'poster' && item.locale === 'zh-CN')?.remoteUrl ??
-    artworks.find((item) => item.kind === 'poster')?.remoteUrl ??
-    artworks.find((item) => item.kind === 'still')?.remoteUrl ??
-    null
-  )
+  const language = currentUser.value?.scrapeLanguage
+  return pickArtworkUrl(artworks, 'poster', language) ?? pickArtworkUrl(artworks, 'still', language)
 }
 
 function rateLabel(rate: number) {

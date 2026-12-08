@@ -15,7 +15,9 @@ import WorkDetailSkeleton from '../components/WorkDetailSkeleton.vue'
 import VideoInfoDialog from '../components/VideoInfoDialog.vue'
 import PlaylistPickerDialog from '../components/PlaylistPickerDialog.vue'
 import { useArtworkTint } from '../lib/artworkColor'
+import { currentUser } from '../auth/session'
 import { displayImageUrl } from '../lib/imageSource'
+import { pickArtworkUrl } from '../lib/scrapeLanguage'
 
 const route = useRoute()
 const router = useRouter()
@@ -33,9 +35,10 @@ const episode = computed(() => detail.value?.episode ?? null)
 
 const stillUrl = computed(() => {
   const arts = episode.value?.artworks ?? []
+  const locale = currentUser.value?.scrapeLanguage
   const raw =
-    arts.find((a) => a.kind === 'still')?.remoteUrl ??
-    arts.find((a) => a.kind === 'poster')?.remoteUrl ??
+    pickArtworkUrl(arts, 'still', locale) ??
+    pickArtworkUrl(arts, 'poster', locale) ??
     arts[0]?.remoteUrl ??
     null
   return displayImageUrl(raw, 'still') ?? null
