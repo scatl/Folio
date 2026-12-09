@@ -17,13 +17,13 @@ extension _PlayerAudioSheet on _PlayerPageState {
         shrinkWrap: true,
         padding: EdgeInsets.zero,
         children: [
-          const Padding(
+          Padding(
             padding: EdgeInsets.fromLTRB(14, 12, 14, 4),
-            child: Text('音轨', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+            child: Text(folioTranslate('player.audioTrack'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
           ),
           if (tracks.isEmpty)
             _settingsTile(
-              title: '没有找到音轨',
+              title: folioTranslate('player.noAudio'),
               selected: false,
               onTap: () {},
             )
@@ -51,7 +51,7 @@ extension _PlayerAudioSheet on _PlayerPageState {
       return ListView(
         padding: EdgeInsets.zero,
         children: [
-          _settingsTile(title: '没有找到音轨', selected: false, onTap: () {}),
+          _settingsTile(title: folioTranslate('player.noAudio'), selected: false, onTap: () {}),
         ],
       );
     }
@@ -105,7 +105,7 @@ extension _PlayerAudioSheet on _PlayerPageState {
       return title;
     }
     if (language != null && language.isNotEmpty) return language;
-    return '音轨 ${index + 1}';
+    return folioTranslate('player.audioN', {'n': index + 1});
   }
 
   String _audioSummary(AudioTrack track) {
@@ -154,10 +154,10 @@ extension _PlayerAudioSheet on _PlayerPageState {
       r'^unknown(\d+)$',
       caseSensitive: false,
     ).firstMatch(raw);
-    if (unknown != null) return '${unknown.group(1)} 声道';
+    if (unknown != null) return folioTranslate('player.channelsN', {'n': unknown.group(1)});
     if (raw.isNotEmpty) return raw;
     final count = track.channelscount;
-    if (count != null && count > 0) return '$count 声道';
+    if (count != null && count > 0) return folioTranslate('player.channelsN', {'n': count});
     return null;
   }
 }

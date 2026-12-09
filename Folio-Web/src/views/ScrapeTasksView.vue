@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { confirmManualMatch, deleteScrapeJob, listScrapeJobs, retryScrapeJob } from '../api/client'
 import { subscribeScrapeEvents } from '../api/events'
@@ -7,8 +8,10 @@ import type { MatchCandidate, ReviewFileRow, ScrapeJobRow } from '../api/types'
 import EmptyState from '../components/EmptyState.vue'
 import LoadingState from '../components/LoadingState.vue'
 import ManualMatchDialog from '../components/ManualMatchDialog.vue'
+import { localizeMessage } from '../i18n'
 import { confirmDialog } from '../lib/confirm'
 
+const { t } = useI18n()
 const router = useRouter()
 
 const items = ref<ScrapeJobRow[]>([])
@@ -32,9 +35,9 @@ let bottomObserver: IntersectionObserver | null = null
 const empty = computed(() => !loading.value && !error.value && items.value.length === 0)
 const hasMore = computed(() => page.value + 1 < totalPages.value)
 const statusText = computed(() => {
-  if (loading.value) return '正在加载刮削任务'
+  if (loading.value) return t('tasks.loading')
   if (error.value) return error.value
-  return `共 ${total.value} 个任务`
+  return t('tasks.count', { n: total.value })
 })
 
 const matchFile = computed<ReviewFileRow | null>(() => {
@@ -57,13 +60,13 @@ const matchFile = computed<ReviewFileRow | null>(() => {
 function jobStatusLabel(status: string) {
   switch (status) {
     case 'queued':
-      return '排队中'
+      return t('tasks.status.queued')
     case 'running':
-      return '执行中'
+      return t('tasks.status.running')
     case 'succeeded':
-      return '已完成'
+      return t('tasks.status.succeeded')
     case 'failed':
-      return '失败'
+      return t('tasks.status.failed')
     default:
       return status
   }
@@ -72,13 +75,13 @@ function jobStatusLabel(status: string) {
 function matchStatusLabel(status: string) {
   switch (status) {
     case 'pending':
-      return '待匹配'
+      return t('tasks.match.pending')
     case 'matched':
-      return '已匹配'
+      return t('tasks.match.matched')
     case 'needs_review':
-      return '待人工确认'
+      return t('tasks.match.needsReview')
     case 'failed':
-      return '匹配失败'
+      return t('tasks.match.failed')
     default:
       return status
   }
@@ -102,7 +105,7 @@ function canRetry(job: ScrapeJobRow) {
 
 function shortMessage(message: string | null | undefined) {
   if (!message) return ''
-  const compact = message.replace(/\s+/g, ' ').trim()
+  const compact = localizeMessage(message).replace(/\s+/g, ' ').trim()
   if (!compact) return ''
   return compact.length > 72 ? `${compact.slice(0, 72)}…` : compact
 }
@@ -112,12 +115,21 @@ function hidesCompleted(job: ScrapeJobRow) {
 }
 
 function progressText(job: ScrapeJobRow) {
-  if (job.progress === '待人工确认') return ''
-  if (job.progress) return hidesCompleted(job) && job.progress === '已完成' ? '' : job.progress
-  if (job.status === 'queued') return '等待执行'
-  if (job.status === 'running') return '执行中…'
-  if (job.status === 'succeeded') return hidesCompleted(job) ? '' : '已完成'
-  if (job.status === 'failed') return '失败'
+  const progress = localizeMessage(job.progress)
+  if (progress === t('tasks.match.needsReview') || job.progress === 'scrape.needsReview' ) {
+    return ''
+  }
+  if (job.progress) {
+    const completed =
+      progress === t('tasks.status.succeeded') ||
+      job.progress === 'scrape.completed' ||
+      job.progress === '已完成'
+    return hidesCompleted(job) && completed ? '' : progress
+  }
+  if (job.status === 'queued') return t('tasks.status.waiting')
+  if (job.status === 'running') return t('tasks.status.runningEllipsis')
+  if (job.status === 'succeeded') return hidesCompleted(job) ? '' : t('tasks.status.succeeded')
+  if (job.status === 'failed') return t('tasks.status.failed')
   return ''
 }
 
@@ -148,7 +160,7 @@ async function fetchPage(nextPage: number, append: boolean, silent = false) {
     ok = true
   } catch (e) {
     if (!silent) {
-      error.value = e instanceof Error ? e.message : '加载失败'
+      error.value = e instanceof Error ? e.message : t('error.loadFailed')
       if (!append) items.value = []
     }
   } finally {
@@ -213,22 +225,22 @@ function onConfirmMatch(
         ...current,
         status: 'running',
         matchStatus: 'pending',
-        progress: '人工匹配中',
-        message: '人工匹配中',
+        progress: 'tasks.manualMatching',
+        message: 'tasks.manualMatching',
         lastError: null,
       })
     })
     .catch((e) => {
-      actionError.value = e instanceof Error ? e.message : '匹配失败'
+      actionError.value = e instanceof Error ? e.message : t('error.matchFailed')
     })
 }
 
 async function removeJob(job: ScrapeJobRow) {
   if (!canDelete(job) || deletingId.value || retryingId.value) return
   const ok = await confirmDialog({
-    title: '删除任务',
-    message: `确定删除任务「${job.fileName}」？\n将同时删除对应文件记录。`,
-    confirmLabel: '删除',
+    title: t('tasks.deleteTitle'),
+    message: t('tasks.deleteMessage', { name: job.fileName }),
+    confirmLabel: t('common.delete'),
     danger: true,
   })
   if (!ok) return
@@ -239,7 +251,7 @@ async function removeJob(job: ScrapeJobRow) {
     items.value = items.value.filter((item) => item.id !== job.id)
     total.value = Math.max(0, total.value - 1)
   } catch (e) {
-    actionError.value = e instanceof Error ? e.message : '删除失败'
+    actionError.value = e instanceof Error ? e.message : t('error.deleteFailed')
   } finally {
     deletingId.value = null
   }
@@ -261,7 +273,7 @@ async function retryJob(job: ScrapeJobRow) {
       }
     }
   } catch (e) {
-    actionError.value = e instanceof Error ? e.message : '重试失败'
+    actionError.value = e instanceof Error ? e.message : t('error.retryFailed')
   } finally {
     retryingId.value = null
   }
@@ -355,30 +367,30 @@ onBeforeUnmount(() => {
   <div class="tasks">
     <header class="masthead">
       <div class="brand-block">
-        <button type="button" class="back" @click="back">← 海报墙</button>
-        <h1>刮削任务</h1>
-        <p class="lede">查看队列中的全部任务，可按状态筛选、人工匹配或删除。</p>
+        <button type="button" class="back" @click="back">{{ t('tasks.backToWall') }}</button>
+        <h1>{{ t('tasks.title') }}</h1>
+        <p class="lede">{{ t('tasks.lede') }}</p>
       </div>
       <div class="mast-actions">
         <p :class="['status', { err: !!error && !loading }]">{{ statusText }}</p>
-        <button type="button" class="ghost" :disabled="loading" @click="reload()">刷新</button>
+        <button type="button" class="ghost" :disabled="loading" @click="reload()">{{ t('common.refresh') }}</button>
       </div>
     </header>
 
     <div class="filter-bar">
-      <div class="filters" role="tablist" aria-label="任务状态筛选">
-        <button type="button" :class="{ active: statusFilter === '' }" @click="setStatus('')">全部</button>
+      <div class="filters" role="tablist" :aria-label="t('tasks.filterAria')">
+        <button type="button" :class="{ active: statusFilter === '' }" @click="setStatus('')">{{ t('common.all') }}</button>
         <button type="button" :class="{ active: statusFilter === 'queued' }" @click="setStatus('queued')">
-          排队中
+          {{ t('tasks.status.queued') }}
         </button>
         <button type="button" :class="{ active: statusFilter === 'running' }" @click="setStatus('running')">
-          执行中
+          {{ t('tasks.status.running') }}
         </button>
         <button type="button" :class="{ active: statusFilter === 'needs_review' }" @click="setStatus('needs_review')">
-          待人工确认
+          {{ t('tasks.match.needsReview') }}
         </button>
         <button type="button" :class="{ active: statusFilter === 'failed' }" @click="setStatus('failed')">
-          失败
+          {{ t('tasks.status.failed') }}
         </button>
       </div>
     </div>
@@ -389,11 +401,11 @@ onBeforeUnmount(() => {
 
     <EmptyState
       v-else-if="empty"
-      title="暂无刮削任务"
-      body="创建资料库后，文件会进入这里排队刮削。"
+      :title="t('tasks.emptyTitle')"
+      :body="t('tasks.emptyBody')"
     />
 
-    <section v-else class="job-list" aria-label="刮削任务列表">
+    <section v-else class="job-list" :aria-label="t('tasks.listAria')">
       <article v-for="job in items" :key="job.id" class="job">
         <div class="job-main">
           <div class="file-stack">
@@ -417,7 +429,7 @@ onBeforeUnmount(() => {
               <span>{{ progressText(job) }}</span>
             </span>
             <span v-if="job.mediaLibraryName" class="muted-cell">{{ job.mediaLibraryName }}</span>
-            <span class="muted-cell">尝试次数：{{ job.attempts }}/{{ job.maxAttempts }}</span>
+            <span class="muted-cell">{{ t('tasks.attempts', { n: job.attempts, max: job.maxAttempts }) }}</span>
             <span
               v-if="shortMessage(job.lastError || job.message)"
               class="msg-cell"
@@ -435,13 +447,13 @@ onBeforeUnmount(() => {
             :disabled="retryingId === job.id || deletingId === job.id"
             @click="retryJob(job)"
           >
-            {{ retryingId === job.id ? '重试中…' : '重试' }}
+            {{ retryingId === job.id ? t('tasks.retrying') : t('common.retry') }}
           </button>
           <button v-if="canManualMatch(job)" type="button" class="link-btn" @click="openMatch(job)">
-            人工匹配
+            {{ t('tasks.manualMatch') }}
           </button>
           <button v-if="job.workId" type="button" class="link-btn" @click="openWork(job.workId)">
-            查看作品
+            {{ t('tasks.viewWork') }}
           </button>
           <button
             type="button"
@@ -449,14 +461,14 @@ onBeforeUnmount(() => {
             :disabled="!canDelete(job) || deletingId === job.id || retryingId === job.id"
             @click="removeJob(job)"
           >
-            {{ deletingId === job.id ? '删除中…' : '删除' }}
+            {{ deletingId === job.id ? t('common.deleting') : t('common.delete') }}
           </button>
         </div>
       </article>
     </section>
 
     <div v-if="hasMore" ref="bottomSentinel" class="sentinel" aria-hidden="true" />
-    <p v-if="loadingMore" class="more-status">加载中…</p>
+    <p v-if="loadingMore" class="more-status">{{ t('common.loading') }}</p>
 
     <ManualMatchDialog
       v-if="matchFile"

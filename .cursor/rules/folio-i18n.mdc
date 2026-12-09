@@ -1,0 +1,64 @@
+---
+description: Folio 多语言：共享 JSON 为源、生成 pack、UI/API 文案约定
+alwaysApply: true
+---
+
+# 多语言（i18n）
+
+## 文案源
+
+- **唯一源**：`Folio-Server/common/src/main/resources/i18n/{zh-CN,zh-TW,en-US,ja-JP,ko-KR}.json`（嵌套对象）。
+- 改文案或加 key：**五个 locale 一起改**，key 路径保持一致。
+- 改完后运行：`python agent-tools/_gen_i18n_packs.py`（生成 Web/Client 内置 pack）。
+- **禁止**手改 `Folio-Web/src/i18n/packs/*`、`Folio-Client/lib/i18n/packs/*`（生成物）。
+- **不要**再做运行时拉取 `/api/i18n` 语言包；UI 只用构建期内置 pack。
+
+## 前端用法
+
+- Web：`t('settings.uiLanguage')`（vue-i18n，嵌套消息）。
+- Client：`folioT(context, 'settings.uiLanguage')` / `folioTranslate(...)` / `ref.watch(folioI18nProvider).t(...)`（flat key，与嵌套 JSON 点路径对应）。
+- **不要**在 Web/Client 里写死用户可见中英文（日志、调试除外）。
+- 插值用 `{n}` 等占位，与 JSON 一致：`t('common.minutes', { n: 5 })`。
+
+```dart
+// 不好
+Text('设置')
+
+// 好
+Text(folioT(context, 'settings.title'))
+```
+
+```vue
+<!-- 不好 -->
+<span>界面语言</span>
+
+<!-- 好 -->
+<span>{{ t('settings.uiLanguage') }}</span>
+```
+
+## 服务端 API 文案
+
+- 抛给客户端的错误/提示用 **`error.*`（或已有）消息 key**，不要拼人类可读句子。
+- `ApiExceptionHandler` / `I18nMessages` 按请求 `Accept-Language` 翻译；客户端已带语言头。
+- 业务层翻译 UI pack 无必要；设置偏好走 `/api/auth/ui-locale`（`uiLocale`：`null`/缺省 = 跟随系统）。
+
+```kotlin
+// 不好
+throw ResponseStatusException(BAD_REQUEST, "不支持的界面语言")
+
+// 好
+throw ResponseStatusException(BAD_REQUEST, "error.unsupportedUiLanguage")
+```
+
+## 语言相关概念（勿混）
+
+| 概念 | 含义 |
+|------|------|
+| UI 语言 / `uiLocale` | 界面文案；可「跟随系统」 |
+| 影库/刮削语言 | 元数据语言；向导后通常锁定，与 UI 语言分开 |
+
+支持码：`zh-CN` `zh-TW` `en-US` `ja-JP` `ko-KR`。解析/归一用现有 `UiLocales`（Server）与 `uiLocale.ts` / `ui_locale.dart`（前端），不要另造一套。
+
+## 设置入口
+
+界面语言在设置 **外观（appearance）**，不在账号与安全。

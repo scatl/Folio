@@ -4,6 +4,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:folio/i18n/folio_i18n.dart';
 import 'package:folio/login/login_page_ui_state.dart';
 import 'package:folio/login/login_page_view_model.dart';
 import 'package:folio/session/session_view_model.dart';
@@ -27,8 +28,9 @@ class LoginPage extends ConsumerStatefulWidget {
   ConsumerState<LoginPage> createState() => _LoginPageState();
 }
 
-class _LoginPageState extends ConsumerState<LoginPage>
-    with TickerProviderStateMixin {
+class _LoginPageState extends ConsumerState<LoginPage> with TickerProviderStateMixin {
+  String _t(String key, [Map<String, Object?> args = const {}]) => ref.read(folioI18nProvider).t(key, args);
+
   late final TextEditingController _server;
   late final TextEditingController _username;
   late final TextEditingController _password;
@@ -130,6 +132,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(folioI18nProvider);
     final ui = ref.watch(loginPageProvider);
     ref.listen(loginPageProvider, (prev, next) {
       _syncProbeRing(prev?.serverLink, next.serverLink);
@@ -236,7 +239,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
                           opacity: shown,
                           child: _RoundArrow(
                             icon: Icons.arrow_back_rounded,
-                            label: '返回',
+                            label: _t('common.back'),
                             diameter: 32,
                             onPressed: _back,
                           ),
@@ -297,9 +300,9 @@ class _LoginPageState extends ConsumerState<LoginPage>
       children: [
         _rise(
           _eyebrow,
-          const Text(
-            'SELF-HOSTED LIBRARY',
-            style: TextStyle(
+          Text(
+            _t('login.selfHosted'),
+            style: const TextStyle(
               color: FolioColors.teal,
               fontSize: 11,
               letterSpacing: 1.8,
@@ -341,9 +344,9 @@ class _LoginPageState extends ConsumerState<LoginPage>
         const SizedBox(height: 16),
         _rise(
           _blurb,
-          const Text(
-            '进入你的私人影库。海报、刮削与整理都在这里。',
-            style: TextStyle(
+          Text(
+            _t('login.lede'),
+            style: const TextStyle(
               color: FolioColors.inkMuted,
               height: 1.5,
               fontSize: 15,
@@ -364,8 +367,8 @@ class _LoginPageState extends ConsumerState<LoginPage>
             absorbing: ui.serverLink == ServerLink.checking,
             child: _LineField(
               controller: _server,
-              error: ui.serverLink == ServerLink.down ? ui.error : null,
-              hint: '服务器地址，例如 192.168.1.8:32700',
+              error: ui.serverLink == ServerLink.down ? ref.read(folioI18nProvider).localize(ui.error) : null,
+              hint: _t('login.serverHint'),
               keyboardType: TextInputType.url,
               textInputAction: TextInputAction.done,
               onChanged: (_) {
@@ -383,7 +386,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
           Align(
             child: _RoundArrow(
               icon: Icons.arrow_forward_rounded,
-              label: ui.serverLink == ServerLink.checking ? '正在连接' : '继续',
+              label: ui.serverLink == ServerLink.checking ? _t('login.connecting') : _t('login.continue'),
               probe: ui.serverLink == ServerLink.checking ? _probe.value : null,
               onPressed: ui.serverLink == ServerLink.checking ? null : _continue,
             ),
@@ -406,7 +409,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
           _stepIn(
             _span(t, 0.0, 0.62),
             _LineField(
-              label: '用户名',
+              label: _t('login.username'),
               controller: _username,
               textInputAction: TextInputAction.next,
               onChanged: (_) {
@@ -419,9 +422,9 @@ class _LoginPageState extends ConsumerState<LoginPage>
           _stepIn(
             _span(t, 0.16, 0.78),
               _LineField(
-                label: '密码',
+                label: _t('login.password'),
                 controller: _password,
-                error: ui.serverLink == ServerLink.down ? null : ui.error,
+                error: ui.serverLink == ServerLink.down ? null : ref.read(folioI18nProvider).localize(ui.error),
                 maskCharacters: true,
                 obscureText: !_showPassword,
               textInputAction: TextInputAction.done,
@@ -441,7 +444,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
                 child: Text(
-                  _showPassword ? '隐藏' : '显示',
+                  _showPassword ? _t('common.hide') : _t('common.show'),
                   style: const TextStyle(fontSize: 13),
                 ),
               ),
@@ -1051,7 +1054,7 @@ class _EnterButtonState extends State<_EnterButton>
     return Semantics(
       button: true,
       enabled: enabled,
-      label: widget.busy ? '正在进入' : '进入影库',
+      label: folioI18nOf(context).t(widget.busy ? 'login.entering' : 'login.enterLibrary'),
       child: GestureDetector(
         onTap: enabled ? widget.onPressed : null,
         behavior: HitTestBehavior.opaque,
@@ -1095,7 +1098,7 @@ class _EnterButtonState extends State<_EnterButton>
                     ),
                   Center(
                     child: Text(
-                      widget.busy ? '正在进入…' : '进入影库',
+                      folioI18nOf(context).t(widget.busy ? 'login.entering' : 'login.enterLibrary'),
                       style: TextStyle(
                         color: color,
                         fontWeight: FontWeight.w700,

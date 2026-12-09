@@ -43,11 +43,11 @@ class EmbeddedSubtitleService(
     }
 
     fun extract(fileId: Long, index: Int): ByteArray {
-        if (index < 0) throw ResponseStatusException(HttpStatus.BAD_REQUEST, "无效的字幕轨")
+        if (index < 0) throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.subtitleTrackInvalid")
         val path = videoPath(fileId)
         val key = cacheKey(path)
         val track = list(fileId).firstOrNull { it.index == index }
-            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "这条字幕不是文本格式")
+            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "error.subtitleNotText")
         val extractKey = "$key#$index"
         synchronized(extracted) {
             extracted[extractKey]?.let { return it }
@@ -66,11 +66,11 @@ class EmbeddedSubtitleService(
 
     private fun videoPath(fileId: Long): Path {
         val row = files.findById(fileId).orElseThrow {
-            ResponseStatusException(HttpStatus.NOT_FOUND, "文件不存在")
+            ResponseStatusException(HttpStatus.NOT_FOUND, "error.fileNotFound")
         }
         val path = Path.of(row.locator).toAbsolutePath().normalize()
         if (!Files.isRegularFile(path)) {
-            throw ResponseStatusException(HttpStatus.NOT_FOUND, "文件不存在")
+            throw ResponseStatusException(HttpStatus.NOT_FOUND, "error.fileNotFound")
         }
         return path
     }
@@ -135,19 +135,19 @@ class EmbeddedSubtitleService(
                     output.toString(),
                 ).redirectError(ProcessBuilder.Redirect.DISCARD).start()
             } catch (ex: Exception) {
-                throw ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "未找到 ffmpeg")
+                throw ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "error.ffmpegMissing")
             }
             val finished = process.waitFor(EXTRACT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
             if (!finished) {
                 process.destroyForcibly()
-                throw ResponseStatusException(HttpStatus.GATEWAY_TIMEOUT, "字幕抽出超时")
+                throw ResponseStatusException(HttpStatus.GATEWAY_TIMEOUT, "error.subtitleExtractTimeout")
             }
             if (process.exitValue() != 0 || !Files.isRegularFile(output)) {
-                throw ResponseStatusException(HttpStatus.BAD_GATEWAY, "字幕抽出失败")
+                throw ResponseStatusException(HttpStatus.BAD_GATEWAY, "error.subtitleExtractFailed")
             }
             val size = Files.size(output)
-            if (size <= 0) throw ResponseStatusException(HttpStatus.BAD_GATEWAY, "字幕抽出失败")
-            if (size > MAX_BYTES) throw ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE, "字幕文件过大")
+            if (size <= 0) throw ResponseStatusException(HttpStatus.BAD_GATEWAY, "error.subtitleExtractFailed")
+            if (size > MAX_BYTES) throw ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE, "error.subtitleTooLarge")
             return Files.readAllBytes(output)
         } finally {
             Files.deleteIfExists(output)

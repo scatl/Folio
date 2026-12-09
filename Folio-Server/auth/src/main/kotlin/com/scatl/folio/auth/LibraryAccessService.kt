@@ -116,10 +116,10 @@ open class LibraryAccessService(
             .setParameter("fileId", fileId)
             .resultList
             .firstOrNull()
-            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "文件不存在")
+            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "error.fileNotFound")
         return (id as Number).toLong()
     }
 
     private fun forbidden(): Nothing =
-        throw ResponseStatusException(HttpStatus.FORBIDDEN, "没有权限")
+        throw ResponseStatusException(HttpStatus.FORBIDDEN, "error.forbidden")
 }

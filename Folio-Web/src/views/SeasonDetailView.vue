@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { getSeason, getWorkPlayback } from '../api/client'
 import type { CreditView, PlaybackProgress, ReviewFileRow, VideoView } from '../api/types'
@@ -13,7 +14,9 @@ import { useArtworkTint } from '../lib/artworkColor'
 import { currentUser } from '../auth/session'
 import { displayImageUrl } from '../lib/imageSource'
 import { pickArtworkUrl } from '../lib/scrapeLanguage'
+import { localizeMessage } from '../i18n'
 
+const { t, locale } = useI18n()
 const route = useRoute()
 const router = useRouter()
 
@@ -47,9 +50,14 @@ const { pageStyle } = useArtworkTint(backdropUrl)
 
 const seasonTitle = computed(() => {
   if (!season.value) return ''
-  const base = `第 ${season.value.seasonNumber} 季`
+  const base = t('work.seasonN', { n: season.value.seasonNumber })
   const name = season.value.name?.trim()
-  if (!name || name === base || /^season\s*\d+$/i.test(name)) return base
+  const generic =
+    !name ||
+    name === base ||
+    /^season\s*\d+$/i.test(name) ||
+    name.replace(/\s+/g, '') === `\u7b2c${season.value.seasonNumber}\u5b63`
+  if (generic) return base
   return `${base} ${name}`
 })
 
@@ -71,9 +79,9 @@ const totalRuntime = computed(() => {
   if (minutes <= 0) return null
   const hours = Math.floor(minutes / 60)
   const rest = minutes % 60
-  if (hours <= 0) return `${rest}分`
-  if (rest === 0) return `${hours}小时`
-  return `${hours}小时${rest}分`
+  if (hours <= 0) return t('season.minutesShort', { n: rest })
+  if (rest === 0) return t('season.hours', { n: hours })
+  return t('season.hoursMinutes', { hours, minutes: rest })
 })
 
 const averageScore = computed(() => {
@@ -97,8 +105,8 @@ function isCast(credit: CreditView) {
 }
 
 function creditSubtitle(credit: CreditView) {
-  const role = isCast(credit) ? credit.character || '演员' : credit.job || credit.department || '制作'
-  return credit.episodeCount != null ? `${role} · ${credit.episodeCount} 集` : role
+  const role = isCast(credit) ? credit.character || t('common.cast') : credit.job || credit.department || t('work.production')
+  return credit.episodeCount != null ? t('season.creditEpisodes', { role, n: credit.episodeCount }) : role
 }
 
 function toPeople(credits: CreditView[], cast: boolean): PersonItem[] {
@@ -169,9 +177,9 @@ const playHint = computed(() => {
       ? `S${progress.seasonNumber}E${progress.episodeNumber}`
       : ''
   if (progress.resumePositionMs != null && progress.resumePositionMs > 0) {
-    return [label, `已看至 ${formatClock(progress.resumePositionMs)}`].filter(Boolean).join(' · ')
+    return [label, t('player.resumeAt', { time: formatClock(progress.resumePositionMs) })].filter(Boolean).join(' · ')
   }
-  return [label, '下一集'].filter(Boolean).join(' · ')
+  return [label, t('player.nextEpisode')].filter(Boolean).join(' · ')
 })
 
 function formatClock(ms: number) {
@@ -225,7 +233,7 @@ function openEpisode(episodeNumber: number) {
 
 async function load(workId: number, seasonNumber: number) {
   if (!Number.isFinite(workId) || !Number.isFinite(seasonNumber)) {
-    error.value = '无效的季参数'
+    error.value = t('error.invalidSeasonParams')
     loading.value = false
     return
   }
@@ -241,7 +249,7 @@ async function load(workId: number, seasonNumber: number) {
       seasonProgress.value = progress
     }
   } catch (e) {
-    error.value = e instanceof Error ? e.message : '季详情加载失败'
+    error.value = e instanceof Error ? localizeMessage(e.message) : t('error.seasonLoadFailed')
   } finally {
     loading.value = false
   }
@@ -287,7 +295,7 @@ onMounted(() => {
     <div v-else-if="error" class="hero">
       <div class="hero-shade" />
       <div class="hero-inner">
-        <button class="back" type="button" @click="goBack">← 返回</button>
+        <button class="back" type="button" @click="goBack">{{ t('common.backArrow') }}</button>
         <p class="state error">{{ error }}</p>
       </div>
     </div>
@@ -299,7 +307,7 @@ onMounted(() => {
       >
         <div class="hero-shade" />
         <div class="hero-inner">
-          <button class="back" type="button" @click="goBack">← 返回 {{ detail.workTitle }}</button>
+          <button class="back" type="button" @click="goBack">{{ t('season.backTo', { title: detail.workTitle }) }}</button>
 
           <div class="hero-body">
             <div class="hero-poster">
@@ -311,11 +319,11 @@ onMounted(() => {
               <div v-if="totalRuntime || averageScore || season.episodes.length" class="metrics">
                 <div v-if="totalRuntime" class="metric">
                   <strong>{{ totalRuntime }}</strong>
-                  <span>本季片长</span>
+                  <span>{{ t('season.runtime') }}</span>
                 </div>
                 <div v-if="averageScore" class="metric">
                   <strong>{{ averageScore }}</strong>
-                  <span>分集均分</span>
+                  <span>{{ t('season.averageRating') }}</span>
                 </div>
                 <div v-if="season.episodes.length" class="metric">
                   <strong class="metric-local">
@@ -329,12 +337,12 @@ onMounted(() => {
                       </svg>
                     </i>
                   </strong>
-                  <span>本地 / 资料</span>
+                  <span>{{ t('season.localVsCatalog') }}</span>
                 </div>
               </div>
               <div v-if="seasonPlayable" class="play-actions">
                 <button type="button" class="play-primary" @click="openSeasonPlay">
-                  {{ continuingSeason ? '继续观看' : '播放本季' }}
+                  {{ continuingSeason ? t('wall.continueWatching') : t('season.play') }}
                 </button>
               </div>
               <p v-if="playHint" class="play-hint">{{ playHint }}</p>
@@ -346,7 +354,7 @@ onMounted(() => {
 
       <div class="body">
         <section class="block">
-          <h2>剧集（{{ season.episodes.length }}）</h2>
+          <h2>{{ t('season.episodesHeading', { n: season.episodes.length }) }}</h2>
           <ul v-if="season.episodes.length" class="episode-list">
             <li
               v-for="ep in season.episodes"
@@ -360,47 +368,47 @@ onMounted(() => {
               <div class="ep-still">
                 <PosterMedia
                   :src="stillOfEpisode(ep.artworks)"
-                  :alt="ep.title || `第 ${ep.episodeNumber} 集`"
+                  :alt="ep.title || t('player.episodeN', { n: ep.episodeNumber })"
                   size-kind="still"
                 />
-                <span v-if="ep.files?.length" class="ep-badge">本地</span>
+                <span v-if="ep.files?.length" class="ep-badge">{{ t('common.local') }}</span>
               </div>
               <div class="ep-copy">
                 <div class="ep-head">
-                  <strong><span class="ep-no">{{ ep.episodeNumber }}、</span>{{ ep.title || '未命名' }}</strong>
+                  <strong><span class="ep-no">{{ t('work.episodeIndex', { n: ep.episodeNumber }) }}</span>{{ ep.title || t('common.untitled') }}</strong>
                   <span v-if="episodeScore(ep.voteAverage)" class="ep-score">{{ episodeScore(ep.voteAverage) }}</span>
                 </div>
                 <small>
                   <template v-if="ep.airDate">{{ ep.airDate }}</template>
                   <template v-if="ep.runtimeMinutes">
-                    <template v-if="ep.airDate"> · </template>{{ ep.runtimeMinutes }} 分钟
+                    <template v-if="ep.airDate"> · </template>{{ t('common.minutes', { n: ep.runtimeMinutes }) }}
                   </template>
-                  <template v-if="ep.absoluteNumber != null"> · 绝对集 {{ ep.absoluteNumber }}</template>
+                  <template v-if="ep.absoluteNumber != null"> · {{ t('season.absolute', { n: ep.absoluteNumber }) }}</template>
                   <template v-if="ep.voteCount != null && episodeScore(ep.voteAverage)">
-                    · {{ ep.voteCount.toLocaleString('zh-CN') }} 票
+                    · {{ t('work.voteCount', { n: ep.voteCount.toLocaleString(locale) }) }}
                   </template>
                 </small>
                 <p v-if="ep.overview">{{ ep.overview }}</p>
               </div>
             </li>
           </ul>
-          <p v-else class="empty">暂无分集资料</p>
+          <p v-else class="empty">{{ t('season.noEpisodes') }}</p>
         </section>
 
-        <PeopleRail title="演员" :items="castItems" />
-        <PeopleRail title="制作人员" :items="crewItems" />
+        <PeopleRail :title="t('common.cast')" :items="castItems" />
+        <PeopleRail :title="t('common.crew')" :items="crewItems" />
 
         <section v-if="detail.videos?.length" class="block">
-          <h2>相关视频</h2>
+          <h2>{{ t('player.relatedVideos') }}</h2>
           <ul class="video-list">
             <li v-for="video in detail.videos" :key="video.externalId">
               <div>
-                <strong>{{ video.name || video.type || '视频' }}</strong>
+                <strong>{{ video.name || video.type || t('common.video') }}</strong>
                 <small>
                   {{ video.site || '—' }}
                   <template v-if="video.type"> · {{ video.type }}</template>
                   <template v-if="video.language"> · {{ video.language }}</template>
-                  <template v-if="video.official != null"> · {{ video.official ? '官方' : '非官方' }}</template>
+                  <template v-if="video.official != null"> · {{ video.official ? t('common.official') : t('common.unofficial') }}</template>
                 </small>
               </div>
               <a
@@ -408,15 +416,15 @@ onMounted(() => {
                 :href="videoUrl(video)!"
                 target="_blank"
                 rel="noreferrer"
-              >打开</a>
+              >{{ t('common.open') }}</a>
             </li>
           </ul>
         </section>
 
-        <ArtworkRail v-if="posterArts.length > 1" title="季海报" kind="poster" :items="posterArts" />
+        <ArtworkRail v-if="posterArts.length > 1" :title="t('season.posters')" kind="poster" :items="posterArts" />
 
         <section v-if="detail.externalIds?.length" class="block">
-          <h2>外部 ID</h2>
+          <h2>{{ t('work.externalIds') }}</h2>
           <div class="external-grid">
             <component
               :is="externalHref(ext.provider, ext.externalId) ? 'a' : 'div'"
@@ -441,11 +449,11 @@ onMounted(() => {
         class="file-pick"
         role="dialog"
         aria-modal="true"
-        aria-label="选择要播放的文件"
+        :aria-label="t('player.pickFile')"
         @click.self="fileChoices = null"
       >
         <div class="file-pick-card">
-          <h2>选择要播放的文件</h2>
+          <h2>{{ t('player.pickFile') }}</h2>
           <button v-for="file in fileChoices" :key="file.id" type="button" @click="openFile(file.id)">
             {{ file.fileName }}
           </button>

@@ -10,6 +10,7 @@ import 'package:folio/theme/folio_theme.dart';
 import 'package:folio/util/app_log.dart';
 import 'package:folio/widget/folio_widgets.dart';
 import 'package:go_router/go_router.dart';
+import 'package:folio/i18n/folio_i18n.dart';
 
 class LogsPage extends ConsumerStatefulWidget {
   const LogsPage({super.key});
@@ -180,16 +181,16 @@ class _LogsPageState extends ConsumerState<LogsPage> with TickerProviderStateMix
                 child: Row(
                   children: [
                     IconButton(onPressed: () => context.pop(), icon: const Icon(Icons.arrow_back)),
-                    Expanded(child: Text('日志', style: folioDisplay(size: 22, weight: FontWeight.w400))),
+                    Expanded(child: Text(folioTranslate('nav.logs'), style: folioDisplay(size: 22, weight: FontWeight.w400))),
                     IconButton(
-                      tooltip: '刷新',
+                      tooltip: folioTranslate('logs.refresh'),
                       onPressed: refreshing ? null : _refresh,
                       icon: FolioRefreshIcon(spinning: refreshing),
                     ),
                   ],
                 ),
               ),
-              _tabBar(_sourceTabs, const ['服务器', '本地']),
+              _tabBar(_sourceTabs, [folioTranslate('logs.server'), folioTranslate('logs.local')]),
               _tabBar(_levelTabs, logLevelLabels),
               Expanded(
                 child: TabBarView(
@@ -209,23 +210,23 @@ class _LogsPageState extends ConsumerState<LogsPage> with TickerProviderStateMix
 
   Widget _serverPane() {
     if (_serverLoading && _server == null) {
-      return const Center(child: FolioLoading(label: '正在读取日志'));
+      return Center(child: FolioLoading(label: folioTranslate('logs.reading')));
     }
     if (_serverError != null && _server == null) {
-      return EmptyHint(title: '日志读取失败', body: _serverError!, error: true);
+      return EmptyHint(title: folioTranslate('logs.readFailed'), body: _serverError!, error: true);
     }
     final listed = _server;
     if (listed == null || !listed.available) {
       return EmptyHint(
-        title: '没有服务器日志',
-        body: listed?.message ?? '日志目录不可用',
+        title: folioTranslate('logs.noServer'),
+        body: listed?.message ?? folioTranslate('logs.dirUnavailable'),
       );
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (listed.files.isEmpty)
-          const Expanded(child: EmptyHint(title: '还没有日志文件', body: '服务端开始写文件后，当天和最近几天的日志会出现在这里。'))
+          Expanded(child: EmptyHint(title: folioTranslate('logs.noFilesTitle'), body: folioTranslate('logs.noFilesBody')))
         else ...[
           _dateChips([
             for (final file in listed.files)
@@ -240,7 +241,7 @@ class _LogsPageState extends ConsumerState<LogsPage> with TickerProviderStateMix
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
               child: Text(
-                '只显示最后 ${_content!.lineCount} 行，共 ${_content!.totalLines} 行',
+                folioTranslate('logs.tail', {'shown': _content!.lineCount, 'total': _content!.totalLines}),
                 style: const TextStyle(color: FolioColors.copper, fontSize: 12),
               ),
             ),
@@ -298,10 +299,10 @@ class _LogsPageState extends ConsumerState<LogsPage> with TickerProviderStateMix
 
   Widget _contentBody() {
     if (_contentLoading && _content == null) {
-      return const Center(child: FolioLoading(label: '正在读取日志'));
+      return Center(child: FolioLoading(label: folioTranslate('logs.reading')));
     }
     if (_contentError != null && _content == null) {
-      return EmptyHint(title: '日志读取失败', body: _contentError!, error: true);
+      return EmptyHint(title: folioTranslate('logs.readFailed'), body: _contentError!, error: true);
     }
     final text = _content?.text ?? '';
     return _logText(_serverScroll, text);
@@ -309,23 +310,23 @@ class _LogsPageState extends ConsumerState<LogsPage> with TickerProviderStateMix
 
   Widget _localPane() {
     if (_localLoading && _local == null) {
-      return const Center(child: FolioLoading(label: '正在读取日志'));
+      return Center(child: FolioLoading(label: folioTranslate('logs.reading')));
     }
     if (_localError != null && _local == null) {
-      return EmptyHint(title: '日志读取失败', body: _localError!, error: true);
+      return EmptyHint(title: folioTranslate('logs.readFailed'), body: _localError!, error: true);
     }
     final local = _local;
     if (local == null || !local.supported) {
-      return const EmptyHint(
-        title: '没有本地日志',
-        body: '这个环境不会写本地日志文件。',
+      return EmptyHint(
+        title: folioTranslate('logs.noLocal'),
+        body: folioTranslate('logs.localUnsupported'),
       );
     }
     final days = localLogDays(local.lines);
     if (days.isEmpty) {
       return EmptyHint(
-        title: '还没有本地日志',
-        body: local.path ?? '应用支持目录下的 app_debug.log',
+        title: folioTranslate('logs.noLocalYet'),
+        body: local.path ?? folioTranslate('logs.localPath'),
       );
     }
     final selected = days.where((day) => day.date == _localDay).firstOrNull ?? days.first;

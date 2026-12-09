@@ -4,12 +4,14 @@ import 'package:dio/dio.dart';
 class ApiFailure {
   const ApiFailure({
     required this.message,
+    this.args = const {},
     this.error,
     this.statusCode,
     this.isCancel = false,
   });
 
   final String message;
+  final Map<String, Object?> args;
   final Object? error;
   final int? statusCode;
   final bool isCancel;
@@ -19,16 +21,19 @@ class ApiFailure {
   factory ApiFailure.from(Object error) {
     if (error is ApiFailure) return error;
     if (error is NoActiveServerError) {
-      return ApiFailure(message: '尚未配置服务端', error: error);
+      return ApiFailure(message: 'error.noActiveServer', error: error);
     }
     if (error is InvalidServerUrlError) {
       return ApiFailure(message: error.message, error: error);
     }
     if (error is DioException) {
+      final message = _dioMessage(error);
+      final code = error.response?.statusCode;
       return ApiFailure(
-        message: _dioMessage(error),
+        message: message,
+        args: message == 'error.requestFailedStatus' ? {'status': code ?? 0} : const {},
         error: error,
-        statusCode: error.response?.statusCode,
+        statusCode: code,
         isCancel: error.type == DioExceptionType.cancel,
       );
     }
@@ -50,17 +55,17 @@ class ApiFailure {
       case DioExceptionType.receiveTimeout:
       case DioExceptionType.transformTimeout:
       case DioExceptionType.connectionError:
-        return '无法连接服务端';
+        return 'error.cannotReachServer';
       case DioExceptionType.badResponse:
         final code = error.response?.statusCode;
-        if (code == 401) return '未登录';
-        return '请求失败 (${code ?? 0})';
+        if (code == 401) return 'error.notSignedIn';
+        return 'error.requestFailedStatus';
       case DioExceptionType.badCertificate:
-        return '证书校验失败';
+        return 'error.badCertificate';
       case DioExceptionType.cancel:
-        return '请求已取消';
+        return 'error.requestCancelled';
       case DioExceptionType.unknown:
-        return error.message ?? '请求失败';
+        return error.message ?? 'error.requestFailed';
     }
   }
 }

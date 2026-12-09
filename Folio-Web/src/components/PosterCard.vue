@@ -1,14 +1,17 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import type { WorkCard } from '../api/types'
 import { watchLabel } from '../lib/browse'
 import PosterMedia from './PosterMedia.vue'
+
+const { t } = useI18n()
 
 const props = defineProps<{
   work: WorkCard
   index: number
   motion?: boolean
-  /** 覆盖左下角类型标签，例如系列条里的「当前」。 */
+  /** Overrides the kind chip, for example Current on a collection row. */
   kindOverride?: string | null
   current?: boolean
 }>()
@@ -32,7 +35,7 @@ function mark(watched: boolean) {
 
 function kindLabel(kind: string) {
   if (props.kindOverride?.trim()) return props.kindOverride.trim()
-  return kind === 'series' ? '剧集' : '电影'
+  return kind === 'series' ? t('common.seriesKind') : t('common.movie')
 }
 
 function formatRating(value: number | null) {
@@ -55,13 +58,13 @@ function formatRating(value: number | null) {
     <div class="poster-frame">
       <PosterMedia class="poster-img" :src="work.posterUrl" :alt="work.title" />
       <div class="poster-veil" />
-      <button type="button" class="mark" aria-label="观看状态" :aria-expanded="menuOpen" @click="toggleMenu">
-        {{ watchLabel(work.watchState) || '标记' }}
+      <button type="button" class="mark" :aria-label="t('browse.watchStatus')" :aria-expanded="menuOpen" @click="toggleMenu">
+        {{ watchLabel(work.watchState) || t('common.mark') }}
       </button>
       <div v-if="menuOpen" class="mark-menu" @click.stop>
-        <button v-if="work.watchState !== 'watched'" type="button" @click="mark(true)">标为已看</button>
-        <button v-if="work.watchState && work.watchState !== 'unwatched'" type="button" @click="mark(false)">标为未看</button>
-        <button v-if="!work.watchState" type="button" @click="mark(false)">标为未看</button>
+        <button v-if="work.watchState !== 'watched'" type="button" @click="mark(true)">{{ t('wall.markWatched') }}</button>
+        <button v-if="work.watchState && work.watchState !== 'unwatched'" type="button" @click="mark(false)">{{ t('wall.markUnwatched') }}</button>
+        <button v-if="!work.watchState" type="button" @click="mark(false)">{{ t('wall.markUnwatched') }}</button>
       </div>
       <div class="poster-meta">
         <span class="kind">{{ kindLabel(work.kind) }}</span>

@@ -17,6 +17,8 @@ import 'package:volume_controller/volume_controller.dart';
 import 'package:folio/api/api_path.dart';
 import 'package:folio/api/entity/models.dart';
 import 'package:folio/http/api_client.dart';
+import 'package:folio/i18n/folio_i18n.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:folio/play/format.dart';
 import 'package:folio/play/play_library.dart';
 import 'package:folio/play/playback_resolve.dart';
@@ -72,6 +74,9 @@ enum _DragAxis { undecided, horizontal, vertical }
 enum _TopBarAction { orientation, audio, subtitle, rate, skip, decode, info }
 
 class _PlayerPageState extends State<PlayerPage> with TickerProviderStateMixin {
+  String _t(String key, [Map<String, Object?> args = const {}]) =>
+      ProviderScope.containerOf(context).read(folioI18nProvider).t(key, args);
+
   static var _openCount = 0;
   static var _hardwareDecode = true;
 
@@ -393,20 +398,20 @@ class _PlayerPageState extends State<PlayerPage> with TickerProviderStateMixin {
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
             ),
-            child: Text(_playlistMode ? '播放列表' : '选集'),
+            child: Text(_playlistMode ? folioTranslate('player.playlist') : folioTranslate('player.episodes')),
           ),
-        const _PhoneClock(),
+        _PhoneClock(),
         if (hideMore)
-          const SizedBox(width: 16)
+          SizedBox(width: 16)
         else if (landscape)
           IconButton(
-            tooltip: '更多',
+            tooltip: folioTranslate('player.more'),
             onPressed: _openSidePanel,
             icon: const Icon(Icons.more_vert),
           )
         else
           PopupMenuButton<_TopBarAction>(
-            tooltip: '更多',
+            tooltip: folioTranslate('player.more'),
             icon: const Icon(Icons.more_vert),
             color: const Color(0xFF2A2A2A),
             onSelected: (action) {
@@ -443,30 +448,30 @@ class _PlayerPageState extends State<PlayerPage> with TickerProviderStateMixin {
                   value: _TopBarAction.orientation,
                   child: item(
                     Icons.stay_current_landscape,
-                    '横屏',
+                    folioTranslate('player.landscape'),
                   ),
                 ),
                 PopupMenuItem(
                   value: _TopBarAction.audio,
-                  child: item(Icons.audiotrack, '音轨'),
+                  child: item(Icons.audiotrack, folioTranslate('player.audioTrack')),
                 ),
                 PopupMenuItem(
                   value: _TopBarAction.subtitle,
-                  child: item(Icons.subtitles_outlined, '字幕'),
+                  child: item(Icons.subtitles_outlined, folioTranslate('videoInfo.subtitles')),
                 ),
                 PopupMenuItem(
                   value: _TopBarAction.rate,
-                  child: item(Icons.speed, '倍速 ${_rateLabel(_playbackRate)}'),
+                  child: item(Icons.speed, folioTranslate('player.speedLine', {'rate': _rateLabel(_playbackRate)})),
                 ),
                 PopupMenuItem(
                   value: _TopBarAction.skip,
-                  child: item(Icons.skip_next, '片头片尾 · ${skipModeLabel(_skipMode)}'),
+                  child: item(Icons.skip_next, folioTranslate('player.skipSummary', {'mode': skipModeLabel(_skipMode)})),
                 ),
                 PopupMenuItem(
                   value: _TopBarAction.decode,
                   child: item(
                     _hardwareDecode ? Icons.memory : Icons.memory_outlined,
-                    _hardwareDecode ? '硬解' : '软解',
+                    _hardwareDecode ? folioTranslate('player.hwDecode') : folioTranslate('player.swDecode'),
                   ),
                 ),
                 PopupMenuItem(
@@ -540,8 +545,8 @@ class _PlayerPageState extends State<PlayerPage> with TickerProviderStateMixin {
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                 child: Text(
                   _levelIsBrightness
-                      ? '亮度 ${(_brightness * 100).round()}%'
-                      : '音量 ${(_volume * 100).round()}%',
+                      ? folioTranslate('player.brightness', {'n': (_brightness * 100).round()})
+                      : folioTranslate('player.volume', {'n': (_volume * 100).round()}),
                 ),
               ),
             ),
@@ -557,7 +562,7 @@ class _PlayerPageState extends State<PlayerPage> with TickerProviderStateMixin {
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                 child: Text(
-                  '${_seekPreview < _seekOrigin ? '快退 ' : '快进 '}'
+                  '${_seekPreview < _seekOrigin ? folioTranslate('player.seekBack') : folioTranslate('player.seekForward')}'
                   '${formatDuration((_seekPreview - _seekOrigin).abs())}'
                   '  ·  ${formatDuration(_seekPreview)}',
                 ),
@@ -642,7 +647,7 @@ class _PlayerPageState extends State<PlayerPage> with TickerProviderStateMixin {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               _HoldSeekButton(
-                                tooltip: '后退5秒',
+                                tooltip: folioTranslate('player.back5'),
                                 icon: Icons.replay_5,
                                 size: skipSize,
                                 onTap: () => _skipBy(-5),
@@ -650,7 +655,7 @@ class _PlayerPageState extends State<PlayerPage> with TickerProviderStateMixin {
                                 onHoldEnd: _stopSkipRepeat,
                               ),
                               IconButton(
-                                tooltip: '上一个',
+                                tooltip: folioTranslate('player.prev'),
                                 onPressed: _playPrevious,
                                 icon: Icon(Icons.skip_previous_rounded, size: stepSize),
                               ),
@@ -664,12 +669,12 @@ class _PlayerPageState extends State<PlayerPage> with TickerProviderStateMixin {
                                 ),
                               ),
                               IconButton(
-                                tooltip: '下一个',
+                                tooltip: folioTranslate('player.next'),
                                 onPressed: _playNext,
                                 icon: Icon(Icons.skip_next_rounded, size: stepSize),
                               ),
                               _HoldSeekButton(
-                                tooltip: '前进5秒',
+                                tooltip: folioTranslate('player.forward5'),
                                 icon: Icons.forward_5,
                                 size: skipSize,
                                 onTap: () => _skipBy(5),
@@ -1027,13 +1032,13 @@ class _PlayerPageState extends State<PlayerPage> with TickerProviderStateMixin {
                                   ),
                                 )
                               else
-                                const Row(
+                                Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     _PrepareLiveDot(),
                                     SizedBox(width: 8),
                                     Text(
-                                      '播放准备中',
+                                      folioTranslate('player.preparing'),
                                       style: TextStyle(
                                         fontSize: 14,
                                         fontWeight: FontWeight.w600,

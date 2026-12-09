@@ -265,7 +265,7 @@ class LibraryReconcileService(
         file.episode = null
         file.matchStatus = MatchStatus.pending
         file.confidence = null
-        file.message = "文件已变化，重新刮削"
+        file.message = "scrape.fileChanged"
         file.parsedTitle = null
         file.parsedYear = null
         file.parsedSeason = null
@@ -294,7 +294,7 @@ class LibraryReconcileService(
             return
         }
         job.status = JobStatus.queued
-        job.progress = "等待执行"
+        job.progress = "scrape.waiting"
         job.attempts = 0
         job.nextRunAt = now
         job.lastError = null
@@ -307,7 +307,7 @@ class LibraryReconcileService(
 
     fun requireLibrary(libraryId: Long) {
         if (!libraries.existsById(libraryId)) {
-            throw ResponseStatusException(HttpStatus.NOT_FOUND, "资料库不存在")
+            throw ResponseStatusException(HttpStatus.NOT_FOUND, "error.libraryNotFound")
         }
     }
 

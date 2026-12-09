@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:folio/api/api_path.dart';
+import 'package:folio/i18n/folio_i18n.dart';
 import 'package:folio/api/entity/models.dart';
 import 'package:folio/http/api_client.dart';
 import 'package:folio/theme/folio_theme.dart';
@@ -53,7 +54,7 @@ class ManualMatchArgs {
     this.parsedSeason,
     this.parsedEpisode,
     this.initialKind,
-    this.title = '人工匹配',
+    this.title = 'match.title',
     this.files = const [],
   });
 
@@ -70,7 +71,7 @@ class ManualMatchArgs {
   factory ManualMatchArgs.files({
     required List<LibraryFileBrief> files,
     required String kind,
-    String title = '重新匹配',
+    String title = 'tasks.rematch',
   }) {
     final first = files.first;
     return ManualMatchArgs(
@@ -117,6 +118,8 @@ class ManualMatchPage extends ConsumerStatefulWidget {
 }
 
 class _ManualMatchPageState extends ConsumerState<ManualMatchPage> {
+  String _t(String key, [Map<String, Object?> args = const {}]) => ref.read(folioI18nProvider).t(key, args);
+
   late final TextEditingController _query;
   late final TextEditingController _year;
   late final TextEditingController _season;
@@ -225,7 +228,7 @@ class _ManualMatchPageState extends ConsumerState<ManualMatchPage> {
   Future<void> _search() async {
     if (_invalid(_year.text) || (_kind == 'series' && (_invalid(_season.text) || _invalid(_episode.text)))) {
       setState(() {
-        _error = '年份、季、集请填写正整数，或留空使用默认值';
+        _error = 'tasks.badNumbers';
         _candidates = const [];
       });
       return;
@@ -262,12 +265,12 @@ class _ManualMatchPageState extends ConsumerState<ManualMatchPage> {
 
   void _choose(MatchCandidate candidate) {
     if (_invalid(_year.text) || (_fixingOne && _kind == 'series' && (_invalid(_season.text) || _invalid(_episode.text)))) {
-      setState(() => _error = '年份、季、集请填写正整数，或留空使用默认值');
+      setState(() => _error = 'tasks.badNumbers');
       return;
     }
     final tmdbId = int.tryParse(candidate.externalId);
     if (tmdbId == null) {
-      setState(() => _error = '候选编号无效');
+      setState(() => _error = 'tasks.badCandidate');
       return;
     }
     final whole = _wholeWork && _kind == 'series';
@@ -290,9 +293,10 @@ class _ManualMatchPageState extends ConsumerState<ManualMatchPage> {
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(folioI18nProvider);
     final yearHint = _kind == 'series'
-        ? '留空不限年份'
-        : (_parsedYear == null ? '年份' : '默认 $_parsedYear');
+        ? _t('tasks.yearAny')
+        : (_parsedYear == null ? _t('common.year') : _t('match.yearDefault', {'n': _parsedYear}));
     return FolioBackdrop(
       child: Scaffold(
         backgroundColor: Colors.transparent,
@@ -306,7 +310,7 @@ class _ManualMatchPageState extends ConsumerState<ManualMatchPage> {
                   children: [
                     IconButton(onPressed: () => context.pop(), icon: const Icon(Icons.arrow_back)),
                     Expanded(
-                      child: Text(args.title, style: folioDisplay(size: 22, weight: FontWeight.w400)),
+                      child: Text(ref.read(folioI18nProvider).localize(args.title), style: folioDisplay(size: 22, weight: FontWeight.w400)),
                     ),
                   ],
                 ),
@@ -318,7 +322,7 @@ class _ManualMatchPageState extends ConsumerState<ManualMatchPage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       if (_canSwitchFile && _fixingOne) ...[
-                        const Text('选择视频', style: TextStyle(color: FolioColors.inkMuted, fontSize: 13)),
+                        Text(_t('match.selectVideo'), style: const TextStyle(color: FolioColors.inkMuted, fontSize: 13)),
                         const SizedBox(height: 8),
                         DropdownButtonFormField<int>(
                           initialValue: _fileId,
@@ -369,7 +373,7 @@ class _ManualMatchPageState extends ConsumerState<ManualMatchPage> {
                               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                               foregroundColor: FolioColors.copper,
                             ),
-                            child: Text(_wholeWork && _kind == 'series' ? '只改一集' : '整部改挂'),
+                            child: Text(_wholeWork && _kind == 'series' ? _t('match.singleEpisode') : _t('match.wholeWork')),
                           ),
                         ),
                       const SizedBox(height: 16),
@@ -381,7 +385,7 @@ class _ManualMatchPageState extends ConsumerState<ManualMatchPage> {
                           Expanded(
                             child: TextField(
                               controller: _query,
-                              decoration: const InputDecoration(hintText: '搜索片名…'),
+                              decoration: InputDecoration(hintText: _t('match.searchPlaceholder')),
                               textInputAction: TextInputAction.search,
                               onSubmitted: (_) => _search(),
                             ),
@@ -398,7 +402,7 @@ class _ManualMatchPageState extends ConsumerState<ManualMatchPage> {
                               controller: _year,
                               keyboardType: TextInputType.number,
                               decoration: InputDecoration(
-                                labelText: '年份',
+                                labelText: _t('common.year'),
                                 hintText: yearHint,
                               ),
                             ),
@@ -410,8 +414,8 @@ class _ManualMatchPageState extends ConsumerState<ManualMatchPage> {
                                 controller: _season,
                                 keyboardType: TextInputType.number,
                                 decoration: InputDecoration(
-                                  labelText: '季',
-                                  hintText: _parsedSeason == null ? '季' : '默认 $_parsedSeason',
+                                  labelText: _t('tasks.season'),
+                                  hintText: _parsedSeason == null ? _t('tasks.season') : _t('match.yearDefault', {'n': _parsedSeason}),
                                 ),
                               ),
                             ),
@@ -421,8 +425,8 @@ class _ManualMatchPageState extends ConsumerState<ManualMatchPage> {
                                 controller: _episode,
                                 keyboardType: TextInputType.number,
                                 decoration: InputDecoration(
-                                  labelText: '集',
-                                  hintText: _parsedEpisode == null ? '集' : '默认 $_parsedEpisode',
+                                  labelText: _t('tasks.episode'),
+                                  hintText: _parsedEpisode == null ? _t('tasks.episode') : _t('match.yearDefault', {'n': _parsedEpisode}),
                                 ),
                               ),
                             ),
@@ -432,7 +436,7 @@ class _ManualMatchPageState extends ConsumerState<ManualMatchPage> {
                       if (_error != null)
                         Padding(
                           padding: const EdgeInsets.only(top: 12),
-                          child: Text(_error!, style: const TextStyle(color: FolioColors.danger)),
+                          child: Text(ref.read(folioI18nProvider).localize(_error), style: const TextStyle(color: FolioColors.danger)),
                         ),
                       const SizedBox(height: 14),
                       Expanded(child: _results()),
@@ -461,7 +465,7 @@ class _ManualMatchPageState extends ConsumerState<ManualMatchPage> {
             alignment: Alignment.center,
             padding: const EdgeInsets.symmetric(horizontal: 18),
             child: Text(
-              _searching ? '搜索中…' : '搜索',
+              _searching ? _t('common.searching') : _t('common.search'),
               style: const TextStyle(
                 color: Color(0xFF061312),
                 fontWeight: FontWeight.w700,
@@ -515,9 +519,9 @@ class _ManualMatchPageState extends ConsumerState<ManualMatchPage> {
                     ),
                     Row(
                       children: [
-                        _kindHit('电影', 'movie'),
+                        _kindHit(_t('common.movie'), 'movie'),
                         const SizedBox(width: gap),
-                        _kindHit('剧集', 'series'),
+                        _kindHit(_t('common.tvShow'), 'series'),
                       ],
                     ),
                   ],
@@ -533,9 +537,9 @@ class _ManualMatchPageState extends ConsumerState<ManualMatchPage> {
   String _wholeWorkHint() {
     final ready = _selectableFiles.where((item) => item.parsedSeason != null && item.parsedEpisode != null).length;
     final skipped = _selectableFiles.length - ready;
-    final base = '按各自文件名里的季、集，把 $ready 个视频改挂到所选剧。';
+    final base = _t('match.seriesScopeHint', {'n': ready});
     if (skipped <= 0) return base;
-    return '$base有 $skipped 个文件名里没有季或集，会留在待处理。';
+    return _t('tasks.rematchSkipped', {'base': base, 'skipped': skipped});
   }
 
   Widget _kindHit(String label, String value) {
@@ -565,9 +569,9 @@ class _ManualMatchPageState extends ConsumerState<ManualMatchPage> {
       return const Center(child: FolioLoading());
     }
     if (_candidates.isEmpty) {
-      return const Padding(
-        padding: EdgeInsets.only(top: 8),
-        child: Text('暂无结果，可改关键词后重试。', style: TextStyle(color: FolioColors.inkMuted)),
+      return Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Text(_t('match.noResults'), style: const TextStyle(color: FolioColors.inkMuted)),
       );
     }
     return ListView.separated(
@@ -575,16 +579,16 @@ class _ManualMatchPageState extends ConsumerState<ManualMatchPage> {
       separatorBuilder: (_, _) => const SizedBox(height: 10),
       itemBuilder: (context, index) {
         final item = _candidates[index];
-        final title = item.title ?? item.originalTitle ?? '未命名';
+        final title = item.title ?? item.originalTitle ?? _t('common.untitled');
         final overview = item.overview?.trim();
         final meta = [
           if (item.originalTitle != null &&
               item.originalTitle!.trim().isNotEmpty &&
               item.originalTitle != item.title)
             item.originalTitle!.trim(),
-          if (item.year != null) '${item.year}' else '年份未知',
-          item.kind == 'series' ? '剧集' : '电影',
-          '相似度 ${item.score.toStringAsFixed(2)}',
+          if (item.year != null) '${item.year}' else _t('match.yearUnknown'),
+          item.kind == 'series' ? _t('common.tvShow') : _t('common.movie'),
+          _t('tasks.score', {'score': item.score.toStringAsFixed(2)}),
         ].join(' · ');
         return Material(
           color: const Color(0xB312151C),
@@ -641,7 +645,7 @@ class _ManualMatchPageState extends ConsumerState<ManualMatchPage> {
                         ],
                         const SizedBox(height: 8),
                         Text(
-                          _wholeWork && _kind == 'series' ? '整部改挂到这部剧' : '使用此项刮削',
+                          _wholeWork && _kind == 'series' ? _t('match.remapWholeSeries') : _t('match.useItem'),
                           style: const TextStyle(color: FolioColors.copper, fontSize: 12, fontWeight: FontWeight.w600),
                         ),
                       ],

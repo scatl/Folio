@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { RouterView, useRoute, useRouter } from 'vue-router'
 import { subscribeScrapeEvents } from './api/events'
 import { currentDeviceId } from './auth/deviceIdentity'
 import { clearSession, currentUser, sessionEpoch } from './auth/session'
 import ConfirmDialog from './components/ConfirmDialog.vue'
+
+const { t } = useI18n()
 
 const route = useRoute()
 const router = useRouter()
@@ -133,8 +136,8 @@ onBeforeUnmount(stop)
     </KeepAlive>
   </RouterView>
   <button v-if="visible" type="button" class="scrape-notice" @click="openTasks">
-    <span v-if="reviewCount" class="warn">{{ reviewCount }} 项待人工确认</span>
-    <span v-if="failedCount" class="fail">{{ failedCount }} 项刮削失败</span>
+    <span v-if="reviewCount" class="warn">{{ t('tasks.reviewNotice', { n: reviewCount }) }}</span>
+    <span v-if="failedCount" class="fail">{{ t('tasks.failedNotice', { n: failedCount }) }}</span>
   </button>
   <ConfirmDialog />
 </template>

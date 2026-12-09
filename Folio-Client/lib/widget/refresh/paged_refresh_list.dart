@@ -4,6 +4,7 @@ import 'package:folio/theme/folio_theme.dart';
 import 'package:folio/widget/folio_widgets.dart';
 
 import 'paged_refresh_state.dart';
+import 'package:folio/i18n/folio_i18n.dart';
 
 /// 外部触发刷新。
 class PagedRefreshController {
@@ -220,12 +221,12 @@ class PagedRefreshListState<T> extends State<PagedRefreshList<T>> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     EmptyHint(
-                      title: _state.error ? (_state.errorMessage ?? '加载失败') : (widget.emptyTitle ?? '没有内容'),
-                      body: _state.error ? '下拉或点重试再加载一次。' : (widget.emptySubtitle ?? ''),
+                      title: _state.error ? (_state.errorMessage ?? folioTranslate('common.loadFailed')) : (widget.emptyTitle ?? folioTranslate('common.emptyContent')),
+                      body: _state.error ? folioTranslate('common.pullRetry') : (widget.emptySubtitle ?? ''),
                       error: _state.error,
                       action: _state.error
                           ? EmptyHintAction(
-                              label: widget.errorActionText ?? '重试',
+                              label: widget.errorActionText ?? folioTranslate('common.retry'),
                               onPressed: () => _retry(PagedRetryType.init),
                             )
                           : null,

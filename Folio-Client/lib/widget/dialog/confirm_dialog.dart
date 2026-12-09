@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:folio/theme/folio_theme.dart';
 import 'package:folio/widget/dialog/blur_dialog_scaffold.dart';
+import 'package:folio/i18n/folio_i18n.dart';
 
 /// 确认对话框。点遮罩关闭时返回 `false`。
 abstract final class ConfirmDialog {
@@ -8,8 +9,8 @@ abstract final class ConfirmDialog {
     BuildContext context, {
     required String title,
     String? message,
-    String cancelText = '取消',
-    String confirmText = '确定',
+    String? cancelText,
+    String? confirmText,
     bool destructive = false,
     bool barrierDismissible = true,
   }) {
@@ -24,8 +25,8 @@ abstract final class ConfirmDialog {
           child: _ConfirmBody(
             title: title,
             message: message,
-            cancelText: cancelText,
-            confirmText: confirmText,
+            cancelText: cancelText ?? folioTranslate('common.cancel'),
+            confirmText: confirmText ?? folioTranslate('common.confirm'),
             destructive: destructive,
           ),
         );

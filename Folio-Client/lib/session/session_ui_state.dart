@@ -10,6 +10,7 @@ class SessionUiState {
     this.role = 'USER',
     this.libraries = const [],
     this.scrapeLanguage = '',
+    this.uiLocale = '',
     this.setupComplete = false,
     this.profileReady = false,
     this.taskBadge = 0,
@@ -27,6 +28,8 @@ class SessionUiState {
   final String role;
   final List<LibraryPermission> libraries;
   final String scrapeLanguage;
+  /// Empty means follow system.
+  final String uiLocale;
   final bool setupComplete;
 
   /// 登录响应或首页的 auth/me 已经写入角色和资料库权限。
@@ -50,6 +53,7 @@ class SessionUiState {
     String? role,
     List<LibraryPermission>? libraries,
     String? scrapeLanguage,
+    String? uiLocale,
     bool? setupComplete,
     bool? profileReady,
     int? taskBadge,
@@ -67,6 +71,7 @@ class SessionUiState {
       role: role ?? this.role,
       libraries: libraries ?? this.libraries,
       scrapeLanguage: scrapeLanguage ?? this.scrapeLanguage,
+      uiLocale: uiLocale ?? this.uiLocale,
       setupComplete: setupComplete ?? this.setupComplete,
       profileReady: profileReady ?? this.profileReady,
       taskBadge: taskBadge ?? this.taskBadge,

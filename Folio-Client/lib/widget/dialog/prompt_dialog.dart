@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:folio/theme/folio_theme.dart';
 import 'package:folio/widget/dialog/blur_dialog_scaffold.dart';
 import 'package:folio/widget/dialog/confirm_dialog.dart';
+import 'package:folio/i18n/folio_i18n.dart';
 
 /// 单行输入对话框。点遮罩或取消返回 `null`。
 /// 输入框控制器由对话框自己持有，在路由卸掉之后才释放。
@@ -12,8 +13,8 @@ abstract final class FolioPromptDialog {
     String initialText = '',
     String hintText = '',
     int? maxLength,
-    String cancelText = '取消',
-    String confirmText = '保存',
+    String? cancelText,
+    String? confirmText,
     bool barrierDismissible = true,
   }) {
     return showFolioDialog<String>(
@@ -26,8 +27,8 @@ abstract final class FolioPromptDialog {
           initialText: initialText,
           hintText: hintText,
           maxLength: maxLength,
-          cancelText: cancelText,
-          confirmText: confirmText,
+          cancelText: cancelText ?? folioTranslate('common.cancel'),
+          confirmText: confirmText ?? folioTranslate('common.save'),
           barrierDismissible: barrierDismissible,
         );
       },

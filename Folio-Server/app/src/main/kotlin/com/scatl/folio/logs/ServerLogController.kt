@@ -32,14 +32,14 @@ class ServerLogService(
         val dir = directory() ?: return ServerLogListView(
             directory = null,
             available = false,
-            message = "没有找到日志目录。容器内日志写在 /data/logs；未设置 FOLIO_LOG_FILE 时不会生成文件。",
+            message = "logs.dirNotConfigured",
             files = emptyList(),
         )
         if (!Files.isDirectory(dir)) {
             return ServerLogListView(
                 directory = dir.toString(),
                 available = false,
-                message = "日志目录不存在：$dir",
+                message = "logs.dirMissing",
                 files = emptyList(),
             )
         }
@@ -51,25 +51,25 @@ class ServerLogService(
                 files = ServerLogFiles.list(dir),
             )
         } catch (exception: IOException) {
-            throw ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "无法读取日志目录")
+            throw ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "error.logDirUnreadable")
         } catch (exception: UncheckedIOException) {
-            throw ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "无法读取日志目录")
+            throw ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "error.logDirUnreadable")
         }
     }
 
     fun read(name: String): ServerLogContentView {
-        val dir = directory() ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "日志目录不存在")
+        val dir = directory() ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "error.logDirMissing")
         if (!Files.isDirectory(dir)) {
-            throw ResponseStatusException(HttpStatus.NOT_FOUND, "日志目录不存在")
+            throw ResponseStatusException(HttpStatus.NOT_FOUND, "error.logDirMissing")
         }
         return try {
             ServerLogFiles.read(dir, name)
         } catch (exception: ResponseStatusException) {
             throw exception
         } catch (exception: IOException) {
-            throw ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "无法读取日志文件")
+            throw ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "error.logFileUnreadable")
         } catch (exception: UncheckedIOException) {
-            throw ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "无法读取日志文件")
+            throw ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "error.logFileUnreadable")
         }
     }
 

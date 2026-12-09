@@ -44,46 +44,46 @@ void main() {
     expect(find.text('Folio'), findsOneWidget);
     expect(find.byType(TextField), findsOneWidget);
     expect(find.byIcon(Icons.arrow_forward_rounded), findsOneWidget);
-    expect(find.text('进入影库'), findsNothing);
-    expect(find.text('用户名'), findsNothing);
+    expect(find.text('Enter library'), findsNothing);
+    expect(find.text('Username'), findsNothing);
     expect(find.byIcon(Icons.arrow_back_rounded), findsNothing);
 
     final fieldBefore = tester.getRect(find.byType(TextField));
-    final arrowBefore = tester.getRect(find.bySemanticsLabel('继续'));
+    final arrowBefore = tester.getRect(find.bySemanticsLabel('Continue'));
     await tester.tap(find.byIcon(Icons.arrow_forward_rounded));
     await tester.pump();
     await tester.pump();
-    final note = tester.getRect(find.text('请填写服务端地址'));
+    final note = tester.getRect(find.text('Enter the server address'));
     expect(tester.getRect(find.byType(TextField)), fieldBefore);
-    expect(tester.getRect(find.bySemanticsLabel('继续')), arrowBefore);
+    expect(tester.getRect(find.bySemanticsLabel('Continue')), arrowBefore);
     expect(note.top, greaterThan(fieldBefore.bottom));
     expect(note.bottom, lessThan(arrowBefore.top));
-    expect(find.text('用户名'), findsNothing);
+    expect(find.text('Username'), findsNothing);
     expect(find.byIcon(Icons.arrow_forward_rounded), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), '192.168.1.8:32700');
     await tester.tap(find.byIcon(Icons.arrow_forward_rounded));
     await tester.pump();
-    expect(find.text('用户名'), findsNothing);
+    expect(find.text('Username'), findsNothing);
     expect(find.byIcon(Icons.arrow_forward_rounded), findsOneWidget);
-    expect(find.bySemanticsLabel('正在连接'), findsOneWidget);
+    expect(find.bySemanticsLabel('Connecting'), findsOneWidget);
 
     api.succeed();
     await tester.pump();
-    expect(find.text('用户名'), findsOneWidget);
-    expect(find.text('进入影库'), findsOneWidget);
+    expect(find.text('Username'), findsOneWidget);
+    expect(find.text('Enter library'), findsOneWidget);
     expect(find.text('192.168.1.8:32700'), findsOneWidget);
     expect(find.byIcon(Icons.arrow_forward_rounded), findsNothing);
     expect(find.byIcon(Icons.arrow_back_rounded), findsOneWidget);
     expect(find.byType(TextField), findsNWidgets(2));
-    expect(find.text('请填写服务端地址'), findsNothing);
+    expect(find.text('Enter the server address'), findsNothing);
     expect(tester.takeException(), isNull);
 
     await tester.tap(find.byIcon(Icons.arrow_back_rounded));
     await tester.pump();
     expect(find.byIcon(Icons.arrow_forward_rounded), findsOneWidget);
     expect(find.byIcon(Icons.arrow_back_rounded), findsNothing);
-    expect(find.text('用户名'), findsNothing);
+    expect(find.text('Username'), findsNothing);
     expect(find.byType(TextField), findsOneWidget);
 
     await tester.tap(find.byIcon(Icons.arrow_forward_rounded));

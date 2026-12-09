@@ -8,6 +8,7 @@ import 'package:folio/api/entity/models.dart';
 import 'package:folio/theme/folio_theme.dart';
 import 'package:folio/util/app_log.dart';
 import 'package:folio/util/image_source.dart';
+import 'package:folio/i18n/folio_i18n.dart';
 
 String? resolveFolioImageUrl(
   BuildContext context,
@@ -89,9 +90,9 @@ class PosterCard extends StatelessWidget {
       if (work.genres.isNotEmpty) work.genres.take(2).join(' / '),
     ].join(' · ');
     final watched = work.watchState == 'watched'
-        ? '已看'
+        ? folioTranslate('common.watched')
         : work.watchState == 'watching'
-            ? '在看'
+            ? folioTranslate('common.watching')
             : null;
     return GestureDetector(
       onTap: onTap,

@@ -1,6 +1,7 @@
 import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:folio/i18n/folio_i18n.dart';
 import 'package:folio/api/entity/models.dart';
 import 'package:folio/play/play_continue.dart';
 import 'package:folio/router/router_path.dart';
@@ -22,6 +23,7 @@ class SeasonPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(folioI18nProvider);
     final key = SeasonKey(workId, seasonNumber);
     final ui = ref.watch(seasonProvider(key));
     final detail = ui.detail;
@@ -36,18 +38,18 @@ class SeasonPage extends ConsumerWidget {
                     IconButton(
                       onPressed: () => _leave(context),
                       icon: const Icon(Icons.arrow_back, color: FolioColors.ink),
-                      tooltip: '返回',
+                      tooltip: folioT(context, 'common.back'),
                     ),
                     Expanded(
                       child: Center(
                         child: ui.loading
                             ? const FolioLoading()
                             : EmptyHint(
-                                title: '无法加载季',
-                                body: ui.error ?? '请稍后重试',
+                                title: folioT(context, 'work.seasonLoadTitle'),
+                                body: ui.error ?? folioT(context, 'common.tryLater'),
                                 error: true,
                                 action: EmptyHintAction(
-                                  label: '重试',
+                                  label: folioT(context, 'common.retry'),
                                   onPressed: () => ref.read(seasonProvider(key).notifier).load(),
                                 ),
                               ),
@@ -226,12 +228,12 @@ class _SeasonBodyState extends ConsumerState<_SeasonBody> {
                     ],
                   ),
                 ),
-                SliverToBoxAdapter(child: _SectionTitle('剧集（${detail.episodes.length}）')),
+                SliverToBoxAdapter(child: _SectionTitle(folioT(context, 'work.episodesHeading', {'n': detail.episodes.length}))),
                 if (detail.episodes.isEmpty)
                   SliverToBoxAdapter(
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 20),
-                      child: Text('这一季还没有分集资料', style: _seasonText(color: FolioColors.inkMuted)),
+                      child: Text(folioT(context, 'work.seasonEmptyEpisodes'), style: _seasonText(color: FolioColors.inkMuted)),
                     ),
                   )
                 else
@@ -251,9 +253,9 @@ class _SeasonBodyState extends ConsumerState<_SeasonBody> {
                     ),
                   ),
                 if (detail.cast.isNotEmpty)
-                  SliverToBoxAdapter(child: _PeopleBlock(title: '演员', people: detail.cast)),
+                  SliverToBoxAdapter(child: _PeopleBlock(title: folioT(context, 'common.cast'), people: detail.cast)),
                 if (detail.crew.isNotEmpty)
-                  SliverToBoxAdapter(child: _PeopleBlock(title: '制作人员', people: detail.crew)),
+                  SliverToBoxAdapter(child: _PeopleBlock(title: folioT(context, 'work.crew'), people: detail.crew)),
                 if (detail.videos.isNotEmpty) SliverToBoxAdapter(child: _VideoBlock(videos: detail.videos)),
                 if (detail.posters.length > 1)
                   SliverToBoxAdapter(child: _PosterBlock(posters: detail.posters)),
@@ -276,7 +278,7 @@ class _SeasonBodyState extends ConsumerState<_SeasonBody> {
                       child: IconButton(
                         onPressed: widget.onBack,
                         icon: const Icon(Icons.arrow_back, color: FolioColors.ink),
-                        tooltip: '返回',
+                        tooltip: folioT(context, 'common.back'),
                       ),
                     ),
                   ),
@@ -311,9 +313,9 @@ class _SeasonHero extends ConsumerWidget {
         ? [
             if (progress!.episodeLabel.isNotEmpty) progress!.episodeLabel,
             if (progress!.resumePositionMs != null && progress!.resumePositionMs! > 0)
-              '已看至 ${formatPlaybackClock(progress!.resumePositionMs!)}'
+              folioT(context, 'player.resumeAt', {'time': formatPlaybackClock(progress!.resumePositionMs!)})
             else
-              '下一集',
+              folioT(context, 'player.nextEpisode'),
           ].join(' · ')
         : null;
     return Column(
@@ -362,12 +364,12 @@ class _SeasonHero extends ConsumerWidget {
                 _MetricRow(
                   items: [
                     if (detail.runtimeLabel != null)
-                      (value: _metricRuntime(detail.runtimeLabel!), label: '本季片长', mark: null, glyph: null),
-                    if (detail.averageScore != null) (value: detail.averageScore!, label: '分集均分', mark: null, glyph: null),
+                      (value: _metricRuntime(detail.runtimeLabel!), label: folioT(context, 'work.seasonRuntime'), mark: null, glyph: null),
+                    if (detail.averageScore != null) (value: detail.averageScore!, label: folioT(context, 'work.episodeAvgScore'), mark: null, glyph: null),
                     if (detail.episodes.isNotEmpty)
                       (
                         value: '${detail.localEpisodeCount}/${detail.episodes.length}',
-                        label: '本地 / 资料',
+                        label: folioT(context, 'work.localVsCatalog'),
                         mark: detail.localEpisodeCount >= detail.episodes.length ? FolioColors.teal : FolioColors.copper,
                         glyph: detail.localEpisodeCount >= detail.episodes.length
                             ? Icons.check_rounded
@@ -389,7 +391,7 @@ class _SeasonHero extends ConsumerWidget {
                       preferProgress: inSeason ? progress : null,
                     ),
                     icon: const Icon(Icons.play_arrow_rounded),
-                    label: Text(inSeason ? '继续观看' : '播放本季'),
+                    label: Text(inSeason ? folioT(context, 'work.continueWatching') : folioT(context, 'work.playSeason')),
                   ),
                 ),
                 if (hint != null && hint.isNotEmpty)
@@ -422,7 +424,7 @@ String? _secondTitle(SeasonDetail detail) {
 }
 
 String _metricRuntime(String label) {
-  return label.replaceAll(' ', '').replaceAll('分钟', '分');
+  return label.replaceAll(' ', '').replaceAll(RegExp(r'分钟|分鐘|min'), folioTranslate('work.minutesShort'));
 }
 
 class _MetricRow extends StatelessWidget {
@@ -526,9 +528,9 @@ class _EpisodeCard extends StatelessWidget {
     final score = episode.voteAverage != null && episode.voteAverage! > 0 ? episode.voteAverage!.toStringAsFixed(1) : null;
     final meta = [
       if (episode.airDate?.trim().isNotEmpty == true) episode.airDate!.trim(),
-      if (episode.runtimeMinutes != null) '${episode.runtimeMinutes} 分钟',
-      if (episode.absoluteNumber != null) '绝对集 ${episode.absoluteNumber}',
-      if (score != null && episode.voteCount != null) '${episode.voteCount} 票',
+      if (episode.runtimeMinutes != null) folioT(context, 'common.minutes', {'n': episode.runtimeMinutes}),
+      if (episode.absoluteNumber != null) folioT(context, 'work.absoluteEpisode', {'n': episode.absoluteNumber}),
+      if (score != null && episode.voteCount != null) folioT(context, 'work.votes', {'n': episode.voteCount}),
     ].join(' · ');
     return Material(
       color: const Color(0x08FFFFFF),
@@ -576,7 +578,7 @@ class _EpisodeCard extends StatelessWidget {
                         ),
                         Expanded(
                           child: Text(
-                            (title == null || title.isEmpty) ? '未命名' : title,
+                            (title == null || title.isEmpty) ? folioT(context, 'common.untitled') : title,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: _seasonText(weight: FontWeight.w600, height: 1.3, color: FolioColors.copper),
@@ -688,7 +690,7 @@ class _LocalBadge extends StatelessWidget {
         borderRadius: BorderRadius.circular(999),
         border: Border.all(color: FolioColors.copper.withValues(alpha: 0.55)),
       ),
-      child: Text('本地', style: _seasonText(color: FolioColors.copper, size: 10)),
+      child: Text(folioT(context, 'work.local'), style: _seasonText(color: FolioColors.copper, size: 10)),
     );
   }
 }
@@ -761,7 +763,7 @@ class _VideoBlock extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const _SectionTitle('相关视频'),
+        _SectionTitle(folioT(context, 'player.relatedVideos')),
         for (final video in videos)
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
@@ -786,7 +788,7 @@ class _VideoBlock extends StatelessWidget {
                   if (video.url != null)
                     TextButton(
                       onPressed: () => _open(video.url!),
-                      child: const Text('打开'),
+                      child: Text(folioT(context, 'work.open')),
                     ),
                 ],
               ),
@@ -813,7 +815,7 @@ class _PosterBlock extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _SectionTitle('季海报（${posters.length}）'),
+        _SectionTitle(folioT(context, 'work.seasonPosters', {'n': posters.length})),
         SizedBox(
           height: 168,
           child: ListView.separated(
@@ -851,7 +853,7 @@ class _ExternalBlock extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const _SectionTitle('外部 ID'),
+        _SectionTitle(folioT(context, 'work.externalIds')),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
           child: Wrap(

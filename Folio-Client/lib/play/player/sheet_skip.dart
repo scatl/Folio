@@ -133,9 +133,9 @@ extension _PlayerSkip on _PlayerPageState {
         shrinkWrap: true,
         padding: EdgeInsets.zero,
         children: [
-          const Padding(
+          Padding(
             padding: EdgeInsets.fromLTRB(14, 12, 14, 4),
-            child: Text('跳过片头片尾', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+            child: Text(folioTranslate('player.skipTitle'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
           ),
           for (final mode in SkipMode.values)
             _settingsTile(
@@ -153,9 +153,9 @@ extension _PlayerSkip on _PlayerPageState {
 
   String _skipModeHint(SkipMode mode) {
     return switch (mode) {
-      SkipMode.off => '不显示，也不自动跳',
-      SkipMode.button => '播到片头或片尾时出现按钮',
-      SkipMode.auto => '播到片头或片尾时直接跳过',
+      SkipMode.off => folioTranslate('player.skipOffHint'),
+      SkipMode.button => folioTranslate('player.skipButtonHint'),
+      SkipMode.auto => folioTranslate('player.skipAutoHint'),
     };
   }
 }

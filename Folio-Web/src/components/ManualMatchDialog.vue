@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { searchMatchCandidates } from '../api/client'
 import type { MatchCandidate, ReviewFileRow } from '../api/types'
 import PosterMedia from './PosterMedia.vue'
+
+const { t } = useI18n()
 
 const props = defineProps<{
   /** 单文件入口（任务页）；与 files 二选一或同时传，files 优先。 */
@@ -51,7 +54,7 @@ const episodeFileCount = computed(
   () => fileList.value.filter((item) => item.parsedSeason != null && item.parsedEpisode != null).length,
 )
 const unnamedFileCount = computed(() => fileList.value.length - episodeFileCount.value)
-const dialogTitle = computed(() => props.title ?? '人工匹配')
+const dialogTitle = computed(() => props.title ?? t('match.title'))
 
 function initFromFile(file: ReviewFileRow) {
   selectedId.value = file.id
@@ -87,7 +90,7 @@ function invalidNumber(raw: string) {
 function matchOptions(): MatchOptions | null {
   const checkSeason = fixingOne.value && kind.value === 'series'
   if (invalidNumber(year.value) || (checkSeason && (invalidNumber(season.value) || invalidNumber(episode.value)))) {
-    searchError.value = '年份、季、集请填写正整数，或留空使用默认值'
+    searchError.value = t('match.intFields')
     return null
   }
   return {
@@ -117,7 +120,7 @@ async function search() {
       year: options.year,
     })
   } catch (e) {
-    searchError.value = e instanceof Error ? e.message : '搜索失败'
+    searchError.value = e instanceof Error ? e.message : t('match.searchFailed')
     candidates.value = []
   } finally {
     searching.value = false
@@ -142,9 +145,9 @@ function onOverlayClick(e: MouseEvent) {
 }
 
 const yearPlaceholder = computed(() => {
-  if (kind.value === 'series') return '留空不限年份'
+  if (kind.value === 'series') return t('match.yearAny')
   const parsedYear = activeFile.value?.parsedYear
-  return parsedYear != null ? `默认 ${parsedYear}` : '年份'
+  return parsedYear != null ? t('match.yearDefault', { n: parsedYear }) : t('common.year')
 })
 
 function setKind(next: 'movie' | 'series') {
@@ -184,7 +187,7 @@ onBeforeUnmount(() => {
           <h2 id="match-dialog-title">{{ dialogTitle }}</h2>
           <template v-if="canSwitchFile && fixingOne">
             <label class="file-pick">
-              <span>选择视频</span>
+              <span>{{ t('match.selectVideo') }}</span>
               <select :value="selectedId" @change="onSelectFile">
                 <option v-for="item in fileList" :key="item.id" :value="item.id">
                   {{ item.fileName || item.locator }}
@@ -194,8 +197,8 @@ onBeforeUnmount(() => {
             <p v-if="activeFile?.locator" class="file-path">{{ activeFile.locator }}</p>
           </template>
           <p v-else-if="wholeWork && kind === 'series'" class="file-path">
-            按各自文件名里的季、集，把 {{ episodeFileCount }} 个视频改挂到所选剧。
-            <template v-if="unnamedFileCount">有 {{ unnamedFileCount }} 个文件名里没有季或集，会留在待处理。</template>
+            {{ t('match.seriesScopeHint', { n: episodeFileCount }) }}
+            <template v-if="unnamedFileCount">{{ t('match.unnamedLeft', { n: unnamedFileCount }) }}</template>
           </p>
           <p v-else-if="activeFile" class="file-path">{{ activeFile.fileName }}</p>
           <button
@@ -204,32 +207,32 @@ onBeforeUnmount(() => {
             class="scope-switch"
             @click="wholeWork = !wholeWork"
           >
-            {{ wholeWork && kind === 'series' ? '只改一集' : '整部改挂' }}
+            {{ wholeWork && kind === 'series' ? t('match.singleEpisode') : t('match.wholeWork') }}
           </button>
         </div>
-        <button type="button" class="close" @click="emit('close')">关闭</button>
+        <button type="button" class="close" @click="emit('close')">{{ t('common.close') }}</button>
       </header>
 
       <div class="search-bar">
         <input
           v-model="query"
           type="search"
-          placeholder="搜索片名…"
+          :placeholder="t('match.searchPlaceholder')"
           autofocus
           @keydown.enter.prevent="search"
         />
-        <div class="kind-toggle" role="group" aria-label="类型">
-          <button type="button" :class="{ active: kind === 'movie' }" @click="setKind('movie')">电影</button>
-          <button type="button" :class="{ active: kind === 'series' }" @click="setKind('series')">剧集</button>
+        <div class="kind-toggle" role="group" :aria-label="t('match.kindAria')">
+          <button type="button" :class="{ active: kind === 'movie' }" @click="setKind('movie')">{{ t('common.movie') }}</button>
+          <button type="button" :class="{ active: kind === 'series' }" @click="setKind('series')">{{ t('common.seriesKind') }}</button>
         </div>
         <button type="button" class="search-btn" :disabled="searching" @click="search">
-          {{ searching ? '搜索中…' : '搜索' }}
+          {{ searching ? t('match.searching') : t('common.search') }}
         </button>
       </div>
 
       <div class="params">
         <label>
-          <span>年份</span>
+          <span>{{ t('common.year') }}</span>
           <input
             v-model="year"
             inputmode="numeric"
@@ -238,20 +241,20 @@ onBeforeUnmount(() => {
           />
         </label>
         <label v-if="kind === 'series' && fixingOne">
-          <span>季</span>
+          <span>{{ t('common.season') }}</span>
           <input
             v-model="season"
             inputmode="numeric"
-            :placeholder="activeFile?.parsedSeason != null ? `默认 ${activeFile.parsedSeason}` : '季'"
+            :placeholder="activeFile?.parsedSeason != null ? t('match.yearDefault', { n: activeFile.parsedSeason }) : t('common.season')"
             @keydown.enter.prevent="search"
           />
         </label>
         <label v-if="kind === 'series' && fixingOne">
-          <span>集</span>
+          <span>{{ t('common.episodeNum') }}</span>
           <input
             v-model="episode"
             inputmode="numeric"
-            :placeholder="activeFile?.parsedEpisode != null ? `默认 ${activeFile.parsedEpisode}` : '集'"
+            :placeholder="activeFile?.parsedEpisode != null ? t('match.yearDefault', { n: activeFile.parsedEpisode }) : t('common.episodeNum')"
             @keydown.enter.prevent="search"
           />
         </label>
@@ -259,8 +262,8 @@ onBeforeUnmount(() => {
 
       <p v-if="searchError" class="err">{{ searchError }}</p>
 
-      <div v-if="searching" class="muted">正在搜索候选…</div>
-      <div v-else-if="!candidates.length" class="muted">暂无结果，可改关键词后重试。</div>
+      <div v-if="searching" class="muted">{{ t('match.searchingCandidates') }}</div>
+      <div v-else-if="!candidates.length" class="muted">{{ t('match.noResults') }}</div>
 
       <ul v-else class="candidates">
         <li v-for="item in candidates" :key="`${item.kind}-${item.externalId}`">
@@ -273,17 +276,17 @@ onBeforeUnmount(() => {
               <PosterMedia :src="item.posterUrl" :alt="item.title || ''" />
             </div>
             <div class="info">
-              <strong>{{ item.title || item.originalTitle || '未命名' }}</strong>
+              <strong>{{ item.title || item.originalTitle || t('common.untitled') }}</strong>
               <span class="sub">
                 <template v-if="item.originalTitle && item.originalTitle !== item.title">
                   {{ item.originalTitle }} ·
                 </template>
-                {{ item.year || '年份未知' }} · {{ item.kind }} · 相似度
+                {{ item.year || t('match.yearUnknown') }} · {{ item.kind }} · {{ t('match.similarity') }}
                 {{ item.score.toFixed(2) }}
               </span>
               <p v-if="item.overview" class="overview">{{ item.overview }}</p>
               <span class="cta">
-                {{ wholeWork && kind === 'series' ? '整部改挂到这部剧' : '使用此项刮削' }}
+                {{ wholeWork && kind === 'series' ? t('match.remapWholeSeries') : t('match.useItem') }}
               </span>
             </div>
           </button>

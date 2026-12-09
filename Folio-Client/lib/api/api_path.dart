@@ -26,6 +26,7 @@ class _Auth {
   final login = '$_base/login';
   final logout = '$_base/logout';
   final me = '$_base/me';
+  final uiLocale = '$_base/ui-locale';
   final imageSizes = '$_base/image-sizes';
   final posters = '$_base/posters';
   final account = '$_base/account';

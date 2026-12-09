@@ -5,6 +5,7 @@ import 'package:folio/api/entity/models.dart';
 import 'package:folio/http/api_client.dart';
 import 'package:folio/theme/folio_theme.dart';
 import 'package:folio/wall/wall_page_view_model.dart';
+import 'package:folio/i18n/folio_i18n.dart';
 
 class PlaylistPickerSheet extends ConsumerStatefulWidget {
   const PlaylistPickerSheet({super.key, required this.workId});
@@ -117,7 +118,7 @@ class _PlaylistPickerSheetState extends ConsumerState<PlaylistPickerSheet> {
   Future<void> _create() async {
     final name = _name.text.trim();
     if (name.isEmpty) {
-      setState(() => _error = '请填写播放列表名称');
+      setState(() => _error = folioTranslate('playlist.nameRequired'));
       return;
     }
     if (_saving) return;
@@ -155,9 +156,9 @@ class _PlaylistPickerSheetState extends ConsumerState<PlaylistPickerSheet> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Padding(
+          Padding(
             padding: EdgeInsets.fromLTRB(20, 4, 20, 8),
-            child: Text('添加到播放列表', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+            child: Text(folioTranslate('playlist.pickerTitle'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
@@ -168,19 +169,19 @@ class _PlaylistPickerSheetState extends ConsumerState<PlaylistPickerSheet> {
                     controller: _name,
                     maxLength: 40,
                     style: const TextStyle(color: FolioColors.ink),
-                    decoration: const InputDecoration(
-                      hintText: '新播放列表名称',
+                    decoration: InputDecoration(
+                      hintText: folioTranslate('playlist.newNameHint'),
                       counterText: '',
                       isDense: true,
                     ),
                     onSubmitted: (_) => _create(),
                   ),
                 ),
-                const SizedBox(width: 8),
+                SizedBox(width: 8),
                 FilledButton(
                   onPressed: _saving ? null : _create,
                   style: FilledButton.styleFrom(backgroundColor: FolioColors.copper, foregroundColor: const Color(0xFF1A140E)),
-                  child: const Text('创建'),
+                  child: Text(folioTranslate('playlist.create')),
                 ),
               ],
             ),
@@ -194,7 +195,7 @@ class _PlaylistPickerSheetState extends ConsumerState<PlaylistPickerSheet> {
             child: _loading
                 ? const Center(child: CircularProgressIndicator(color: FolioColors.copper))
                 : _lists.isEmpty
-                    ? const Center(child: Text('还没有播放列表', style: TextStyle(color: FolioColors.inkMuted)))
+                    ? Center(child: Text(folioTranslate('playlist.none'), style: TextStyle(color: FolioColors.inkMuted)))
                     : ListView.builder(
                         itemCount: _lists.length,
                         itemBuilder: (context, index) {
@@ -207,7 +208,7 @@ class _PlaylistPickerSheetState extends ConsumerState<PlaylistPickerSheet> {
                               color: item.contains ? FolioColors.copper : FolioColors.inkMuted,
                             ),
                             title: Text(item.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-                            subtitle: Text('${item.itemCount} 项'),
+                            subtitle: Text(folioTranslate('playlist.itemCount', {'n': item.itemCount})),
                           );
                         },
                       ),

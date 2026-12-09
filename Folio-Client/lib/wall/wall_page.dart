@@ -18,6 +18,7 @@ import 'package:folio/widget/folio_nav_icon.dart';
 import 'package:folio/widget/folio_widgets.dart';
 import 'package:folio/widget/refresh/paged_refresh_list.dart';
 import 'package:folio/widget/refresh/paged_refresh_state.dart';
+import 'package:folio/i18n/folio_i18n.dart';
 import 'package:go_router/go_router.dart';
 
 class WallPage extends ConsumerStatefulWidget {
@@ -30,6 +31,8 @@ class WallPage extends ConsumerStatefulWidget {
 }
 
 class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMixin {
+  String _t(String key, [Map<String, Object?> args = const {}]) => ref.read(folioI18nProvider).t(key, args);
+
   final _scaffoldKey = GlobalKey<ScaffoldState>();
   final _homeScroll = ScrollController();
   final _libraryScroll = ScrollController();
@@ -166,6 +169,7 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(folioI18nProvider);
     final current = ModalRoute.of(context)?.isCurrent ?? false;
     if (current && !_routeVisible) {
       _routeVisible = true;
@@ -201,7 +205,7 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
       if (notice != null && notice != previous?.notice) {
         final messenger = ScaffoldMessenger.of(context);
         messenger.hideCurrentSnackBar();
-        messenger.showSnackBar(SnackBar(content: Text(notice)));
+        messenger.showSnackBar(SnackBar(content: Text(ref.read(folioI18nProvider).localize(notice))));
         ref.read(wallPageProvider.notifier).clearNotice();
       }
     });
@@ -275,6 +279,28 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
     );
   }
 
+
+  String _status(WallPageUiState ui) {
+    final i18n = ref.read(folioI18nProvider);
+    if (ui.librariesLoading || ui.loading) return ui.home ? i18n.t('wall.loadingHome') : i18n.t('wall.organizing');
+    if (ui.error != null) return i18n.localize(ui.error);
+    if (ui.home) {
+      if (ui.homeLibrariesOk && ui.libraries.isEmpty) return i18n.t('wall.noLibraries');
+      if (ui.homeLibrariesOk && ui.homeRecentOk) {
+        return i18n.t('wall.librariesAndWorks', {'libraries': ui.libraries.length, 'works': ui.recentTotal});
+      }
+      if (ui.homeLibrariesOk) return i18n.t('wall.librariesCount', {'n': ui.libraries.length});
+      if (ui.homeRecentOk) return i18n.t('wall.worksCount', {'n': ui.recentTotal});
+      return '';
+    }
+    final current = ui.library;
+    if (current == null) return i18n.t('wall.pickLibrary');
+    if (ui.isMovie && ui.movieTab == 'collections') {
+      return i18n.t('wall.libraryCollections', {'name': current.name, 'n': ui.collections.length});
+    }
+    return i18n.t('wall.libraryWorks', {'name': current.name, 'n': ui.total});
+  }
+
   Widget _drawer(WallPageUiState ui, WallPageViewModel vm) {
     return Drawer(
       backgroundColor: FolioColors.bgPanel,
@@ -286,7 +312,7 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
               padding: const EdgeInsets.fromLTRB(20, 12, 12, 8),
               child: Row(
                 children: [
-                  Text('导航', style: folioDisplay(size: 22)),
+                  Text(_t('wall.nav'), style: folioDisplay(size: 22)),
                   const Spacer(),
                   IconButton(onPressed: _closeDrawer, icon: const Icon(Icons.close)),
                 ],
@@ -294,15 +320,15 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
             ),
             _navTile(
               glyph: FolioNavGlyph.home,
-              title: '首页',
-              subtitle: '近期作品',
+              title: _t('wall.home'),
+              subtitle: _t('wall.recent'),
               active: _isHome,
               onTap: _openHome,
             ),
             if (ui.libraries.isNotEmpty)
-              const Padding(
-                padding: EdgeInsets.fromLTRB(20, 12, 20, 4),
-                child: Text('资料库', style: TextStyle(color: FolioColors.inkFaint, fontSize: 12)),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
+                child: Text(_t('wall.libraries'), style: const TextStyle(color: FolioColors.inkFaint, fontSize: 12)),
               ),
             Expanded(
               child: ListView(
@@ -312,7 +338,7 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
                     _navTile(
                       glyph: library.isSeries ? FolioNavGlyph.series : FolioNavGlyph.movie,
                       title: library.name,
-                      subtitle: library.kindLabel,
+                      subtitle: _t(library.isSeries ? 'common.tvShow' : 'common.movie'),
                       active: widget.libraryId == library.id,
                       onTap: () => _openLibrary(library.id),
                     ),
@@ -321,19 +347,19 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
             ),
             const Divider(color: FolioColors.line, height: 1),
             if (ref.watch(sessionProvider.select((session) => session.isAdmin))) ...[
-              _navTile(glyph: FolioNavGlyph.create, title: '新建资料库', onTap: _createLibrary),
-              _navTile(glyph: FolioNavGlyph.logs, title: '日志', onTap: () {
+              _navTile(glyph: FolioNavGlyph.create, title: _t('wall.newLibrary'), onTap: _createLibrary),
+              _navTile(glyph: FolioNavGlyph.logs, title: _t('nav.logs'), onTap: () {
                 _closeDrawer();
                 context.push(RouterPath.logs);
               }),
             ],
-            _navTile(glyph: FolioNavGlyph.settings, title: '设置', onTap: () {
+            _navTile(glyph: FolioNavGlyph.settings, title: _t('nav.settings'), onTap: () {
               _closeDrawer();
               context.push(RouterPath.settings);
             }),
             _navTile(
               glyph: FolioNavGlyph.logout,
-              title: '退出登录',
+              title: _t('wall.signOut'),
               danger: true,
               onTap: () {
                 _closeDrawer();
@@ -369,7 +395,7 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
   Widget _appBar(WallPageUiState ui, WallPageViewModel vm) {
     // 以实际列表为准；加载中且列表仍空时不算「有资料库」，避免重试时右侧按钮闪现。
     final hasLibraries = ui.libraries.isNotEmpty;
-    final title = _isHome ? '首页' : (ui.library?.name ?? 'Folio');
+    final title = _isHome ? _t('wall.home') : (ui.library?.name ?? 'Folio');
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
       child: SizedBox(
@@ -408,7 +434,7 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
                               ),
                               if (hasLibraries)
                                 IconButton(
-                                  tooltip: '搜索',
+                                  tooltip: _t('wall.search'),
                                   onPressed: _openSearch,
                                   icon: const Icon(Icons.search),
                                 ),
@@ -458,13 +484,13 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
         onChanged: vm.onSearch,
         style: const TextStyle(fontSize: 14, height: 1.1),
         decoration: InputDecoration(
-          hintText: '搜索片名、类型、演职员…',
+          hintText: _t('wall.searchPlaceholder'),
           isDense: true,
           contentPadding: const EdgeInsets.symmetric(vertical: 0),
           prefixIcon: const Icon(Icons.search, size: 18),
           prefixIconConstraints: const BoxConstraints(minWidth: 32, minHeight: 32),
           suffixIcon: IconButton(
-            tooltip: '关闭搜索',
+            tooltip: _t('wall.closeSearch'),
             onPressed: vm.closeSearch,
             icon: const Icon(Icons.close, size: 18),
             padding: EdgeInsets.zero,
@@ -500,7 +526,7 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
       child: StatusLine(
-        text: '${current.name} · 共 ${ui.total} 部作品',
+        text: _t('wall.libraryWorks', {'name': current.name, 'n': ui.total}),
         error: ui.error != null,
       ),
     );
@@ -515,7 +541,7 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
       child: StatusLine(
-        text: '${current.name} · ${ui.collections.length} 个系列',
+        text: _t('wall.libraryCollections', {'name': current.name, 'n': ui.collections.length}),
         error: ui.error != null,
       ),
     );
@@ -538,7 +564,7 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
           if (_showHeaderStatus(ui, noLibraries)) ...[
             const SizedBox(height: 12),
             StatusLine(
-              text: ui.statusText,
+              text: _status(ui),
               error: ui.error != null && !ui.loading,
               loading: ui.loading || ui.librariesLoading,
             ),
@@ -559,15 +585,15 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
         padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
         child: Row(
           children: [
-            const Expanded(
+            Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('先配置 TMDB API Key', style: TextStyle(color: FolioColors.ink, fontWeight: FontWeight.w600)),
-                  SizedBox(height: 4),
+                  Text(_t('wall.needTmdbTitle'), style: const TextStyle(color: FolioColors.ink, fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 4),
                   Text(
-                    '只有 TMDB 用来搜索和建档。没有 Key 时无法刮削新的作品。',
-                    style: TextStyle(color: FolioColors.inkMuted, fontSize: 13, height: 1.35),
+                    _t('wall.needTmdbBody'),
+                    style: const TextStyle(color: FolioColors.inkMuted, fontSize: 13, height: 1.35),
                   ),
                 ],
               ),
@@ -580,7 +606,7 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
                 foregroundColor: const Color(0xFF1A1208),
                 visualDensity: VisualDensity.compact,
               ),
-              child: const Text('去配置'),
+              child: Text(_t('wall.configure')),
             ),
           ],
         ),
@@ -594,7 +620,7 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
     final admin = ref.watch(sessionProvider.select((session) => session.isAdmin));
     final canScan = library.canWrite || admin;
     return PopupMenuButton<String>(
-      tooltip: '更多',
+      tooltip: _t('common.more'),
       icon: const Icon(Icons.more_vert),
       color: FolioColors.bgPanel,
       onSelected: (value) {
@@ -606,12 +632,12 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
           PopupMenuItem(
             value: 'scan',
             enabled: !ui.scanning,
-            child: Text(ui.scanning ? '扫描中' : '扫描'),
+            child: Text(ui.scanning ? _t('wall.scanning') : _t('wall.scan')),
           ),
         if (admin)
-          const PopupMenuItem(
+          PopupMenuItem(
             value: 'delete',
-            child: Text('删除资料库', style: TextStyle(color: FolioColors.danger)),
+            child: Text(_t('wall.deleteLibrary'), style: const TextStyle(color: FolioColors.danger)),
           ),
       ],
     );
@@ -620,9 +646,9 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
   Future<void> _confirmDelete(MediaLibrary library) async {
     final ok = await ConfirmDialog.show(
       context,
-      title: '删除「${library.name}」',
-      message: '磁盘上的视频会保留，已刮削的作品资料也会保留。',
-      confirmText: '删除',
+      title: _t('wall.deleteNamed', {'name': library.name}),
+      message: _t('wall.deleteLibraryKeep'),
+      confirmText: _t('common.delete'),
       destructive: true,
     );
     if (ok == true && mounted) {
@@ -641,7 +667,7 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
   Widget _taskButton() {
     final badge = ref.watch(sessionProvider.select((session) => session.taskBadge));
     return IconButton(
-      tooltip: '任务',
+      tooltip: _t('wall.tasks'),
       onPressed: () => context.push(RouterPath.tasks),
       icon: Badge(
         isLabelVisible: badge > 0,
@@ -666,7 +692,7 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
   Widget _filterButton(WallPageUiState ui, WallPageViewModel vm) {
     final count = ui.browse.extraCount;
     return IconButton(
-      tooltip: count == 0 ? '筛选' : '筛选 $count',
+      tooltip: count == 0 ? _t('common.filter') : _t('wall.filterCount', {'n': count}),
       onPressed: () => _openFilter(ui, vm),
       icon: Badge(
         isLabelVisible: count > 0,
@@ -699,10 +725,10 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
   Future<void> _markWork(WorkCard work) async {
     final watched = await FolioSelectDialog.show<bool>(
       context,
-      title: '观看状态',
+      title: _t('wall.watchState'),
       options: [
-        if (work.watchState != 'watched') const FolioSelectOption(value: true, label: '标为已看'),
-        if (work.watchState != 'unwatched') const FolioSelectOption(value: false, label: '标为未看'),
+        if (work.watchState != 'watched') FolioSelectOption(value: true, label: _t('wall.markWatched')),
+        if (work.watchState != 'unwatched') FolioSelectOption(value: false, label: _t('wall.markUnwatched')),
       ],
     );
     if (watched == null || !mounted) return;
@@ -717,8 +743,8 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
         loadingMore: ui.loadingMore,
         hasMore: ui.hasMore,
         error: ui.error,
-        emptyTitle: '没有符合筛选的作品',
-        emptyBody: '换一组条件，或清除筛选。',
+        emptyTitle: _t('wall.emptyFilter'),
+        emptyBody: _t('wall.emptyFilterHint'),
         onRefresh: () => vm.applyBrowse(ui.browse),
         onLoadMore: vm.loadMore,
         scrollController: _homeScroll,
@@ -754,10 +780,10 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
               hasScrollBody: false,
               child: Center(
                 child: EmptyHint(
-                  title: '无法连接服务器',
-                  body: ui.error!,
+                  title: _t('error.cannotReachServer'),
+                  body: ref.read(folioI18nProvider).localize(ui.error),
                   error: true,
-                  action: EmptyHintAction(label: '重试', onPressed: () { vm.refresh(); }),
+                  action: EmptyHintAction(label: _t('common.retry'), onPressed: () { vm.refresh(); }),
                 ),
               ),
             )
@@ -780,21 +806,21 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
     final admin = ref.watch(sessionProvider.select((session) => session.isAdmin));
     if (admin && ui.tmdbConfigured == false) {
       return EmptyHint(
-        title: '先配置 TMDB API Key',
-        body: '只有 TMDB 用来搜索和建档。没有 Key 时无法刮削新的作品。',
+        title: _t('wall.needTmdbTitle'),
+        body: _t('wall.needTmdbBody'),
         action: EmptyHintAction(
-          label: '去配置',
+          label: _t('wall.configure'),
           onPressed: () => context.push('/settings/source?from=library'),
         ),
       );
     }
     if (admin) {
       return EmptyHint(
-        title: '还没有资料库',
-        action: EmptyHintAction(label: '新建资料库', onPressed: _createLibrary),
+        title: _t('wall.noLibraries'),
+        action: EmptyHintAction(label: _t('wall.newLibrary'), onPressed: _createLibrary),
       );
     }
-    return const EmptyHint(title: '还没有资料库', body: '请管理员创建。');
+    return EmptyHint(title: _t('wall.noLibraries'), body: _t('wall.askAdmin'));
   }
 
   Widget _seriesLibrary(WallPageUiState ui, WallPageViewModel vm) {
@@ -809,8 +835,8 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
             loadingMore: ui.loadingMore,
             hasMore: ui.hasMore,
             error: ui.error,
-            emptyTitle: ui.browse.active ? '没有符合筛选的作品' : '这个资料库还没有作品',
-            emptyBody: ui.browse.active ? '换一组条件，或清除筛选。' : '刮削完成后，匹配成功的海报会出现在这里。',
+            emptyTitle: ui.browse.active ? _t('wall.emptyFilter') : _t('wall.emptyLibrary'),
+            emptyBody: ui.browse.active ? _t('wall.emptyFilterHint') : _t('wall.emptyLibraryHint'),
             onRefresh: vm.refresh,
             onLoadMore: vm.loadMore,
             scrollController: _libraryScroll,
@@ -853,7 +879,7 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
           labelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
           unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
           dividerColor: Colors.transparent,
-          tabs: const [Tab(text: '全部'), Tab(text: '系列')],
+          tabs: [Tab(text: _t('common.all')), Tab(text: _t('common.series'))],
         ),
         Expanded(
           child: TabBarView(
@@ -865,8 +891,8 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
                 loadingMore: ui.loadingMore,
                 hasMore: ui.hasMore,
                 error: ui.error,
-                emptyTitle: ui.browse.active ? '没有符合筛选的作品' : '这个资料库还没有作品',
-                emptyBody: ui.browse.active ? '换一组条件，或清除筛选。' : '刮削完成后，匹配成功的海报会出现在这里。',
+                emptyTitle: ui.browse.active ? _t('wall.emptyFilter') : _t('wall.emptyLibrary'),
+                emptyBody: ui.browse.active ? _t('wall.emptyFilterHint') : _t('wall.emptyLibraryHint'),
                 onRefresh: vm.refresh,
                 onLoadMore: vm.loadMore,
                 header: _worksStatusHeader(ui),
@@ -888,7 +914,7 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
           if (ui.homeContinueOk && ui.continueWatching.isNotEmpty) ...[
             _Reveal(
               animation: _homeSlot(0.22, 0.55),
-              child: const _SectionLabel('继续观看'),
+              child: _SectionLabel(_t('wall.continueWatching')),
             ),
             const SizedBox(height: 14),
             LayoutBuilder(
@@ -922,7 +948,7 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
           if (ui.homeWatchlistOk && ui.watchlist.isNotEmpty) ...[
             _Reveal(
               animation: _homeSlot(0.24, 0.58),
-              child: const _SectionLabel('想看'),
+              child: _SectionLabel(_t('wall.wantToWatch')),
             ),
             const SizedBox(height: 14),
             LayoutBuilder(
@@ -956,7 +982,7 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
           if (ui.homePlaylistsOk && ui.playlists.isNotEmpty) ...[
             _Reveal(
               animation: _homeSlot(0.26, 0.6),
-              child: const _SectionLabel('播放列表'),
+              child: _SectionLabel(_t('playlist.title')),
             ),
             const SizedBox(height: 14),
             LayoutBuilder(
@@ -990,7 +1016,7 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
           if (ui.homeRecentOk && ui.recent.isNotEmpty) ...[
             _Reveal(
               animation: _homeSlot(0.28, 0.62),
-              child: const _SectionLabel('近期作品'),
+              child: _SectionLabel(_t('wall.recent')),
             ),
             const SizedBox(height: 14),
             _posterGrid(ui.recent, mainAxisSpacing: 14, staggerEnter: true),
@@ -1002,7 +1028,7 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
               ui.playlists.isEmpty)
             _Reveal(
               animation: _homeSlot(0.3, 0.7),
-              child: const EmptyHint(title: '还没有作品', body: '资料库扫描并刮削成功后，近期作品会出现在这里。'),
+              child: EmptyHint(title: _t('wall.empty'), body: _t('wall.recentHint')),
             ),
         ],
       ),
@@ -1015,10 +1041,10 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
       if (ui.error != null && !ui.collectionsLoading) {
         return Center(
           child: EmptyHint(
-            title: '加载失败',
-            body: ui.error!,
+            title: _t('error.loadFailed'),
+            body: ref.read(folioI18nProvider).localize(ui.error),
             error: true,
-            action: EmptyHintAction(label: '重试', onPressed: () { vm.refresh(); }),
+            action: EmptyHintAction(label: _t('common.retry'), onPressed: () { vm.refresh(); }),
           ),
         );
       }
@@ -1028,8 +1054,8 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
       items: ui.collections,
       loading: ui.collectionsLoading,
       error: ui.error,
-      emptyTitle: '还没有可合并的系列',
-      emptyBody: '同一系列里至少有两部本地电影时，会出现在这里。',
+      emptyTitle: _t('wall.noMergeable'),
+      emptyBody: _t('wall.noMergeableHint'),
       onRefresh: vm.refresh,
       onCollection: (card) => context.push(RouterPath.collection(card.id)),
       header: _collectionsStatusHeader(ui),
@@ -1045,7 +1071,7 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
-            child: StatusLine(text: '「${ui.searchText.trim()}」 · ${matched.length} 个系列'),
+            child: StatusLine(text: _t('wall.collectionQuery', {'query': ui.searchText.trim(), 'n': matched.length})),
           ),
           Expanded(
             child: !ui.collectionsLoaded && ui.collections.isEmpty
@@ -1054,8 +1080,8 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
                     items: matched,
                     loading: ui.collectionsLoading && ui.collections.isEmpty,
                     error: null,
-                    emptyTitle: '没有找到相关系列',
-                    emptyBody: '换个系列名试试。',
+                    emptyTitle: _t('wall.noCollectionsFound'),
+                    emptyBody: _t('wall.noCollectionsFoundHint'),
                     onRefresh: vm.refreshSearch,
                     scrollController: _searchScroll,
                     onCollection: (card) {
@@ -1071,8 +1097,8 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
     final pending = ui.searchText.trim() != ui.query;
     final loading = pending || (ui.searchLoading && ui.searchResults.isEmpty);
     final text = ui.searchError != null && !pending
-        ? ui.searchError!
-        : (loading ? '正在搜索' : '「${ui.query}」 · 共 ${ui.searchTotal} 部');
+        ? ref.read(folioI18nProvider).localize(ui.searchError)
+        : (loading ? _t('wall.searching') : _t('wall.searchResult', {'query': ui.query, 'total': ui.searchTotal}));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1087,8 +1113,8 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
             loadingMore: ui.searchLoadingMore,
             hasMore: !pending && ui.searchHasMore,
             error: pending ? null : ui.searchError,
-            emptyTitle: '没有找到相关作品',
-            emptyBody: '换个片名、类型、年份、演职员或文件名试试。',
+            emptyTitle: _t('wall.noWorksFound'),
+            emptyBody: _t('wall.noWorksFoundHint'),
             onRefresh: vm.refreshSearch,
             onLoadMore: vm.loadMoreSearch,
             scrollController: _searchScroll,
@@ -1121,7 +1147,7 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
           ..loadingMore = loadingMore
           ..hasMore = hasMore
           ..error = error != null && works.isEmpty
-          ..errorMessage = error;
+          ..errorMessage = error == null ? null : ref.read(folioI18nProvider).localize(error);
         return PagedRefreshList<WorkCard>(
           state: state,
           scrollController: scrollController,
@@ -1162,7 +1188,7 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
           ..items = items
           ..initLoading = loading && items.isEmpty
           ..error = error != null && items.isEmpty
-          ..errorMessage = error;
+          ..errorMessage = error == null ? null : ref.read(folioI18nProvider).localize(error);
         return PagedRefreshList<CollectionCard>(
           state: state,
           scrollController: scrollController,
@@ -1188,12 +1214,12 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
                     aspectRatio: 2 / 3,
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(8),
-                      child: PosterImage(url: item.posterUrl, fallback: '系列'),
+                      child: PosterImage(url: item.posterUrl, fallback: _t('common.series')),
                     ),
                   ),
                   const SizedBox(height: 8),
                   Text(item.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-                  Text('${item.count} 部', style: const TextStyle(color: FolioColors.inkMuted, fontSize: 12)),
+                  Text(_t('common.countTitles', {'n': item.count}), style: const TextStyle(color: FolioColors.inkMuted, fontSize: 12)),
                 ],
               ),
             );
@@ -1237,12 +1263,12 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
                       aspectRatio: 2 / 3,
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(8),
-                        child: PosterImage(url: item.posterUrl, fallback: '系列'),
+                        child: PosterImage(url: item.posterUrl, fallback: _t('common.series')),
                       ),
                     ),
                     const SizedBox(height: 8),
                     Text(item.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-                    Text('${item.count} 部', style: const TextStyle(color: FolioColors.inkMuted, fontSize: 12)),
+                    Text(_t('common.countTitles', {'n': item.count}), style: const TextStyle(color: FolioColors.inkMuted, fontSize: 12)),
                   ],
                 ),
               );
@@ -1354,7 +1380,7 @@ class _PlaylistCard extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(top: 2),
               child: Text(
-                '${item.itemCount} 项',
+                folioI18nOf(context).t('common.itemCount', {'n': item.itemCount}),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(color: FolioColors.inkMuted, fontSize: 12, height: 1.2),

@@ -1,3 +1,4 @@
+import 'package:folio/i18n/folio_i18n.dart';
 class MediaSegmentSpan {
   const MediaSegmentSpan({
     required this.kind,
@@ -72,9 +73,9 @@ String skipModeStored(SkipMode mode) {
 
 String skipModeLabel(SkipMode mode) {
   return switch (mode) {
-    SkipMode.off => '关闭',
-    SkipMode.button => '显示按钮',
-    SkipMode.auto => '自动跳过',
+    SkipMode.off => folioTranslate('common.close'),
+    SkipMode.button => folioTranslate('player.showButton'),
+    SkipMode.auto => folioTranslate('player.autoSkip'),
   };
 }
 
@@ -142,8 +143,8 @@ SkipAction? skipActionFor({
   if (segments.isEmpty || positionMs < 0 || _insidePostCredits(positionMs, segments)) return null;
   final post = _postCreditStart(segments);
   final groups = [
-    (label: '跳过片头', ranges: _mergeRanges(segments, {'intro', 'recap'}, durationMs), credits: false),
-    (label: '跳过片尾', ranges: _mergeRanges(segments, {'credits', 'preview'}, durationMs), credits: true),
+    (label: folioTranslate('player.skipIntro'), ranges: _mergeRanges(segments, {'intro', 'recap'}, durationMs), credits: false),
+    (label: folioTranslate('player.skipCredits'), ranges: _mergeRanges(segments, {'credits', 'preview'}, durationMs), credits: true),
   ];
   for (final group in groups) {
     for (final range in group.ranges) {

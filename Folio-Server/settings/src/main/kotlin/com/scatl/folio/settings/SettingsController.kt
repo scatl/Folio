@@ -40,16 +40,16 @@ class SettingsController(
         try {
             tmdb.verifyApiKey(raw)
         } catch (ex: IllegalArgumentException) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, ex.message ?: "TMDB API Key 不能为空")
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.tmdbKeyRequired")
         } catch (ex: ProviderException) {
             when (ex.status) {
-                401, 403 -> throw ResponseStatusException(HttpStatus.BAD_REQUEST, "TMDB API Key 无效，请检查后重试")
-                else -> throw ResponseStatusException(HttpStatus.BAD_GATEWAY, "无法连接 TMDB，请稍后重试")
+                401, 403 -> throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.tmdbKeyInvalid")
+                else -> throw ResponseStatusException(HttpStatus.BAD_GATEWAY, "error.tmdbUnreachable")
             }
         } catch (ex: RateLimitException) {
-            throw ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "TMDB 请求过于频繁，请稍后再试")
+            throw ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "error.tmdbRateLimited")
         } catch (ex: RuntimeException) {
-            throw ResponseStatusException(HttpStatus.BAD_GATEWAY, "无法连接 TMDB，请稍后重试")
+            throw ResponseStatusException(HttpStatus.BAD_GATEWAY, "error.tmdbUnreachable")
         }
     }
 

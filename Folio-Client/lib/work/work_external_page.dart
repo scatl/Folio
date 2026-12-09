@@ -7,6 +7,7 @@ import 'package:folio/router/router_path.dart';
 import 'package:folio/theme/folio_theme.dart';
 import 'package:folio/widget/folio_widgets.dart';
 import 'package:go_router/go_router.dart';
+import 'package:folio/i18n/folio_i18n.dart';
 
 /// 按 TMDB 外部键打开作品：页内拉取/懒入库后替换当前页为 `/works/{id}`。
 /// 用 replace 复用页面 key，保留其下的路由栈，也不再播一次转场。
@@ -43,7 +44,7 @@ class _WorkExternalPageState extends ConsumerState<WorkExternalPage> {
     if (provider.isEmpty || externalId.isEmpty || kind.isEmpty) {
       setState(() {
         _loading = false;
-        _error = '无效的作品参数';
+        _error = folioTranslate('work.invalidParams');
       });
       return;
     }
@@ -101,7 +102,7 @@ class _WorkExternalPageState extends ConsumerState<WorkExternalPage> {
                         }
                       },
                       icon: const Icon(Icons.arrow_back, color: FolioColors.ink),
-                      tooltip: '返回',
+                      tooltip: folioTranslate('common.backNav'),
                     ),
                   ],
                 ),
@@ -111,10 +112,10 @@ class _WorkExternalPageState extends ConsumerState<WorkExternalPage> {
                   child: _loading
                       ? const FolioLoading()
                       : EmptyHint(
-                          title: '无法加载',
-                          body: _error ?? '请稍后重试',
+                          title: folioTranslate('work.loadFailed'),
+                          body: _error ?? folioTranslate('common.tryLater'),
                           error: true,
-                          action: EmptyHintAction(label: '重试', onPressed: _load),
+                          action: EmptyHintAction(label: folioTranslate('common.retry'), onPressed: _load),
                         ),
                 ),
               ),

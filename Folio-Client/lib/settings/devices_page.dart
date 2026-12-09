@@ -8,6 +8,7 @@ import 'package:folio/widget/dialog/confirm_dialog.dart';
 import 'package:folio/widget/folio_widgets.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:folio/i18n/folio_i18n.dart';
 
 final devicesProvider = NotifierProvider.autoDispose<DevicesViewModel, DevicesState>(
   DevicesViewModel.new,
@@ -75,10 +76,10 @@ class DevicesViewModel extends Notifier<DevicesState> {
       if (!ref.mounted) return null;
       if (result['current'] == true) {
         await ref.read(sessionProvider.notifier).signOut();
-        return '已注销当前设备';
+        return 'devices.revokedCurrent';
       }
       await load();
-      return '已注销该设备';
+      return 'account.deviceRevoked';
     } on ApiFailure catch (failure) {
       if (!ref.mounted) return null;
       if (failure.unauthorized) {
@@ -95,6 +96,7 @@ class DevicesPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(folioI18nProvider);
     final ui = ref.watch(devicesProvider);
     return FolioBackdrop(
       child: Scaffold(
@@ -108,7 +110,7 @@ class DevicesPage extends ConsumerWidget {
                 child: Row(
                   children: [
                     IconButton(onPressed: () => context.pop(), icon: const Icon(Icons.arrow_back)),
-                    Expanded(child: Text('设备管理', style: folioDisplay(size: 22, weight: FontWeight.w400))),
+                    Expanded(child: Text(folioTranslate('account.devices'), style: folioDisplay(size: 22, weight: FontWeight.w400))),
                   ],
                 ),
               ),
@@ -122,19 +124,19 @@ class DevicesPage extends ConsumerWidget {
 
   Widget _body(BuildContext context, WidgetRef ref, DevicesState ui) {
     if (ui.loading && ui.items.isEmpty) {
-      return const Center(child: FolioLoading(label: '正在加载设备'));
+      return Center(child: FolioLoading(label: folioTranslate('devices.loading')));
     }
     if (ui.error != null && ui.items.isEmpty) {
       return EmptyHint(
-        title: '无法加载设备',
+        title: folioTranslate('devices.loadTitle'),
         body: ui.error!,
         error: true,
-        action: EmptyHintAction(label: '重试', onPressed: () => ref.read(devicesProvider.notifier).load()),
+        action: EmptyHintAction(label: folioTranslate('common.retry'), onPressed: () => ref.read(devicesProvider.notifier).load()),
       );
     }
     final active = ui.items.where((item) => !item.revoked).toList();
     if (active.isEmpty) {
-      return const EmptyHint(title: '还没有设备', body: '登录成功后，当前设备会出现在这里。');
+      return EmptyHint(title: folioTranslate('devices.emptyTitle'), body: folioTranslate('devices.emptyHint'));
     }
     return RefreshIndicator(
       color: FolioColors.copper,
@@ -170,8 +172,8 @@ class DevicesPage extends ConsumerWidget {
                               ),
                             ),
                             if (device.current) ...[
-                              const SizedBox(width: 8),
-                              const Text('当前设备', style: TextStyle(color: FolioColors.copper, fontSize: 12)),
+                              SizedBox(width: 8),
+                              Text(folioTranslate('devices.thisDevice'), style: TextStyle(color: FolioColors.copper, fontSize: 12)),
                             ],
                           ],
                         ),
@@ -200,7 +202,7 @@ class DevicesPage extends ConsumerWidget {
                   TextButton(
                     onPressed: () => _revoke(context, ref, device),
                     style: TextButton.styleFrom(foregroundColor: FolioColors.danger),
-                    child: const Text('注销'),
+                    child: Text(folioTranslate('devices.revoke')),
                   ),
                 ],
               ),
@@ -214,9 +216,9 @@ class DevicesPage extends ConsumerWidget {
   Future<void> _revoke(BuildContext context, WidgetRef ref, AuthDevice device) async {
     final ok = await ConfirmDialog.show(
       context,
-      title: device.current ? '注销当前设备？' : '注销「${device.name}」？',
-      message: device.current ? '注销后需要重新登录。' : '该设备上的登录会话会立即失效。',
-      confirmText: '注销',
+      title: device.current ? folioTranslate('account.revokeCurrentTitle') : folioTranslate('account.revokeNamedTitle', {'name': device.name}),
+      message: device.current ? folioTranslate('account.revokeCurrentMessage') : folioTranslate('account.revokeOtherMessage'),
+      confirmText: folioTranslate('account.revoke'),
       destructive: true,
     );
     if (ok != true || !context.mounted) return;

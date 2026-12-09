@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { browseDirectories, createLibrary } from '../api/client'
 import type { BrowseResult, MediaLibrary, WorkKind } from '../api/types'
+
+const { t } = useI18n()
 
 const emit = defineEmits<{
   close: []
@@ -50,7 +53,7 @@ async function loadBrowse(path?: string) {
       browseError.value = null
     })
   } catch (e) {
-    const message = e instanceof Error ? e.message : '浏览目录失败'
+    const message = e instanceof Error ? e.message : t('library.browseFailed')
     await animateStage(() => {
       browseError.value = message
     })
@@ -82,7 +85,7 @@ async function submit() {
     })
     emit('created', library)
   } catch (e) {
-    formError.value = e instanceof Error ? e.message : '创建失败'
+    formError.value = e instanceof Error ? e.message : t('library.createFailed')
   } finally {
     submitting.value = false
   }
@@ -111,52 +114,52 @@ onBeforeUnmount(() => {
     <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="create-library-title">
       <header class="dialog-head">
         <div>
-          <h2 id="create-library-title">创建资料库</h2>
-          <p class="hint">选择类型与服务器目录。创建后会在后台扫描视频并入队刮削。</p>
+          <h2 id="create-library-title">{{ t('library.createTitle') }}</h2>
+          <p class="hint">{{ t('library.createHint') }}</p>
         </div>
-        <button type="button" class="close" :disabled="submitting" @click="emit('close')">关闭</button>
+        <button type="button" class="close" :disabled="submitting" @click="emit('close')">{{ t('common.close') }}</button>
       </header>
 
       <label class="field">
-        <span>名称（可选）</span>
-        <input v-model="name" type="text" placeholder="例如：家庭电影" maxlength="128" />
+        <span>{{ t('library.nameOptional') }}</span>
+        <input v-model="name" type="text" :placeholder="t('library.namePlaceholder')" maxlength="128" />
       </label>
 
       <div class="field">
-        <span>类型</span>
-        <div class="kind-toggle" role="group" aria-label="资料库类型">
-          <button type="button" :class="{ active: kind === 'movie' }" @click="kind = 'movie'">电影</button>
-          <button type="button" :class="{ active: kind === 'series' }" @click="kind = 'series'">剧集</button>
+        <span>{{ t('library.kind') }}</span>
+        <div class="kind-toggle" role="group" :aria-label="t('library.kindAria')">
+          <button type="button" :class="{ active: kind === 'movie' }" @click="kind = 'movie'">{{ t('common.movie') }}</button>
+          <button type="button" :class="{ active: kind === 'series' }" @click="kind = 'series'">{{ t('common.seriesKind') }}</button>
         </div>
       </div>
 
       <label class="field">
-        <span>服务器目录</span>
+        <span>{{ t('library.serverDir') }}</span>
         <input
           v-model="rootPath"
           type="text"
-          placeholder="从下方选择，或直接输入路径"
+          :placeholder="t('library.pathPlaceholder')"
           maxlength="1024"
         />
       </label>
 
       <div class="browser-head">
-        <span>目录浏览</span>
+        <span>{{ t('library.browse') }}</span>
         <button
           type="button"
           class="ghost"
           :disabled="browseLoading || browse?.parent === null || submitting"
           @click="goParent"
         >
-          上级
+          {{ t('library.parent') }}
         </button>
       </div>
-      <div class="browser" aria-label="选择服务器目录">
+      <div class="browser" :aria-label="t('library.browseAria')">
         <div ref="stageShell" class="browser-stage" :style="stageStyle">
           <div ref="stageInner">
-            <p class="path-line">{{ browse?.path || '（根目录）' }}</p>
+            <p class="path-line">{{ browse?.path || t('library.root') }}</p>
             <p v-if="browseError" class="err">{{ browseError }}</p>
-            <p v-else-if="browseLoading && !browse" class="muted">加载中…</p>
+            <p v-else-if="browseLoading && !browse" class="muted">{{ t('common.loading') }}</p>
             <ul v-else-if="browse?.directories.length" class="dir-list">
               <li v-for="entry in browse.directories" :key="entry.path">
                 <button type="button" :disabled="submitting || browseLoading" @click="selectDir(entry.path)">
@@ -165,7 +168,7 @@ onBeforeUnmount(() => {
                 </button>
               </li>
             </ul>
-            <p v-else-if="browse" class="muted">此目录下没有子目录，可直接用作资料库路径。</p>
+            <p v-else-if="browse" class="muted">{{ t('library.noSubdirs') }}</p>
           </div>
         </div>
       </div>
@@ -173,7 +176,7 @@ onBeforeUnmount(() => {
       <p v-if="formError" class="err">{{ formError }}</p>
 
       <button type="button" class="submit" :disabled="!canSubmit" @click="submit">
-        {{ submitting ? '创建中…' : '创建并开始刮削' }}
+        {{ submitting ? t('library.creating') : t('library.createAndScrape') }}
       </button>
     </div>
   </div>

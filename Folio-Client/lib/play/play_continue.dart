@@ -5,6 +5,7 @@ import 'package:folio/api/entity/models.dart';
 import 'package:folio/http/api_client.dart';
 import 'package:folio/play/play_library.dart';
 import 'package:folio/play/player_page.dart';
+import 'package:folio/i18n/folio_i18n.dart';
 
 String formatPlaybackClock(int ms) {
   final total = (ms / 1000).floor().clamp(0, 1 << 30);
@@ -108,7 +109,7 @@ Future<void> playContinueItem(
               episodeTitle: item.episodeTitle,
             )
           : item.workTitle,
-      kindLabel: item.kind == 'series' ? '剧集' : '电影',
+      kindLabel: item.kind == 'series' ? folioTranslate('common.series') : folioTranslate('common.movie'),
     ),
   );
 }
@@ -150,7 +151,7 @@ Future<void> playWorkDetail(
                 episodeNumber: resolved.episodeNumber!,
                 episodeTitle: resolved.episodeTitle,
               ),
-              kindLabel: '剧集',
+              kindLabel: folioTranslate('common.series'),
               year: work.year,
               genres: work.genres.take(3).toList(),
               ratings: work.sortedRatings,
@@ -230,7 +231,7 @@ Future<void> playSeasonFirstEpisode(
       ),
       meta: PlaybackPrepareMeta(
         title: preferProgress.episodeTitle ?? workTitle,
-        subtitle: '$workTitle · 第 $seasonNumber 季',
+        subtitle: '$workTitle · ${folioTranslate('common.seasonN', {'n': seasonNumber})}',
         playbackTitle: preferProgress.episodeNumber != null
             ? seriesPlaybackTitle(
                 workTitle: workTitle,
@@ -239,7 +240,7 @@ Future<void> playSeasonFirstEpisode(
                 episodeTitle: preferProgress.episodeTitle,
               )
             : workTitle,
-        kindLabel: '剧集',
+        kindLabel: folioTranslate('common.series'),
         genres: genres.take(3).toList(),
         ratings: ratings,
       ),
@@ -274,8 +275,8 @@ Future<void> playSeasonFirstEpisode(
         episodeNumber: episode.number,
         episodeTitle: episode.title,
       ),
-      kindLabel: '剧集',
-      runtimeLabel: episode.runtimeMinutes == null ? null : '${episode.runtimeMinutes} 分钟',
+      kindLabel: folioTranslate('common.series'),
+      runtimeLabel: episode.runtimeMinutes == null ? null : folioTranslate('work.fact.runtimeValue', {'n': episode.runtimeMinutes}),
       genres: genres.take(3).toList(),
       ratings: ratings,
     ),

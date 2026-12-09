@@ -40,7 +40,7 @@ open class FilenameScrapeService(
         log.info("刮削开始 jobId={} fileId={} fileName={}", jobId, fileId, fileName)
         val started = System.nanoTime()
 
-        jobs.progress(jobId, "解析文件名")
+        jobs.progress(jobId, "scrape.parsingFilename")
         val parseStarted = System.nanoTime()
         log.info("解析文件名开始 jobId={} fileName={}", jobId, fileName)
         val parsed = parser.parse(fileName)
@@ -66,7 +66,7 @@ open class FilenameScrapeService(
                 saved.workId,
                 saved.episodeId,
             )
-            jobs.progress(jobId, "沿用已有文件")
+            jobs.progress(jobId, "scrape.reuseFingerprint")
             files.markMatched(fileId, saved.workId, saved.episodeId, 1.0, null)
             fingerprints.remember(fileId, saved.workId, saved.episodeId, knownFile.first)
             log.info(
@@ -82,7 +82,7 @@ open class FilenameScrapeService(
 
         if (!parsed.hasIdentity()) {
             log.warn("解析文件名失败 jobId={} reason=无法从文件名解析出标题 总耗时={}ms", jobId, elapsedMs(started))
-            jobs.failPermanent(jobId, "无法从文件名解析出标题")
+            jobs.failPermanent(jobId, "scrape.parseTitleFailed")
             return false
         }
         if (parsed.season == null && parsed.episode == null) {
@@ -96,7 +96,7 @@ open class FilenameScrapeService(
                     parsed.title,
                     parsed.year,
                 )
-                jobs.progress(jobId, "沿用已有电影资料")
+                jobs.progress(jobId, "scrape.reuseMovie")
                 files.markMatched(fileId, knownId, null, 1.0, null)
                 fingerprints.remember(fileId, knownId, null, knownFile?.first)
                 log.info(
@@ -111,7 +111,7 @@ open class FilenameScrapeService(
         }
         if (!tmdb.configured()) {
             log.error("刮削失败 jobId={} reason=TMDB API Key 未配置 总耗时={}ms", jobId, elapsedMs(started))
-            jobs.failPermanent(jobId, "TMDB API Key 未配置")
+            jobs.failPermanent(jobId, "scrape.tmdbKeyMissing")
             return false
         }
 
@@ -182,7 +182,7 @@ open class FilenameScrapeService(
         }
 
         if (tmdbSelection != null) {
-            jobs.progress(jobId, "待人工确认")
+            jobs.progress(jobId, "scrape.needsReview")
             val message = reviewMessage(tmdbSelection)
             files.markReview(fileId, tmdbSelection.score, message)
             log.warn(
@@ -195,8 +195,8 @@ open class FilenameScrapeService(
             )
             return true
         }
-        jobs.progress(jobId, "无匹配结果")
-        files.markFailed(fileId, "没有匹配结果")
+        jobs.progress(jobId, "scrape.noMatch")
+        files.markFailed(fileId, "scrape.noMatchResult")
         log.warn(
             "刮削结束 jobId={} fileId={} outcome=failed reason=没有匹配结果 总耗时={}ms",
             jobId,
@@ -208,7 +208,7 @@ open class FilenameScrapeService(
 
     private fun ingestKnownSeries(jobId: Long, tmdbId: Long, season: Int, episode: Int): SeriesIngest =
         seriesIngest.ingest(tmdbId, season, episode) {
-            jobs.progress(jobId, "拉取 TMDB 详情")
+            jobs.progress(jobId, "scrape.fetchTmdb")
         }
 
     private fun supplementRatings(workId: Long) {
@@ -231,7 +231,7 @@ open class FilenameScrapeService(
             log.info("TVDB 未配置，跳过补充 jobId={} workId={}", jobId, workId)
             return null
         }
-        jobs.progress(jobId, "TVDB 补充元数据")
+        jobs.progress(jobId, "scrape.tvdbEnrich")
         log.info(
             "TVDB 补充开始 jobId={} workId={} kind={} title={} year={} season={}",
             jobId,
@@ -262,7 +262,7 @@ open class FilenameScrapeService(
             log.warn("TVDB 补充触发限流 jobId={} workId={} delaySeconds={}", jobId, workId, ex.delaySeconds)
             throw ex
         } catch (ex: RuntimeException) {
-            val message = "TheTVDB 补充失败：" + (ex.message ?: ex.javaClass.simpleName)
+            val message = "scrape.tvdbEnrichFailed"
             log.warn(
                 "TVDB 补充失败 jobId={} workId={} 耗时={}ms reason={}",
                 jobId,
@@ -320,7 +320,7 @@ open class FilenameScrapeService(
     }
 
     private fun searchTmdb(jobId: Long, parsed: ParsedName, season: Int?): Selection? {
-        jobs.progress(jobId, "搜索 TMDB")
+        jobs.progress(jobId, "scrape.tmdbSearch")
         val searchStarted = System.nanoTime()
         log.info("TMDB 搜索开始 jobId={} title={} year={} season={}", jobId, parsed.title, parsed.year, season)
         val selection = selectTmdb(parsed)
@@ -359,7 +359,7 @@ open class FilenameScrapeService(
                 supplementFromTvdb(jobId, saved.workId, parsed, work.kind, work.originalTitle, season)
             }
         } else {
-            jobs.progress(jobId, "拉取 TMDB 详情")
+            jobs.progress(jobId, "scrape.fetchTmdb")
             val detailStarted = System.nanoTime()
             log.info(
                 "TMDB 详情拉取开始 jobId={} kind={} id={} season={}",
@@ -381,7 +381,7 @@ open class FilenameScrapeService(
                 elapsedMs(detailStarted),
             )
 
-            jobs.progress(jobId, "写入目录")
+            jobs.progress(jobId, "scrape.writeCatalog")
             val saveStarted = System.nanoTime()
             log.info("目录入库开始 jobId={} source={}", jobId, work.sourceProvider)
             saved = catalog.save(work, hitSeason, hitEpisode)
@@ -536,29 +536,12 @@ open class FilenameScrapeService(
         }
     }
 
-    private fun reviewMessage(selection: Selection): String {
-        val title = selection.hit.title ?: selection.hit.originalTitle
-        val year = selection.hit.year?.let { " ($it)" } ?: ""
-        val score = String.format(Locale.ROOT, "%.2f", selection.score)
-        if (selection.ambiguous) {
-            return "存在多个相同相似度的候选，最接近的是 $title$year，相似度 $score，请人工确认"
-        }
-        return "未达到自动匹配阈值，最接近的是 $title$year，相似度 $score"
-    }
+    private fun reviewMessage(selection: Selection): String =
+        if (selection.ambiguous) "scrape.reviewAmbiguous" else "scrape.reviewBelowThreshold"
 
     private fun matchMessage(episodeId: Long?, season: Int?, episode: Int?, note: String?): String? {
-        val missingEpisode = if (episodeId == null && season != null && episode != null) {
-            "已匹配剧集，但没有找到对应单集"
-        } else {
-            null
-        }
-        return join(note, missingEpisode)
-    }
-
-    private fun join(first: String?, second: String?): String? = when {
-        first.isNullOrBlank() -> second
-        second.isNullOrBlank() -> first
-        else -> "$first;$second"
+        if (episodeId == null && season != null && episode != null) return "scrape.matchedMissingEpisode"
+        return note
     }
 
     private fun elapsedMs(started: Long): Long = (System.nanoTime() - started) / 1_000_000

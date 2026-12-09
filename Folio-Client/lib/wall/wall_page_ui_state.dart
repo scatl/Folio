@@ -106,24 +106,6 @@ class WallPageUiState {
 
   bool get isMovie => !home && library?.kind == 'movie';
 
-  String get statusText {
-    if (librariesLoading || loading) return home ? '正在加载首页' : '正在整理海报墙';
-    if (error != null) return error!;
-    if (home) {
-      if (homeLibrariesOk && libraries.isEmpty) return '还没有资料库';
-      if (homeLibrariesOk && homeRecentOk) return '${libraries.length} 个资料库 · $recentTotal 部作品';
-      if (homeLibrariesOk) return '${libraries.length} 个资料库';
-      if (homeRecentOk) return '$recentTotal 部作品';
-      return '';
-    }
-    final current = library;
-    if (current == null) return '选择一个资料库';
-    if (isMovie && movieTab == 'collections') {
-      return '${current.name} · ${collections.length} 个系列';
-    }
-    return '${current.name} · 共 $total 部作品';
-  }
-
   WallPageUiState copyWith({
     List<MediaLibrary>? libraries,
     bool? librariesLoading,

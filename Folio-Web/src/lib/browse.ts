@@ -1,4 +1,5 @@
 import type { ListWorksParams } from '../api/client'
+import { t } from '../i18n'
 
 export interface WorkBrowseFilter {
   watch: string
@@ -105,8 +106,8 @@ export function browseParams(filter: WorkBrowseFilter): ListWorksParams {
 }
 
 export function watchLabel(state: string | null | undefined) {
-  if (state === 'watched') return '已看'
-  if (state === 'watching') return '在看'
-  if (state === 'unwatched') return '未看'
+  if (state === 'watched') return t('wall.watched')
+  if (state === 'watching') return t('wall.watching')
+  if (state === 'unwatched') return t('wall.unwatched')
   return ''
 }

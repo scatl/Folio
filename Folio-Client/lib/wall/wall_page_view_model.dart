@@ -7,6 +7,7 @@ import 'package:folio/http/api_client.dart';
 import 'package:folio/http/scrape_events.dart';
 import 'package:folio/session/session_view_model.dart';
 import 'package:folio/wall/browse_filter.dart';
+import 'package:folio/i18n/folio_i18n.dart';
 import 'package:folio/wall/wall_page_ui_state.dart';
 import 'package:rxdart/rxdart.dart';
 
@@ -26,6 +27,10 @@ class WallPageViewModel extends Notifier<WallPageUiState> {
   StreamSubscription<PlaybackProgressEvent>? _playbackSub;
 
   ApiClient get _api => ref.read(apiClientProvider);
+
+  String _t(String key, [Map<String, Object?> args = const {}]) => ref.read(folioI18nProvider).t(key, args);
+
+  String _err(ApiFailure failure) => ref.read(folioI18nProvider).localize(failure.message, failure.args);
 
   @override
   WallPageUiState build() {
@@ -144,7 +149,7 @@ class WallPageViewModel extends Notifier<WallPageUiState> {
       );
     } on ApiFailure catch (failure) {
       if (!ref.mounted || await _unauthorized(failure)) return;
-      state = state.copyWith(error: failure.message);
+      state = state.copyWith(error: _err(failure));
     } finally {
       if (ref.mounted) state = state.copyWith(librariesLoading: false);
     }
@@ -200,7 +205,7 @@ class WallPageViewModel extends Notifier<WallPageUiState> {
         homeContinueOk: false,
         homeWatchlistOk: false,
         homePlaylistsOk: false,
-        error: failure.message,
+        error: _err(failure),
         loading: false,
         librariesLoading: false,
       );
@@ -265,11 +270,11 @@ class WallPageViewModel extends Notifier<WallPageUiState> {
         continueWatching: next == 'watched'
             ? state.continueWatching.where((item) => item.workId != work.id).toList()
             : state.continueWatching,
-        notice: watched ? '已标为已看' : '已标为未看',
+        notice: watched ? _t('wall.markedWatched') : _t('wall.markedUnwatched'),
       );
     } on ApiFailure catch (failure) {
       if (!ref.mounted || await _unauthorized(failure)) return;
-      state = state.copyWith(notice: failure.message);
+      state = state.copyWith(notice: _err(failure));
     }
   }
 
@@ -309,7 +314,7 @@ class WallPageViewModel extends Notifier<WallPageUiState> {
       );
     } on ApiFailure catch (failure) {
       if (!ref.mounted || generation != _generation || await _unauthorized(failure)) return;
-      state = state.copyWith(error: failure.message, items: append ? state.items : const []);
+      state = state.copyWith(error: _err(failure), items: append ? state.items : const []);
     } finally {
       if (ref.mounted && generation == _generation) {
         state = state.copyWith(
@@ -335,7 +340,7 @@ class WallPageViewModel extends Notifier<WallPageUiState> {
       await _api.delete<Object>(ApiPath.libraries.one(library.id), parser: (data) => data);
     } on ApiFailure catch (failure) {
       if (!ref.mounted || await _unauthorized(failure)) return;
-      state = state.copyWith(error: failure.message);
+      state = state.copyWith(error: _err(failure));
       return;
     } finally {
       _deletingLibraryId = null;
@@ -344,7 +349,7 @@ class WallPageViewModel extends Notifier<WallPageUiState> {
     final viewing = !state.home && state.libraryId == library.id;
     state = state.copyWith(libraries: state.libraries.where((item) => item.id != library.id).toList());
     if (viewing) goHome();
-    state = state.copyWith(notice: '已删除「${library.name}」');
+    state = state.copyWith(notice: _t('wall.deletedNamed', {'name': library.name}));
   }
 
   void goHome() {
@@ -477,7 +482,7 @@ class WallPageViewModel extends Notifier<WallPageUiState> {
       );
     } on ApiFailure catch (failure) {
       if (!ref.mounted || generation != _searchGen || await _unauthorized(failure)) return;
-      state = state.copyWith(searchError: failure.message, searchResults: append ? state.searchResults : const []);
+      state = state.copyWith(searchError: _err(failure), searchResults: append ? state.searchResults : const []);
     } finally {
       if (ref.mounted && generation == _searchGen) {
         state = state.copyWith(searchLoading: false, searchLoadingMore: false);
@@ -539,7 +544,7 @@ class WallPageViewModel extends Notifier<WallPageUiState> {
       }
     } on ApiFailure catch (failure) {
       if (!ref.mounted || await _unauthorized(failure)) return;
-      state = state.copyWith(error: failure.message, collections: const [], collectionsLoaded: false);
+      state = state.copyWith(error: _err(failure), collections: const [], collectionsLoaded: false);
     } finally {
       if (ref.mounted) state = state.copyWith(collectionsLoading: false);
     }
@@ -557,18 +562,18 @@ class WallPageViewModel extends Notifier<WallPageUiState> {
     try {
       await _api.post<Object?>(ApiPath.libraries.scan(id));
       if (!ref.mounted) return;
-      state = state.copyWith(notice: '已开始扫描「${state.library?.name ?? '资料库'}」');
+      state = state.copyWith(notice: _t('wall.scanStarted', {'name': state.library?.name ?? _t('wall.libraries')}));
       unawaited(ref.read(sessionProvider.notifier).refreshTaskBadge());
     } on ApiFailure catch (failure) {
       if (!ref.mounted || await _unauthorized(failure)) return;
-      state = state.copyWith(error: failure.message);
+      state = state.copyWith(error: _err(failure));
     } finally {
       if (ref.mounted) state = state.copyWith(scanning: false);
     }
   }
 
   void noteLibraryCreated(MediaLibrary library) {
-    state = state.copyWith(notice: '已创建「${library.name}」，正在后台扫描并入队刮削');
+    state = state.copyWith(notice: _t('wall.libraryCreated', {'name': library.name}));
     unawaited(loadLibraries());
     unawaited(ref.read(sessionProvider.notifier).refreshTaskBadge());
   }

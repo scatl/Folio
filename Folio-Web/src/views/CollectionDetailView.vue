@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from '../i18n'
 import { computed, nextTick, onBeforeUnmount, ref, watch, type ComponentPublicInstance } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getCollection } from '../api/client'
@@ -20,7 +21,7 @@ const overviewEl = ref<HTMLElement | null>(null)
 let overviewObserver: ResizeObserver | null = null
 let measuringOverview = false
 let overviewNeedsRemeasure = false
-const MORE_LABEL = '...更多'
+const MORE_LABEL = t('common.moreEllipsis')
 
 const libraryQuery = computed(() => {
   const raw = route.query.library
@@ -186,7 +187,7 @@ function bindOverview(el: Element | ComponentPublicInstance | null) {
 
 async function load(id: string) {
   if (!id) {
-    error.value = '无效的系列参数'
+    error.value = t('work.invalidCollection')
     loading.value = false
     return
   }
@@ -199,7 +200,7 @@ async function load(id: string) {
   try {
     detail.value = await getCollection(id)
   } catch (e) {
-    error.value = e instanceof Error ? e.message : '系列详情加载失败'
+    error.value = e instanceof Error ? e.message : t('work.collectionDetailFailed')
   } finally {
     loading.value = false
     await nextTick()
@@ -258,7 +259,7 @@ watch(
     <div v-else-if="error" class="hero">
       <div class="hero-shade" />
       <div class="hero-inner">
-        <button class="back" type="button" @click="goBack">← 返回</button>
+        <button class="back" type="button" @click="goBack">{{ t('common.backArrow') }}</button>
         <p class="state error">{{ error }}</p>
       </div>
     </div>
@@ -268,7 +269,7 @@ watch(
         <img v-if="detail.backdropUrl" class="hero-bg" :src="detail.backdropUrl" alt="" />
         <div class="hero-shade" />
         <div class="hero-inner">
-          <button class="back" type="button" @click="goBack">← 返回</button>
+          <button class="back" type="button" @click="goBack">{{ t('common.backArrow') }}</button>
           <div class="hero-body">
             <div class="hero-poster">
               <PosterMedia :src="detail.posterUrl" :alt="detail.name" loading="eager" />
@@ -276,8 +277,8 @@ watch(
             <div class="hero-copy">
               <h1>{{ detail.name }}</h1>
               <div class="chips">
-                <span>{{ detail.parts.length }} 部</span>
-                <span>{{ detail.localCount }} 部本地</span>
+                <span>{{ t('common.partCount', { n: detail.parts.length }) }}</span>
+                <span>{{ t('common.localPartCount', { n: detail.localCount }) }}</span>
                 <span v-if="yearSpan">{{ yearSpan }}</span>
               </div>
               <div v-if="detail.overview" class="overview-block">
@@ -289,7 +290,7 @@ watch(
                     class="overview-more"
                     @click="overviewOpen = true"
                   >
-                    ...更多
+                    {{ t('common.moreEllipsis') }}
                   </button>
                 </p>
               </div>
@@ -300,7 +301,7 @@ watch(
 
       <div class="body">
         <section v-if="localParts.length" class="block">
-          <h2>本地（{{ localParts.length }}）</h2>
+          <h2>{{ t('work.localSection', { n: localParts.length }) }}</h2>
           <div class="grid">
             <button
               v-for="(part, index) in localParts"
@@ -322,7 +323,7 @@ watch(
         </section>
 
         <section v-if="remoteParts.length" class="block">
-          <h2>未入库（{{ remoteParts.length }}）</h2>
+          <h2>{{ t('work.remoteSection', { n: remoteParts.length }) }}</h2>
           <div class="grid">
             <button
               v-for="(part, index) in remoteParts"
@@ -343,15 +344,15 @@ watch(
           </div>
         </section>
 
-        <p v-if="!localParts.length && !remoteParts.length" class="empty">这个系列暂时没有作品</p>
+        <p v-if="!localParts.length && !remoteParts.length" class="empty">{{ t('work.collectionEmpty') }}</p>
       </div>
     </template>
 
     <div v-if="overviewOpen && detail?.overview" class="preview-scrim" @click.self="overviewOpen = false">
-      <div class="preview-card overview-dialog" role="dialog" aria-modal="true" aria-label="系列简介">
+      <div class="preview-card overview-dialog" role="dialog" aria-modal="true" :aria-label="t('work.collectionOverview')">
         <h3>{{ detail.name }}</h3>
         <p class="preview-overview">{{ detail.overview }}</p>
-        <button type="button" class="preview-close" @click="overviewOpen = false">关闭</button>
+        <button type="button" class="preview-close" @click="overviewOpen = false">{{ t('common.close') }}</button>
       </div>
     </div>
   </div>

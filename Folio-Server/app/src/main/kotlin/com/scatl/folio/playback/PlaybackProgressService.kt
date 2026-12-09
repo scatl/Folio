@@ -14,8 +14,12 @@ import com.scatl.folio.repository.EpisodeRepository
 import com.scatl.folio.repository.LibraryFileRepository
 import com.scatl.folio.repository.SeasonRepository
 import com.scatl.folio.repository.WorkRepository
+import com.scatl.folio.i18n.I18nCatalog
+import com.scatl.folio.i18n.RequestLocales
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
+import org.springframework.web.context.request.RequestContextHolder
+import org.springframework.web.context.request.ServletRequestAttributes
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.transaction.support.TransactionSynchronization
 import org.springframework.transaction.support.TransactionSynchronizationManager
@@ -41,13 +45,13 @@ class PlaybackProgressService(
 
     fun requireUserId(username: String): Long =
         users.findByUsername(username.trim())?.id
-            ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED, "未登录")
+            ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED, "error.unauthorized")
 
     @Transactional
     fun upsert(username: String, body: PlaybackProgressUpsertRequest): PlaybackProgressView {
         val userId = requireUserId(username)
         val file = files.findById(body.libraryFileId).orElseThrow {
-            ResponseStatusException(HttpStatus.NOT_FOUND, "文件不存在")
+            ResponseStatusException(HttpStatus.NOT_FOUND, "error.fileNotFound")
         }
         val duration = body.durationMs?.takeIf { it > 0 } ?: file.durationMs
         val position = body.positionMs.coerceAtLeast(0)
@@ -98,7 +102,7 @@ class PlaybackProgressService(
         val userId = requireUserId(username)
         val target = readableFiles(workId)
         if (target.isEmpty()) {
-            throw ResponseStatusException(HttpStatus.NOT_FOUND, "没有可标记的文件")
+            throw ResponseStatusException(HttpStatus.NOT_FOUND, "error.noMarkableFiles")
         }
         val fileIds = target.map { requireNotNull(it.id) }
         if (watched) {
@@ -283,11 +287,16 @@ class PlaybackProgressService(
             parts += "S${season.seasonNumber}E${episode.episodeNumber}"
         }
         when {
-            nextEpisode -> parts += "下一集"
-            resumeMs != null && resumeMs > 0 -> parts += "已看至 ${formatClock(resumeMs)}"
-            else -> parts += "继续播放"
+            nextEpisode -> parts += ui("player.nextEpisode")
+            resumeMs != null && resumeMs > 0 -> parts += ui("player.resumeAt", mapOf("time" to formatClock(resumeMs)))
+            else -> parts += ui("player.continue")
         }
         return parts.joinToString(" · ")
+    }
+
+    private fun ui(key: String, args: Map<String, Any?> = emptyMap()): String {
+        val request = (RequestContextHolder.getRequestAttributes() as? ServletRequestAttributes)?.request
+        return I18nCatalog.t(RequestLocales.resolve(request?.getHeader("Accept-Language")), key, args)
     }
 
     private data class PlayTarget(

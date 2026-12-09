@@ -1,6 +1,7 @@
 import { ref } from 'vue'
 import { getAuthMe, getUserImageSizes, login as loginRequest, logout as logoutRequest, updateAccount } from '../api/client'
 import type { AuthUser } from '../api/types'
+import { applyUiLocalePreference } from '../i18n'
 import { applyUserImageSizes, resetUserImageSizes } from '../lib/imageSource'
 import { clearDeviceNameCache, loadDeviceIdentity } from './deviceIdentity'
 
@@ -31,6 +32,7 @@ export function clearSession() {
   sessionEpoch.value += 1
   clearDeviceNameCache()
   resetUserImageSizes()
+  void applyUiLocalePreference(null)
 }
 
 export async function loadSession(): Promise<AuthUser | null> {
@@ -57,6 +59,12 @@ export async function signIn(username: string, password: string): Promise<AuthUs
   const user = await loginRequest(username, password, await loadDeviceIdentity())
   currentUser.value = user
   sessionEpoch.value += 1
+  try {
+    // First-run accounts have no uiLocale yet — follow browser/system language.
+    await applyUiLocalePreference(user.uiLocale ?? null)
+  } catch {
+    // Login succeeds even if the locale pack is temporarily unreachable.
+  }
   await syncImageSizes()
   return user
 }

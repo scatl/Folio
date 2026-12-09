@@ -7,6 +7,7 @@ import 'package:folio/play/playback_catalog_context.dart';
 import 'package:folio/play/playback_prepare_meta.dart';
 import 'package:folio/play/player_page.dart';
 import 'package:folio/widget/dialog/select_dialog.dart';
+import 'package:folio/i18n/folio_i18n.dart';
 
 export 'package:folio/play/playback_catalog_context.dart';
 export 'package:folio/play/playback_prepare_meta.dart';
@@ -73,9 +74,9 @@ String formatRuntimeMs(int ms) {
   final total = (ms / 1000).round();
   final hours = total ~/ 3600;
   final minutes = (total % 3600) ~/ 60;
-  if (hours > 0) return '$hours 小时 $minutes 分钟';
-  if (minutes > 0) return '$minutes 分钟';
-  return '$total 秒';
+  if (hours > 0) return folioTranslate('common.hoursMinutes', {'h': hours, 'm': minutes});
+  if (minutes > 0) return folioTranslate('common.minutesOnly', {'m': minutes});
+  return folioTranslate('common.secondsOnly', {'s': total});
 }
 
 Future<LibraryFileBrief?> chooseLibraryFile(
@@ -84,7 +85,7 @@ Future<LibraryFileBrief?> chooseLibraryFile(
 ) {
   return FolioSelectDialog.show<LibraryFileBrief>(
     context,
-    title: '选择要播放的文件',
+    title: folioTranslate('player.pickFile'),
     options: [
       for (final file in files) FolioSelectOption(value: file, label: file.fileName),
     ],

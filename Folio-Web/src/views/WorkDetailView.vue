@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { confirmManualMatch, getCollection, getSeason, getWork, getWorkByExternal, getWorkPlayback, getWorkWanted, getWorkWatch, putWorkWanted, putWorkWatch, refreshWork } from '../api/client'
 import { subscribeScrapeEvents } from '../api/events'
@@ -18,7 +19,9 @@ import { useArtworkTint } from '../lib/artworkColor'
 import { displayImageUrl } from '../lib/imageSource'
 import { pickArtworkUrl } from '../lib/scrapeLanguage'
 import { noteWatch, noteWatchlist } from '../lib/watchMarks'
+import { localizeMessage } from '../i18n'
 
+const { t, locale } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const isAdmin = computed(() => currentUser.value?.role === 'ADMIN')
@@ -68,10 +71,10 @@ const seriesHint = computed(() => {
       ? `S${progress.seasonNumber}E${progress.episodeNumber}`
       : ''
   if (progress.resumePositionMs != null && progress.resumePositionMs > 0) {
-    return [label, `已看至 ${formatClock(progress.resumePositionMs)}`].filter(Boolean).join(' · ')
+    return [label, t('player.resumeAt', { time: formatClock(progress.resumePositionMs) })].filter(Boolean).join(' · ')
   }
-  if (label) return `${label} · 下一集`
-  return '继续播放'
+  if (label) return `${label} · ${t('player.nextEpisode')}`
+  return t('work.continuePlay')
 })
 
 const hasTmdb = computed(() =>
@@ -98,8 +101,8 @@ const showMoreMenu = computed(() => {
 
 const markLabel = computed(() => {
   const series = work.value?.kind === 'series'
-  if (watchState.value === 'watched') return series ? '整部标为未看' : '标为未看'
-  return series ? '整部标为已看' : '标为已看'
+  if (watchState.value === 'watched') return series ? t('work.markSeriesUnwatched') : t('work.markUnwatched')
+  return series ? t('work.markSeriesWatched') : t('work.markWatched')
 })
 
 const isExternalEntry = computed(() => route.name === 'work-external')
@@ -169,27 +172,27 @@ const facts = computed(() => {
   }
 
   push('ID', String(w.id))
-  push('类型', w.kind === 'series' ? '剧集' : '电影')
-  push('来源', w.sourceProvider ? w.sourceProvider.toUpperCase() : null)
-  push('原始片名', w.originalTitle)
-  push('原始语言', languageLabel(w.originalLanguage))
-  push('年份', w.year != null ? String(w.year) : null)
-  push('首映/首播', w.premiereDate)
-  push('最后播出', w.lastAirDate)
-  push('片长', w.runtimeMinutes != null ? `${w.runtimeMinutes} 分钟` : null)
-  push('状态', w.status)
-  push('节目形态', w.showType)
-  push('制作中', formatBool(w.inProduction))
-  push('成人内容', formatBool(w.adult))
-  push('季数', w.numberOfSeasons != null ? String(w.numberOfSeasons) : null)
-  push('集数', w.numberOfEpisodes != null ? String(w.numberOfEpisodes) : null)
-  push('热度', w.popularity != null ? Number(w.popularity).toFixed(3) : null)
-  push('预算', formatMoney(w.budget))
-  push('票房', formatMoney(w.revenue))
-  push('系列', w.collectionName)
-  push('系列 ID', w.collectionExternalId)
-  push('奖项', w.awards)
-  push('官网', w.homepage, w.homepage ?? undefined)
+  push(t('common.genre'), w.kind === 'series' ? t('common.seriesKind') : t('common.movie'))
+  push(t('work.source'), w.sourceProvider ? w.sourceProvider.toUpperCase() : null)
+  push(t('work.originalTitle'), w.originalTitle)
+  push(t('work.originalLanguage'), languageLabel(w.originalLanguage))
+  push(t('common.year'), w.year != null ? String(w.year) : null)
+  push(t('work.premiere'), w.premiereDate)
+  push(t('work.lastAir'), w.lastAirDate)
+  push(t('common.runtime'), w.runtimeMinutes != null ? t('common.minutes', { n: w.runtimeMinutes }) : null)
+  push(t('work.status'), localizeMessage(w.status))
+  push(t('work.showType'), localizeMessage(w.showType))
+  push(t('work.inProduction'), formatBool(w.inProduction))
+  push(t('work.adult'), formatBool(w.adult))
+  push(t('work.seasonCountLabel'), w.numberOfSeasons != null ? String(w.numberOfSeasons) : null)
+  push(t('work.episodeCountLabel'), w.numberOfEpisodes != null ? String(w.numberOfEpisodes) : null)
+  push(t('wall.popularity'), w.popularity != null ? Number(w.popularity).toFixed(3) : null)
+  push(t('work.budget'), formatMoney(w.budget))
+  push(t('work.revenue'), formatMoney(w.revenue))
+  push(t('common.series'), w.collectionName)
+  push(t('work.collectionId'), w.collectionExternalId)
+  push(t('work.awards'), w.awards)
+  push(t('work.homepage'), w.homepage, w.homepage ?? undefined)
   return rows
 })
 
@@ -282,11 +285,11 @@ const artworksByKind = computed(() => {
   return [...map.entries()].map(([kind, items]) => ({ kind, items }))
 })
 
-const companyRoleLabel: Record<string, string> = {
-  production: '制片',
-  network: '播出网络',
-  distributor: '发行',
-}
+const companyRoleLabel = computed(() => ({
+  production: t('work.company.production'),
+  network: t('work.company.network'),
+  distributor: t('work.company.distributor'),
+}))
 
 function isCast(credit: CreditView) {
   return Boolean(credit.character) || credit.department === 'Acting' || credit.job === 'Actor'
@@ -294,12 +297,12 @@ function isCast(credit: CreditView) {
 
 function formatBool(value: boolean | null | undefined) {
   if (value == null) return null
-  return value ? '是' : '否'
+  return value ? t('common.yes') : t('common.no')
 }
 
 function formatMoney(value: number | null | undefined) {
   if (value == null) return null
-  return new Intl.NumberFormat('zh-CN', {
+  return new Intl.NumberFormat(locale.value, {
     style: 'currency',
     currency: 'USD',
     maximumFractionDigits: 0,
@@ -308,12 +311,12 @@ function formatMoney(value: number | null | undefined) {
 
 function artworkKindLabel(kind: string) {
   const map: Record<string, string> = {
-    poster: '海报',
-    backdrop: '背景',
-    still: '剧照',
+    poster: t('common.poster'),
+    backdrop: t('common.backdrop'),
+    still: t('common.still'),
     logo: 'Logo',
-    collection_poster: '系列海报',
-    collection_backdrop: '系列背景',
+    collection_poster: t('work.artwork.collectionPoster'),
+    collection_backdrop: t('work.artwork.collectionBackdrop'),
   }
   return map[kind] ?? kind
 }
@@ -327,14 +330,14 @@ function videoUrl(site: string | null, key: string | null) {
 }
 
 function ratingKind(provider: string) {
-  if (provider === 'rottentomatoes') return '影评'
-  if (provider === 'rt_audience') return '观众'
+  if (provider === 'rottentomatoes') return t('work.critics')
+  if (provider === 'rt_audience') return t('common.audience')
   return ''
 }
 
 function ratingHint(provider: string) {
-  if (provider === 'rottentomatoes') return '烂番茄影评人评分'
-  if (provider === 'rt_audience') return '烂番茄观众评分'
+  if (provider === 'rottentomatoes') return t('work.rtCritics')
+  if (provider === 'rt_audience') return t('work.rtAudience')
   return ''
 }
 
@@ -382,8 +385,8 @@ function providerTitle(provider: string) {
     tmdb: 'TMDB',
     tvdb: 'TVDB',
     imdb: 'IMDb',
-    rottentomatoes: '烂番茄',
-    rt_audience: '观众',
+    rottentomatoes: t('common.rottenTomatoes'),
+    rt_audience: t('common.audience'),
     metacritic: 'Metacritic',
     wikidata: 'Wikidata',
     facebook: 'Facebook',
@@ -457,67 +460,18 @@ function seasonPoster(artworks: { kind: string; remoteUrl: string; locale?: stri
 }
 
 function seasonHeading(season: { seasonNumber: number; name: string | null }) {
-  const base = `第 ${season.seasonNumber} 季`
+  const base = t('work.seasonN', { n: season.seasonNumber })
   const name = season.name?.trim()
-  if (!name || name === base || /^season\s*\d+$/i.test(name)) return base
+  const generic =
+    !name ||
+    name === base ||
+    /^season\s*\d+$/i.test(name) ||
+    name.replace(/\s+/g, '') === `\u7b2c${season.seasonNumber}\u5b63`
+  if (generic) return base
   return `${base} ${name}`
 }
 
 const contentRatingOrder = ['CN', 'HK', 'TW', 'MO', 'US', 'GB', 'JP', 'KR', 'DE', 'FR', 'CA', 'AU']
-
-const contentRatingCountries: Record<string, string> = {
-  CN: '中国大陆',
-  HK: '中国香港',
-  TW: '中国台湾',
-  MO: '中国澳门',
-  US: '美国',
-  GB: '英国',
-  JP: '日本',
-  KR: '韩国',
-  DE: '德国',
-  FR: '法国',
-  CA: '加拿大',
-  AU: '澳大利亚',
-  RU: '俄罗斯',
-  IN: '印度',
-  BR: '巴西',
-  IT: '意大利',
-  ES: '西班牙',
-  NL: '荷兰',
-  SE: '瑞典',
-  NO: '挪威',
-  DK: '丹麦',
-  FI: '芬兰',
-  PL: '波兰',
-  NZ: '新西兰',
-  SG: '新加坡',
-  TH: '泰国',
-  MX: '墨西哥',
-  AR: '阿根廷',
-  IE: '爱尔兰',
-  CH: '瑞士',
-  AT: '奥地利',
-  BE: '比利时',
-  PT: '葡萄牙',
-  CZ: '捷克',
-  GR: '希腊',
-  HU: '匈牙利',
-  MY: '马来西亚',
-  RO: '罗马尼亚',
-  TR: '土耳其',
-  PH: '菲律宾',
-  ID: '印度尼西亚',
-  ZA: '南非',
-  IL: '以色列',
-  UA: '乌克兰',
-  CL: '智利',
-  CO: '哥伦比亚',
-  SK: '斯洛伐克',
-  HR: '克罗地亚',
-  BG: '保加利亚',
-  IS: '冰岛',
-  LU: '卢森堡',
-}
 
 function regionKey(code: string) {
   const key = code.trim().toUpperCase().replace(/[\s._-]/g, '')
@@ -528,18 +482,10 @@ function regionKey(code: string) {
 }
 
 function contentRatingName(code: string) {
-  switch (regionKey(code)) {
-    case 'HK':
-      return '中国香港'
-    case 'MO':
-      return '中国澳门'
-    case 'TW':
-      return '中国台湾'
-    default: {
-      const key = code.trim().toUpperCase()
-      return contentRatingCountries[key] ?? key
-    }
-  }
+  const key = regionKey(code)
+  const messageKey = `work.region.${key}`
+  const label = t(messageKey)
+  return label === messageKey ? code.trim().toUpperCase() : label
 }
 
 function contentRatingFlag(code: string) {
@@ -677,8 +623,8 @@ onUnmounted(() => {
 })
 
 function countryKindLabel(kind: string) {
-  if (kind === 'production') return '制作'
-  if (kind === 'origin') return '原产'
+  if (kind === 'production') return t('work.production')
+  if (kind === 'origin') return t('work.origin')
   return kind
 }
 
@@ -689,7 +635,7 @@ function languageLabel(code: string | null | undefined) {
     (item) => item.code.trim().toLowerCase() === raw.toLowerCase() && item.name?.trim(),
   )
   const name = match?.name?.trim()
-  if (name && name.toLowerCase() !== raw.toLowerCase()) return `${name}（${raw}）`
+  if (name && name.toLowerCase() !== raw.toLowerCase()) return t('work.languageWithCode', { name, code: raw })
   return raw
 }
 
@@ -785,7 +731,7 @@ function queryParam(name: string): string {
 
 async function load(id: number) {
   if (!Number.isFinite(id)) {
-    error.value = '无效的作品 ID'
+    error.value = t('error.invalidWorkId')
     loading.value = false
     return
   }
@@ -810,7 +756,7 @@ async function load(id: number) {
     }
   } catch (e) {
     announceUpdate = false
-    error.value = e instanceof Error ? e.message : '详情加载失败'
+    error.value = e instanceof Error ? localizeMessage(e.message) : t('error.detailLoadFailed')
   } finally {
     loading.value = false
   }
@@ -821,7 +767,7 @@ async function loadByExternal() {
   const externalId = queryParam('externalId')
   const kind = queryParam('kind')
   if (!externalId || !kind) {
-    error.value = '无效的作品参数'
+    error.value = t('error.invalidWorkParams')
     loading.value = false
     return
   }
@@ -844,7 +790,7 @@ async function loadByExternal() {
       query: libraryQuery(),
     })
   } catch (e) {
-    error.value = e instanceof Error ? e.message : '详情加载失败'
+    error.value = e instanceof Error ? localizeMessage(e.message) : t('error.detailLoadFailed')
   } finally {
     loading.value = false
   }
@@ -876,7 +822,7 @@ async function markWatched() {
     noteWatch(current.id, row.watchState)
     void loadPlayback(current)
   } catch (e) {
-    actionError.value = e instanceof Error ? e.message : '标记失败'
+    actionError.value = e instanceof Error ? localizeMessage(e.message) : t('error.markFailed')
   } finally {
     marking.value = false
   }
@@ -892,7 +838,7 @@ async function toggleWanted() {
     if (work.value?.id === current.id) wanted.value = row.wanted
     noteWatchlist()
   } catch (e) {
-    actionError.value = e instanceof Error ? e.message : '想看保存失败'
+    actionError.value = e instanceof Error ? localizeMessage(e.message) : t('error.watchlistFailed')
   } finally {
     wanting.value = false
   }
@@ -958,7 +904,7 @@ async function openSeries() {
     const episode = detail.season.episodes.find((item) => item.files.length > 0)
     const files = episode?.files ?? []
     if (!files.length) {
-      actionError.value = '没有可播放的剧集'
+      actionError.value = t('error.noPlayableEpisodes')
       return
     }
     if (files.length === 1) {
@@ -967,7 +913,7 @@ async function openSeries() {
     }
     fileChoices.value = files
   } catch (e) {
-    actionError.value = e instanceof Error ? e.message : '播放失败'
+    actionError.value = e instanceof Error ? localizeMessage(e.message) : t('error.playFailed')
   } finally {
     openingPlay.value = false
   }
@@ -992,7 +938,7 @@ async function refreshMetadata() {
     work.value = await refreshWork(current.id)
     await loadCollection(work.value.collectionExternalId)
   } catch (e) {
-    actionError.value = e instanceof Error ? e.message : '刷新元数据失败'
+    actionError.value = e instanceof Error ? localizeMessage(e.message) : t('error.refreshMetadataFailed')
   } finally {
     refreshing.value = false
   }
@@ -1102,7 +1048,7 @@ async function reloadWork(id: number) {
     await loadCollection(detail.collectionExternalId)
     showUpdateNotice()
   } catch (e) {
-    actionError.value = e instanceof Error ? e.message : '详情刷新失败'
+    actionError.value = e instanceof Error ? localizeMessage(e.message) : t('error.detailRefreshFailed')
   }
 }
 
@@ -1119,7 +1065,7 @@ function onConfirmMatch(
     episode: options.episode,
     scope: options.scope,
   }).catch((e) => {
-    error.value = e instanceof Error ? e.message : '匹配失败'
+    error.value = e instanceof Error ? localizeMessage(e.message) : t('error.matchFailed')
   })
 }
 
@@ -1158,7 +1104,7 @@ onUnmounted(() => {
     <div class="hero">
       <div class="hero-shade" />
       <div class="hero-inner">
-        <button class="back" type="button" @click="goBack">← 返回海报墙</button>
+        <button class="back" type="button" @click="goBack">{{ t('work.backToWall') }}</button>
         <div class="state error">{{ error }}</div>
       </div>
     </div>
@@ -1171,9 +1117,9 @@ onUnmounted(() => {
     >
       <div class="hero-shade" />
       <div class="hero-inner">
-        <button class="back" type="button" @click="goBack">← 返回海报墙</button>
+        <button class="back" type="button" @click="goBack">{{ t('work.backToWall') }}</button>
         <p v-if="actionError" class="state error toolbar-error">{{ actionError }}</p>
-        <p v-if="updateNotice" class="update-notice" role="status">数据已更新</p>
+        <p v-if="updateNotice" class="update-notice" role="status">{{ t('work.dataUpdated') }}</p>
 
         <div class="hero-body">
           <PosterMedia class="hero-poster" :src="posterUrl" :alt="title" loading="eager" />
@@ -1189,7 +1135,7 @@ onUnmounted(() => {
               <div class="title-row">
                 <h1 :class="{ 'is-replaced': logoUrl && !logoFailed }">{{ title }}</h1>
                 <div v-if="work.genres.length" class="title-tags">
-                  <span v-for="g in work.genres" :key="g.externalId">{{ g.name }}</span>
+                  <span v-for="g in work.genres" :key="g.externalId">{{ localizeMessage(g.name) }}</span>
                 </div>
               </div>
               <p v-if="work.originalTitle !== title" class="original">{{ work.originalTitle }}</p>
@@ -1217,10 +1163,10 @@ onUnmounted(() => {
                 <template v-else>{{ providerTitle(row.provider) }}</template>
                 {{ formatRating(row) }}
               </component>
-              <span v-if="work.runtimeMinutes">{{ work.runtimeMinutes }} 分钟</span>
-              <span v-if="work.status">{{ work.status }}</span>
-              <span v-if="work.numberOfSeasons">{{ work.numberOfSeasons }} 季</span>
-              <span v-if="work.numberOfEpisodes">{{ work.numberOfEpisodes }} 集</span>
+              <span v-if="work.runtimeMinutes">{{ t('common.minutes', { n: work.runtimeMinutes }) }}</span>
+              <span v-if="work.status">{{ localizeMessage(work.status) }}</span>
+              <span v-if="work.numberOfSeasons">{{ t('work.seasonCount', { n: work.numberOfSeasons }) }}</span>
+              <span v-if="work.numberOfEpisodes">{{ t('work.episodeCount', { n: work.numberOfEpisodes }) }}</span>
               <button
                 v-if="work.collectionExternalId && work.collectionName"
                 type="button"
@@ -1233,10 +1179,10 @@ onUnmounted(() => {
             </div>
             <div v-if="moviePlayable || seriesPlayable || libraryFiles.length || showMoreMenu" class="play-actions">
               <button v-if="moviePlayable" type="button" class="play-primary" @click="openMovie">
-                {{ resumeTargetId ? '继续观看' : '播放' }}
+                {{ resumeTargetId ? t('wall.continueWatching') : t('common.play') }}
               </button>
               <button v-if="seriesPlayable" type="button" class="play-primary" :disabled="openingPlay" @click="openSeries">
-                {{ openingPlay ? '打开中…' : seriesProgress ? '继续观看' : '播放' }}
+                {{ openingPlay ? t('work.opening') : seriesProgress ? t('wall.continueWatching') : t('common.play') }}
               </button>
               <div class="icon-actions">
               <template v-if="moviePlayable || seriesPlayable || libraryFiles.length">
@@ -1271,8 +1217,8 @@ onUnmounted(() => {
                   class="play-icon"
                   :class="{ 'is-on': wanted }"
                   :disabled="wanting"
-                  :title="wanted ? '已想看' : '想看'"
-                  :aria-label="wanted ? '已想看' : '想看'"
+                  :title="wanted ? t('wall.wanted') : t('wall.wantToWatch')"
+                  :aria-label="wanted ? t('wall.wanted') : t('wall.wantToWatch')"
                   @click="toggleWanted"
                 >
                   <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -1290,8 +1236,8 @@ onUnmounted(() => {
                 <button
                   type="button"
                   class="play-icon"
-                  aria-label="更多"
-                  title="更多"
+                  :aria-label="t('common.more')"
+                  :title="t('common.more')"
                   :aria-expanded="moreOpen"
                   aria-haspopup="menu"
                   @click="toggleMore"
@@ -1309,7 +1255,7 @@ onUnmounted(() => {
                     role="menuitem"
                     @click="playlistOpen = true; moreOpen = false"
                   >
-                    添加到播放列表
+                    {{ t('playlist.addTo') }}
                   </button>
                   <button
                     v-if="canRematch && libraryFiles.length"
@@ -1317,7 +1263,7 @@ onUnmounted(() => {
                     role="menuitem"
                     @click="openRematch()"
                   >
-                    重新匹配
+                    {{ t('work.rematch') }}
                   </button>
                   <button
                     v-if="canRefreshMetadata"
@@ -1326,7 +1272,7 @@ onUnmounted(() => {
                     :disabled="refreshing"
                     @click="refreshMetadata()"
                   >
-                    {{ refreshing ? '刷新中…' : '刷新元数据' }}
+                    {{ refreshing ? t('common.refreshing') : t('work.refreshMetadata') }}
                   </button>
                   <button
                     v-if="work.kind !== 'series' && libraryFiles.length"
@@ -1334,7 +1280,7 @@ onUnmounted(() => {
                     role="menuitem"
                     @click="openVideoInfo()"
                   >
-                    视频信息
+                    {{ t('player.videoInfo') }}
                   </button>
                 </div>
               </div>
@@ -1350,14 +1296,14 @@ onUnmounted(() => {
     <div class="body">
       <section v-if="collectionParts.length || work.collectionExternalId" class="block">
         <div class="block-head">
-          <h2>{{ work.collectionName || '系列' }}</h2>
+          <h2>{{ work.collectionName || t('common.series') }}</h2>
           <button
             v-if="work.collectionExternalId"
             type="button"
             class="block-link"
             @click="goToCollection"
           >
-            查看系列
+            {{ t('work.viewCollection') }}
           </button>
         </div>
         <div v-if="collectionParts.length" class="mate-grid">
@@ -1372,8 +1318,8 @@ onUnmounted(() => {
             <span class="mate-poster">
               <PosterMedia :src="part.posterUrl" :alt="part.title" />
               <span class="mate-badges">
-                <span v-if="isCurrentPart(part)" class="mate-badge current">当前</span>
-                <span v-if="part.hasLocalMedia" class="mate-badge">本地</span>
+                <span v-if="isCurrentPart(part)" class="mate-badge current">{{ t('common.current') }}</span>
+                <span v-if="part.hasLocalMedia" class="mate-badge">{{ t('common.local') }}</span>
               </span>
             </span>
             <span class="mate-meta">
@@ -1385,7 +1331,7 @@ onUnmounted(() => {
       </section>
 
       <section v-if="work.seasons.length" class="block">
-        <h2>季（{{ work.seasons.length }}）</h2>
+        <h2>{{ t('work.seasonsHeading', { n: work.seasons.length }) }}</h2>
         <div class="season-grid">
           <button
             v-for="season in work.seasons"
@@ -1397,26 +1343,26 @@ onUnmounted(() => {
             <div class="season-card-poster">
               <PosterMedia
                 :src="seasonPoster(season.artworks)"
-                :alt="`${seasonHeading(season)} 海报`"
+                :alt="t('work.seasonPosterAlt', { name: seasonHeading(season) })"
               />
             </div>
             <div class="season-card-meta">
               <strong>{{ seasonHeading(season) }}</strong>
-              <span>{{ season.localEpisodeCount }} 集本地</span>
+              <span>{{ t('work.localEpisodes', { n: season.localEpisodeCount }) }}</span>
             </div>
           </button>
         </div>
       </section>
 
       <section v-if="overview" class="block">
-        <h2>简介</h2>
+        <h2>{{ t('work.overview') }}</h2>
         <p>{{ overview }}</p>
       </section>
 
-      <PeopleRail title="演员" :items="castItems" />
+      <PeopleRail :title="t('common.cast')" :items="castItems" />
 
       <section v-if="facts.length" class="block">
-        <h2>基本信息</h2>
+        <h2>{{ t('work.facts') }}</h2>
         <dl class="facts">
           <div v-for="row in facts" :key="row.label" class="fact">
             <dt>{{ row.label }}</dt>
@@ -1430,10 +1376,10 @@ onUnmounted(() => {
 
       <section v-if="contentRatingCards.length" class="block">
         <div class="rating-head">
-          <h2>分级（{{ contentRatingCards.length }}）</h2>
+          <h2>{{ t('work.contentRatings', { n: contentRatingCards.length }) }}</h2>
           <div v-if="ratingShowArrows" class="rating-arrows">
-            <button type="button" class="rating-arrow" aria-label="向左滑动" :disabled="!ratingCanLeft" @click="scrollRatings(-1)">‹</button>
-            <button type="button" class="rating-arrow" aria-label="向右滑动" :disabled="!ratingCanRight" @click="scrollRatings(1)">›</button>
+            <button type="button" class="rating-arrow" :aria-label="t('common.swipeLeft')" :disabled="!ratingCanLeft" @click="scrollRatings(-1)">‹</button>
+            <button type="button" class="rating-arrow" :aria-label="t('common.swipeRight')" :disabled="!ratingCanRight" @click="scrollRatings(1)">›</button>
           </div>
         </div>
         <div class="rating-rail-shell">
@@ -1452,21 +1398,21 @@ onUnmounted(() => {
             <strong>{{ row.rating }}</strong>
           </div>
           <button v-if="ratingHasMore" type="button" class="rating-all" @click="ratingsOpen = true">
-            <strong>全部</strong>
-            <small>共 {{ contentRatingCards.length }} 个</small>
+            <strong>{{ t('common.all') }}</strong>
+            <small>{{ t('work.countItems', { n: contentRatingCards.length }) }}</small>
           </button>
         </div>
         </div>
         <Teleport to="body">
-          <div v-if="ratingsOpen" class="rating-modal" role="dialog" aria-modal="true" aria-label="分级">
+          <div v-if="ratingsOpen" class="rating-modal" role="dialog" aria-modal="true" :aria-label="t('work.contentRating')">
             <div class="rating-modal-backdrop" @click="ratingsOpen = false" />
             <div class="rating-modal-panel">
               <header class="rating-modal-head">
                 <div>
-                  <h3>分级</h3>
-                  <p>共 {{ contentRatingCards.length }} 个</p>
+                  <h3>{{ t('work.contentRating') }}</h3>
+                  <p>{{ t('work.countItems', { n: contentRatingCards.length }) }}</p>
                 </div>
-                <button type="button" class="rating-modal-close" aria-label="关闭" @click="ratingsOpen = false">×</button>
+                <button type="button" class="rating-modal-close" :aria-label="t('common.close')" @click="ratingsOpen = false">×</button>
               </header>
               <div class="rating-modal-body">
                 <div class="rating-modal-grid">
@@ -1491,14 +1437,14 @@ onUnmounted(() => {
       </section>
 
       <section v-if="work.keywords.length" class="block">
-        <h2>关键词</h2>
+        <h2>{{ t('work.keywords') }}</h2>
         <div class="tags muted">
           <span v-for="k in work.keywords" :key="k.externalId">{{ k.name }}</span>
         </div>
       </section>
 
       <section v-if="work.ratings.length" class="block">
-        <h2>评分</h2>
+        <h2>{{ t('common.rating') }}</h2>
         <div class="external-grid">
           <component
             :is="ratingHref(r.provider) ? 'a' : 'div'"
@@ -1524,7 +1470,7 @@ onUnmounted(() => {
               </small>
               <strong>
                 {{ formatRating(r) }}
-                <template v-if="r.votes != null">（{{ r.votes.toLocaleString('zh-CN') }} 票）</template>
+                <template v-if="r.votes != null">{{ t('work.votesParen', { n: r.votes.toLocaleString(locale) }) }}</template>
               </strong>
             </span>
           </component>
@@ -1532,7 +1478,7 @@ onUnmounted(() => {
       </section>
 
       <section v-if="work.externalIds.length" class="block">
-        <h2>外部 ID</h2>
+        <h2>{{ t('work.externalIds') }}</h2>
         <div class="external-grid">
           <component
             :is="externalUrl(ext.provider, ext.externalId) ? 'a' : 'div'"
@@ -1560,7 +1506,7 @@ onUnmounted(() => {
       </section>
 
       <section v-if="work.countries.length" class="block">
-        <h2>国家 / 地区</h2>
+        <h2>{{ t('work.countries') }}</h2>
         <div class="chip-rail">
           <div v-for="c in work.countries" :key="`${c.code}-${c.kind}`" class="meta-chip">
             <strong>{{ c.name || c.code }}</strong>
@@ -1570,7 +1516,7 @@ onUnmounted(() => {
       </section>
 
       <section v-if="work.spokenLanguages.length" class="block">
-        <h2>对白语言</h2>
+        <h2>{{ t('work.spokenLanguages') }}</h2>
         <div class="chip-rail">
           <div v-for="lang in work.spokenLanguages" :key="lang.code" class="meta-chip">
             <strong>{{ lang.name || lang.code }}</strong>
@@ -1582,29 +1528,29 @@ onUnmounted(() => {
       <CompanyRail :items="work.companies" :role-label="companyRoleLabel" />
 
       <section v-if="work.videos.length" class="block">
-        <h2>相关视频</h2>
+        <h2>{{ t('player.relatedVideos') }}</h2>
         <ul class="plain-list">
           <li v-for="video in work.videos" :key="video.externalId">
-            <strong>{{ video.name || video.type || '视频' }}</strong>
+            <strong>{{ video.name || video.type || t('common.video') }}</strong>
             <span class="dim">
               {{ video.site || '—' }}
               <template v-if="video.type"> · {{ video.type }}</template>
               <template v-if="video.language"> · {{ video.language }}</template>
-              <template v-if="video.official != null"> · {{ video.official ? '官方' : '非官方' }}</template>
+              <template v-if="video.official != null"> · {{ video.official ? t('common.official') : t('common.unofficial') }}</template>
             </span>
             <a
               v-if="videoUrl(video.site, video.key)"
               :href="videoUrl(video.site, video.key)!"
               target="_blank"
               rel="noreferrer"
-            >打开</a>
+            >{{ t('common.open') }}</a>
             <span v-else-if="video.key" class="dim">{{ video.key }}</span>
           </li>
         </ul>
       </section>
 
       <section v-if="artworksByKind.length" class="block">
-        <h2>图片素材（{{ work.artworks.length }}）</h2>
+        <h2>{{ t('work.artworks', { n: work.artworks.length }) }}</h2>
         <ArtworkRail
           v-for="group in artworksByKind"
           :key="group.kind"
@@ -1614,8 +1560,8 @@ onUnmounted(() => {
         />
       </section>
 
-      <PeopleRail title="制作人员" :items="crewItems" />
-      <PeopleRail title="关联人物" :items="peopleItems" />
+      <PeopleRail :title="t('common.crew')" :items="crewItems" />
+      <PeopleRail :title="t('work.relatedPeople')" :items="peopleItems" />
     </div>
 
     <VideoInfoDialog
@@ -1631,12 +1577,12 @@ onUnmounted(() => {
         class="file-pick"
         role="dialog"
         aria-modal="true"
-        aria-label="选择要播放的文件"
+        :aria-label="t('player.pickFile')"
         @click.self="fileChoices = null"
         @keydown.esc="fileChoices = null"
       >
         <div class="file-pick-card">
-          <h2>选择要播放的文件</h2>
+          <h2>{{ t('player.pickFile') }}</h2>
           <button v-for="file in fileChoices" :key="file.id" type="button" @click="openFile(file.id)">
             {{ file.fileName }}
           </button>
@@ -1654,7 +1600,7 @@ onUnmounted(() => {
       v-if="rematchOpen"
       :files="libraryFiles"
       :work-kind="work.kind"
-      title="重新匹配"
+      :title="t('work.rematch')"
       @close="closeRematch"
       @confirm="onConfirmMatch"
     />

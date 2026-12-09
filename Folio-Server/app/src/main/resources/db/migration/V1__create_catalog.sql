@@ -558,6 +558,7 @@ CREATE TABLE app_user_settings (
     tmdb_still_size VARCHAR(32) NOT NULL DEFAULT 'original',
     tmdb_profile_size VARCHAR(32) NOT NULL DEFAULT 'original',
     tmdb_logo_size VARCHAR(32) NOT NULL DEFAULT 'original',
+    ui_locale VARCHAR(16) NULL,
     updated_at DATETIME(6) NOT NULL,
     PRIMARY KEY (user_id),
     CONSTRAINT fk_app_user_settings_user FOREIGN KEY (user_id) REFERENCES app_users (id) ON DELETE CASCADE

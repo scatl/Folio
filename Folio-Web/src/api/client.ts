@@ -41,6 +41,7 @@ import type {
   UserImageSizes,
 } from './types'
 import { folioDeviceHeaders } from '../auth/deviceIdentity'
+import { getAcceptLanguage } from '../i18n/acceptLanguage'
 
 interface ApiResponse<T> {
   code: number
@@ -61,6 +62,7 @@ async function apiHeaders(
   const deviceHeaders = options?.skipDevice ? {} : await folioDeviceHeaders()
   return {
     Accept: 'application/json',
+    'Accept-Language': getAcceptLanguage(),
     ...deviceHeaders,
     ...(initHeaders as Record<string, string> | undefined),
   }
@@ -86,16 +88,16 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   }
 
   if (!res.ok) {
-    throw new Error(body?.msg || `请求失败 (${res.status})`)
+    throw new Error(body?.msg || `Request failed (${res.status})`)
   }
   if (!body || typeof body.code !== 'number') {
-    throw new Error('响应格式无效')
+    throw new Error('error.invalidResponse')
   }
   if (body.code !== 0) {
-    throw new Error(body.msg || `请求失败 (${body.code})`)
+    throw new Error(body.msg || `Request failed (${body.code})`)
   }
   if (body.data == null) {
-    throw new Error(body.msg || '响应数据为空')
+    throw new Error(body.msg || 'error.emptyResponse')
   }
   return body.data
 }
@@ -120,13 +122,13 @@ async function requestNullable<T>(path: string, init?: RequestInit): Promise<T |
   }
 
   if (!res.ok) {
-    throw new Error(body?.msg || `请求失败 (${res.status})`)
+    throw new Error(body?.msg || `Request failed (${res.status})`)
   }
   if (!body || typeof body.code !== 'number') {
-    throw new Error('响应格式无效')
+    throw new Error('Invalid response format')
   }
   if (body.code !== 0) {
-    throw new Error(body.msg || `请求失败 (${body.code})`)
+    throw new Error(body.msg || `Request failed (${body.code})`)
   }
   return body.data
 }
@@ -256,12 +258,12 @@ export async function fetchEmbeddedSubtitle(fileId: number, index: number): Prom
   })
   if (res.status === 401) unauthorizedHandler?.()
   if (!res.ok) {
-    let message = '内嵌字幕读取失败'
+    let message = 'error.embeddedSubtitleFailed'
     try {
       const body = (await res.json()) as { msg?: string }
       if (body.msg) message = body.msg
     } catch {
-      // 失败响应不一定是 JSON
+      // Non-JSON error body is fine.
     }
     throw new Error(message)
   }
@@ -274,7 +276,7 @@ export async function fetchSubtitleBytes(fileId: number, name: string): Promise<
     credentials: 'include',
   })
   if (res.status === 401) unauthorizedHandler?.()
-  if (!res.ok) throw new Error('字幕加载失败')
+  if (!res.ok) throw new Error('error.subtitleLoadFailed')
   return new Uint8Array(await res.arrayBuffer())
 }
 
@@ -612,6 +614,14 @@ export function updateUserImageSizes(body: UserImageSizes) {
 
 export function getTmdbImageSizes() {
   return request<TmdbImageSizes>('/api/settings/tmdb-image-sizes')
+}
+
+export function updateUiLocale(uiLocale: string | null) {
+  return request<AuthUser>('/api/auth/ui-locale', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ uiLocale }),
+  })
 }
 
 export function completeSetup(body: {

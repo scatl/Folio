@@ -212,10 +212,10 @@ data class MatchCandidateView(
 )
 
 data class ManualMatchRequest(
-    @field:NotBlank(message = "不能为空")
+    @field:NotBlank(message = "error.empty")
     val kind: String,
-    @field:NotNull(message = "不能为空")
-    @field:Positive(message = "必须为正数")
+    @field:NotNull(message = "error.empty")
+    @field:Positive(message = "error.mustBePositive")
     val tmdbId: Long,
     val year: Int? = null,
     val season: Int? = null,

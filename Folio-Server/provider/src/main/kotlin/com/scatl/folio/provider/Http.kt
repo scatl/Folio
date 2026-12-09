@@ -16,7 +16,7 @@ import java.util.concurrent.TimeUnit
 class ProviderException(val provider: String, val status: Int, message: String) : RuntimeException(message)
 
 class RateLimitException(val provider: String, val retryAfterSeconds: Long) :
-    RuntimeException("$provider 触发频率限制") {
+    RuntimeException("scrape.rateLimited") {
     val delaySeconds: Long = retryAfterSeconds.coerceAtLeast(1)
 }
 
@@ -25,7 +25,7 @@ class RequestPacer(requestsPerSecond: Double) {
     private var nextAllowed: Long = 0
 
     init {
-        require(requestsPerSecond > 0) { "requestsPerSecond 必须大于 0" }
+        require(requestsPerSecond > 0) { "requestsPerSecond must be > 0" }
         intervalNanos = (1_000_000_000.0 / requestsPerSecond).toLong()
     }
 
@@ -46,7 +46,7 @@ class RequestPacer(requestsPerSecond: Double) {
                 TimeUnit.NANOSECONDS.sleep(waitNanos)
             } catch (ex: InterruptedException) {
                 Thread.currentThread().interrupt()
-                throw IllegalStateException("请求被中断", ex)
+                throw IllegalStateException("error.requestInterrupted", ex)
             }
         }
     }
@@ -68,13 +68,13 @@ internal object Dates {
 internal object JsonBodies {
     fun read(provider: String, body: String?): Map<String, Any?> {
         if (body.isNullOrBlank()) {
-            throw ProviderException(provider, 200, "$provider 响应为空")
+            throw ProviderException(provider, 200, "error.providerEmpty")
         }
         return try {
             @Suppress("UNCHECKED_CAST")
             JsonParserFactory.getJsonParser().parseMap(body) as Map<String, Any?>
         } catch (ex: RuntimeException) {
-            throw ProviderException(provider, 200, "$provider 响应无法解析")
+            throw ProviderException(provider, 200, "error.providerUnparseable")
         }
     }
 
@@ -139,7 +139,7 @@ internal object ProviderHttp {
                 throw RateLimitException(provider, retryAfter(response.headers))
             }
             .onStatus(HttpStatusCode::isError) { _, response ->
-                throw ProviderException(provider, response.statusCode.value(), "$provider 请求失败，HTTP ${response.statusCode.value()}")
+                throw ProviderException(provider, response.statusCode.value(), "error.providerRequestFailed")
             }
             .body<String>()!!
     }
@@ -155,7 +155,7 @@ internal object ProviderHttp {
                 throw RateLimitException(provider, retryAfter(response.headers))
             }
             .onStatus(HttpStatusCode::isError) { _, response ->
-                throw ProviderException(provider, response.statusCode.value(), "$provider 请求失败，HTTP ${response.statusCode.value()}")
+                throw ProviderException(provider, response.statusCode.value(), "error.providerRequestFailed")
             }
             .body<String>()!!
     }

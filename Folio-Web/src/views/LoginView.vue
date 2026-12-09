@@ -1,10 +1,13 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { getLoginPosters } from '../api/client'
 import { signIn } from '../auth/session'
 import FolioFlowLight from '../components/FolioFlowLight.vue'
 import { displayImageUrl } from '../lib/imageSource'
+
+const { t, locale } = useI18n()
 
 const ROW_COUNT = 5
 const TILES_PER_ROW = 16
@@ -46,12 +49,16 @@ const rows = computed(() => {
 })
 
 onMounted(() => {
-  document.title = 'Folio · 登录'
+  document.title = `Folio · ${t('login.title')}`
   void getLoginPosters().then((urls) => {
     posterUrls.value = urls
       .map((url) => displayImageUrl(url))
       .filter((url): url is string => !!url?.trim())
   })
+})
+
+watch(locale, () => {
+  document.title = `Folio · ${t('login.title')}`
 })
 
 function hideBroken(event: Event) {
@@ -69,7 +76,7 @@ async function submit() {
     const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/'
     await router.replace(redirect.startsWith('/') ? redirect : '/')
   } catch (e) {
-    error.value = e instanceof Error ? e.message : '登录失败'
+    error.value = e instanceof Error ? e.message : t('login.failed')
   } finally {
     submitting.value = false
   }
@@ -106,11 +113,11 @@ async function submit() {
     <main class="panel">
       <p class="eyebrow">Self-hosted library</p>
       <h1>Folio</h1>
-      <p class="lede">进入你的私人影库。海报、刮削与整理都在这里。</p>
+      <p class="lede">{{ t('login.lede') }}</p>
 
       <form class="form" @submit.prevent="submit">
         <label>
-          <span>用户名</span>
+          <span>{{ t('login.username') }}</span>
           <input
             v-model="username"
             name="username"
@@ -120,7 +127,7 @@ async function submit() {
           />
         </label>
         <label>
-          <span>密码</span>
+          <span>{{ t('login.password') }}</span>
           <div class="secret">
             <input
               v-model="password"
@@ -129,13 +136,13 @@ async function submit() {
               autocomplete="current-password"
             />
             <button type="button" class="reveal" @click="showPassword = !showPassword">
-              {{ showPassword ? '隐藏' : '显示' }}
+              {{ showPassword ? t('common.hide') : t('common.show') }}
             </button>
           </div>
         </label>
         <p v-if="error" class="err">{{ error }}</p>
         <button type="submit" class="go" :disabled="!canSubmit">
-          {{ submitting ? '正在进入…' : '进入影库' }}
+          {{ submitting ? t('login.submitting') : t('login.submit') }}
         </button>
       </form>
     </main>

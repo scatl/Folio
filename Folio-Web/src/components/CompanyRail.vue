@@ -1,7 +1,10 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import type { CompanyView } from '../api/types'
 import PosterMedia from './PosterMedia.vue'
+
+const { t } = useI18n()
 
 const props = defineProps<{
   items: CompanyView[]
@@ -94,12 +97,12 @@ onUnmounted(() => {
 <template>
   <section v-if="items.length" class="block">
     <div class="head">
-      <h2>公司</h2>
+      <h2>{{ t('rail.companies') }}</h2>
       <div v-if="showArrows" class="arrows">
-        <button type="button" class="arrow" aria-label="向左滑动" :disabled="!canScrollLeft" @click="scrollByDir(-1)">
+        <button type="button" class="arrow" :aria-label="t('common.swipeLeft')" :disabled="!canScrollLeft" @click="scrollByDir(-1)">
           ‹
         </button>
-        <button type="button" class="arrow" aria-label="向右滑动" :disabled="!canScrollRight" @click="scrollByDir(1)">
+        <button type="button" class="arrow" :aria-label="t('common.swipeRight')" :disabled="!canScrollRight" @click="scrollByDir(1)">
           ›
         </button>
       </div>

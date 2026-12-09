@@ -21,7 +21,7 @@ class EpisodeViewModel extends Notifier<EpisodeUiState> {
 
   Future<void> load() async {
     if (key.workId <= 0 || key.seasonNumber < 0 || key.episodeNumber <= 0) {
-      state = const EpisodeUiState(loading: false, error: '集不存在');
+      state = const EpisodeUiState(loading: false, error: 'work.episodeMissing');
       return;
     }
     state = state.copyWith(loading: state.detail == null, clearError: true);

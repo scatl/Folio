@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from '../i18n'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { deletePlaylist, getPlaylist, removePlaylistItem, renamePlaylist, reorderPlaylistItems } from '../api/client'
@@ -32,7 +33,7 @@ watch(playlistId, () => {
 
 async function load() {
   if (!playlistId.value) {
-    error.value = '播放列表不存在'
+    error.value = t('error.playlistNotFound')
     loading.value = false
     return
   }
@@ -43,7 +44,7 @@ async function load() {
     nameDraft.value = detail.value.name
   } catch (e) {
     detail.value = null
-    error.value = e instanceof Error ? e.message : '播放列表加载失败'
+    error.value = e instanceof Error ? e.message : t('error.playlistLoadFailed')
   } finally {
     loading.value = false
   }
@@ -66,7 +67,7 @@ async function remove(workId: number) {
     detail.value = await removePlaylistItem(detail.value.id, workId)
     notePlaylist()
   } catch (e) {
-    error.value = e instanceof Error ? e.message : '移除失败'
+    error.value = e instanceof Error ? e.message : t('playlist.removeFailed')
   } finally {
     saving.value = false
   }
@@ -89,7 +90,7 @@ async function saveName() {
   if (!detail.value || saving.value) return
   const name = nameDraft.value.trim()
   if (!name) {
-    error.value = '请填写播放列表名称'
+    error.value = t('error.playlistNameRequired')
     return
   }
   saving.value = true
@@ -100,7 +101,7 @@ async function saveName() {
     renaming.value = false
     notePlaylist()
   } catch (e) {
-    error.value = e instanceof Error ? e.message : '重命名失败'
+    error.value = e instanceof Error ? e.message : t('playlist.renameFailed')
   } finally {
     saving.value = false
   }
@@ -155,7 +156,7 @@ async function onDragEnd() {
       current.items.map((item) => item.workId),
     )
   } catch (e) {
-    error.value = e instanceof Error ? e.message : '排序失败'
+    error.value = e instanceof Error ? e.message : t('playlist.sortFailed')
     await load()
   } finally {
     saving.value = false
@@ -165,9 +166,9 @@ async function onDragEnd() {
 async function removeList() {
   if (!detail.value || saving.value) return
   const ok = await confirmDialog({
-    title: '删除播放列表',
-    message: `删除「${detail.value.name}」？里面的作品不会从资料库移除。`,
-    confirmLabel: '删除',
+    title: t('playlist.deleteTitle'),
+    message: t('playlist.deleteMessage', { name: detail.value.name }),
+    confirmLabel: t('common.delete'),
     danger: true,
   })
   if (!ok) return
@@ -178,7 +179,7 @@ async function removeList() {
     notePlaylist()
     router.push({ name: 'wall' })
   } catch (e) {
-    error.value = e instanceof Error ? e.message : '删除失败'
+    error.value = e instanceof Error ? e.message : t('error.deleteFailed')
     saving.value = false
   }
 }
@@ -187,20 +188,20 @@ async function removeList() {
 <template>
   <main class="playlist-page">
     <div class="column">
-      <button type="button" class="back" @click="router.back()">← 返回</button>
+      <button type="button" class="back" @click="router.back()">{{ t('common.backArrow') }}</button>
 
       <header class="head">
         <div class="title-block">
-          <h1 v-if="!renaming">{{ detail?.name || '播放列表' }}</h1>
+          <h1 v-if="!renaming">{{ detail?.name || t('playlist.title') }}</h1>
           <form v-else class="rename" @submit.prevent="saveName">
-            <input ref="nameInput" v-model="nameDraft" type="text" maxlength="40" aria-label="播放列表名称" />
-            <button type="submit" class="save" :disabled="saving">保存</button>
-            <button type="button" class="cancel" :disabled="saving" @click="cancelRename">取消</button>
+            <input ref="nameInput" v-model="nameDraft" type="text" maxlength="40" :aria-label="t('playlist.name')" />
+            <button type="submit" class="save" :disabled="saving">{{ t('common.save') }}</button>
+            <button type="button" class="cancel" :disabled="saving" @click="cancelRename">{{ t('common.cancel') }}</button>
           </form>
-          <p v-if="detail && !renaming" class="count">{{ detail.items.length }} 项</p>
+          <p v-if="detail && !renaming" class="count">{{ t('common.itemCount', { n: detail.items.length }) }}</p>
         </div>
         <div v-if="detail && !renaming" class="actions">
-          <button type="button" class="icon" title="重命名" aria-label="重命名" @click="startRename">
+          <button type="button" class="icon" :title="t('common.rename')" :aria-label="t('common.rename')" @click="startRename">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path
                 fill="none"
@@ -212,7 +213,7 @@ async function removeList() {
               />
             </svg>
           </button>
-          <button type="button" class="icon danger" title="删除" aria-label="删除" :disabled="saving" @click="removeList">
+          <button type="button" class="icon danger" :title="t('common.delete')" :aria-label="t('common.delete')" :disabled="saving" @click="removeList">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path
                 fill="none"
@@ -228,8 +229,8 @@ async function removeList() {
       </header>
 
       <p v-if="error" class="error">{{ error }}</p>
-      <p v-if="loading" class="status">加载中…</p>
-      <p v-else-if="detail && !detail.items.length" class="empty">这个播放列表还是空的。在作品页的更多里可以加进来。</p>
+      <p v-if="loading" class="status">{{ t('common.loading') }}</p>
+      <p v-else-if="detail && !detail.items.length" class="empty">{{ t('playlist.empty') }}</p>
       <TransitionGroup v-else-if="detail" name="playlist-sort" tag="ul">
         <li
           v-for="item in detail.items"
@@ -242,8 +243,8 @@ async function removeList() {
             type="button"
             class="drag-handle"
             draggable="true"
-            title="拖动排序"
-            aria-label="拖动排序"
+            :title="t('common.dragToReorder')"
+            :aria-label="t('common.dragToReorder')"
             @dragstart="onDragStart(item.workId, $event)"
             @dragend="onDragEnd"
             @click.stop
@@ -256,10 +257,10 @@ async function removeList() {
             </span>
             <span class="copy">
               <strong>{{ item.workTitle }}</strong>
-              <small>{{ item.playFileId ? item.subtitle : `${item.subtitle} · 没有可播放的文件` }}</small>
+              <small>{{ item.playFileId ? item.subtitle : t('playlist.noFile', { text: item.subtitle }) }}</small>
             </span>
           </button>
-          <button type="button" class="icon remove" title="移除" aria-label="移除" :disabled="saving" @click="remove(item.workId)">
+          <button type="button" class="icon remove" :title="t('common.remove')" :aria-label="t('common.remove')" :disabled="saving" @click="remove(item.workId)">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M7 7l10 10M17 7 7 17" />
             </svg>

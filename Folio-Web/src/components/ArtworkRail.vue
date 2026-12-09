@@ -1,8 +1,11 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import type { ArtworkView } from '../api/types'
 import { displayImageUrl, sizeKindFromArtwork } from '../lib/imageSource'
 import PosterMedia from './PosterMedia.vue'
+
+const { t } = useI18n()
 
 const containKinds = new Set(['backdrop', 'collection_backdrop', 'still', 'logo'])
 
@@ -140,12 +143,12 @@ onUnmounted(() => {
 <template>
   <section v-if="items.length" class="block">
     <div class="head">
-      <h3>{{ title }}（{{ items.length }}）</h3>
+      <h3>{{ t('common.withCount', { title, n: items.length }) }}</h3>
       <div v-if="showArrows" class="arrows">
         <button
           type="button"
           class="arrow"
-          aria-label="向左滑动"
+          :aria-label="t('common.swipeLeft')"
           :disabled="!canScrollLeft"
           @click="scrollByDir(-1)"
         >
@@ -154,7 +157,7 @@ onUnmounted(() => {
         <button
           type="button"
           class="arrow"
-          aria-label="向右滑动"
+          :aria-label="t('common.swipeRight')"
           :disabled="!canScrollRight"
           @click="scrollByDir(1)"
         >
@@ -198,8 +201,8 @@ onUnmounted(() => {
             <span>···</span>
           </div>
           <span>
-            <strong>查看全部</strong>
-            <small>共 {{ items.length }} 张</small>
+            <strong>{{ t('rail.viewAll') }}</strong>
+            <small>{{ t('rail.imageCount', { n: items.length }) }}</small>
           </span>
         </button>
       </div>
@@ -212,9 +215,9 @@ onUnmounted(() => {
           <header class="modal-head">
             <div>
               <h3>{{ title }}</h3>
-              <p>共 {{ items.length }} 张</p>
+              <p>{{ t('rail.imageCount', { n: items.length }) }}</p>
             </div>
-            <button class="close" type="button" aria-label="关闭" @click="closeModal">×</button>
+            <button class="close" type="button" :aria-label="t('common.close')" @click="closeModal">×</button>
           </header>
           <div class="modal-body">
             <div class="modal-grid" :class="kindClass">

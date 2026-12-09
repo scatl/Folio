@@ -36,15 +36,15 @@ class AppSettingsService(
     @Transactional
     fun completeSetup(body: SetupRequest): AppSettingsView {
         val language = ScrapeLanguages.normalize(body.tmdbLanguage)
-            ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "不支持的刮削语言")
+            ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.unsupportedScrapeLanguage")
         val apiKey = body.tmdbApiKey.trim()
         if (apiKey.isEmpty()) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "TMDB API Key 不能为空")
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.tmdbKeyRequired")
         }
         val previous = cached
         val row = repository.findById(ROW_ID).orElseGet { AppSettings().apply { id = ROW_ID } }
         if (!row.tmdbLanguage.isNullOrBlank()) {
-            throw ResponseStatusException(HttpStatus.CONFLICT, "刮削语言已经选定")
+            throw ResponseStatusException(HttpStatus.CONFLICT, "error.scrapeLanguageLocked")
         }
         row.tmdbApiKey = apiKey
         row.tmdbLanguage = language
@@ -86,15 +86,15 @@ class AppSettingsService(
     private fun apply(row: AppSettings, body: AppSettingsUpdateRequest) {
         row.tmdbApiKey = mergeSecret(body.tmdbApiKey, row.tmdbApiKey)
         applyLanguage(row, body.tmdbLanguage)
-        row.tmdbBaseUrl = trimUrl(body.tmdbBaseUrl, "TMDB API 地址")
+        row.tmdbBaseUrl = trimUrl(body.tmdbBaseUrl, "tmdbBaseUrl")
         row.tmdbRequestsPerSecond = body.tmdbRequestsPerSecond
         row.omdbApiKey = mergeSecret(body.omdbApiKey, row.omdbApiKey)
-        row.omdbBaseUrl = trimUrl(body.omdbBaseUrl, "OMDb 地址")
+        row.omdbBaseUrl = trimUrl(body.omdbBaseUrl, "omdbBaseUrl")
         row.omdbRequestsPerSecond = body.omdbRequestsPerSecond
         row.tvdbApiKey = mergeSecret(body.tvdbApiKey, row.tvdbApiKey)
         row.tvdbPin = mergeSecret(body.tvdbPin, row.tvdbPin)
         row.tvdbEnabled = !row.tvdbApiKey.isNullOrBlank()
-        row.tvdbBaseUrl = trimUrl(body.tvdbBaseUrl, "TVDB 地址")
+        row.tvdbBaseUrl = trimUrl(body.tvdbBaseUrl, "tvdbBaseUrl")
         row.tvdbRequestsPerSecond = body.tvdbRequestsPerSecond
         row.httpTimeoutSeconds = body.httpTimeoutSeconds
         row.matchAutoThreshold = body.matchAutoThreshold
@@ -110,7 +110,7 @@ class AppSettingsService(
     private fun applyLanguage(row: AppSettings, incoming: String?) {
         if (incoming == null) return
         val language = ScrapeLanguages.normalize(incoming)
-            ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "不支持的刮削语言")
+            ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.unsupportedScrapeLanguage")
         val current = row.tmdbLanguage?.trim()?.takeIf { it.isNotEmpty() }
         if (language.equals(current, ignoreCase = true)) return
         ensureLanguageEditable()
@@ -119,10 +119,10 @@ class AppSettingsService(
 
     private fun ensureLanguageEditable() {
         if (languageLock.hasWorks()) {
-            throw ResponseStatusException(HttpStatus.CONFLICT, "库里已有作品，不能修改影库语言")
+            throw ResponseStatusException(HttpStatus.CONFLICT, "error.scrapeLanguageHasWorks")
         }
         if (languageLock.isScraping()) {
-            throw ResponseStatusException(HttpStatus.CONFLICT, "正在刮削中，暂不能修改影库语言")
+            throw ResponseStatusException(HttpStatus.CONFLICT, "error.scrapeLanguageScraping")
         }
     }
 
@@ -137,7 +137,7 @@ class AppSettingsService(
     private fun trimUrl(raw: String, label: String): String {
         val url = raw.trim().trimEnd('/')
         if (!url.startsWith("https://") && !url.startsWith("http://")) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "$label 必须以 http:// 或 https:// 开头")
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.urlMustBeHttp")
         }
         return url
     }

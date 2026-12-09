@@ -43,7 +43,7 @@ open class MediaLibraryService(
 
     private fun requireScrapeReady() {
         if (!appSettings.current().scrapeReady()) {
-            throw ResponseStatusException(HttpStatus.CONFLICT, "请先完成初始设置")
+            throw ResponseStatusException(HttpStatus.CONFLICT, "error.setupRequired")
         }
     }
     private val tx = TransactionTemplate(transactionManager)
@@ -108,7 +108,7 @@ open class MediaLibraryService(
     open fun get(id: Long): MediaLibraryDetail {
         libraryAccess.requireRead(id)
         val library = libraries.findById(id)
-            .orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "资料库不存在") }
+            .orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "error.libraryNotFound") }
         return MediaLibraryDetail(
             library = library,
             files = files.findByMediaLibrary_IdOrderByIdAsc(id),
@@ -131,7 +131,7 @@ open class MediaLibraryService(
                     sortOrder = (libraries.findMinSortOrder() ?: 1) - 1
                 },
             )
-        } ?: throw ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "创建资料库失败")
+        } ?: throw ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "error.libraryCreateFailed")
 
         val libraryId = requireNotNull(library.id)
         watch.registerLibrary(library)
@@ -144,7 +144,7 @@ open class MediaLibraryService(
         val rows = libraries.findAll()
         val known = rows.mapNotNull { it.id }
         if (ids.size != known.size || ids.toSet() != known.toSet()) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "资料库顺序不完整")
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.libraryOrderIncomplete")
         }
         val byId = rows.associateBy { it.id }
         val now = Instant.now()
@@ -164,7 +164,7 @@ open class MediaLibraryService(
 
     fun delete(libraryId: Long) {
         if (!libraries.existsById(libraryId)) {
-            throw ResponseStatusException(HttpStatus.NOT_FOUND, "资料库不存在")
+            throw ResponseStatusException(HttpStatus.NOT_FOUND, "error.libraryNotFound")
         }
         reconcile.abandon(libraryId)
         watch.unregisterLibrary(libraryId)
@@ -204,7 +204,7 @@ open class MediaLibraryService(
                 "DELETE FROM media_libraries WHERE id = :id",
             ).setParameter("id", libraryId).executeUpdate()
             RemovedLibrary(jobIds, orphanWorks)
-        } ?: throw ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "删除资料库失败")
+        } ?: throw ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "error.libraryDeleteFailed")
         removed.jobIds.forEach { events.notifyDeletedAfterCommit(it) }
         removed.workIds.forEach { events.notifyWorkRemovedAfterCommit(it) }
         if (removed.jobIds.isEmpty()) events.notifyStats()
@@ -221,7 +221,7 @@ open class MediaLibraryService(
         if (roots.isEmpty()) {
             throw ResponseStatusException(
                 HttpStatus.BAD_REQUEST,
-                "片库根目录 /media 不存在或不可用，请把视频目录映射到容器 /media",
+                "error.mediaRootUnavailable",
             )
         }
 
@@ -252,7 +252,7 @@ open class MediaLibraryService(
                     BrowseEntry(name = child.name, path = toDisplayPath(child))
                 }
         } catch (e: Exception) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "无法读取目录: ${e.message}")
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.dirUnreadable")
         }
 
         return BrowseResult(path = display, parent = parentDisplay, directories = directories)
@@ -263,14 +263,14 @@ open class MediaLibraryService(
     private fun resolveAllowedDirectory(raw: String): Path {
         val trimmed = raw.trim()
         if (trimmed.isEmpty()) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "目录路径不能为空")
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.dirPathEmpty")
         }
         val path = Path.of(trimmed).toAbsolutePath().normalize()
         if (!isUnderMediaRoots(path)) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "路径必须位于 /media 下")
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.pathMustBeUnderMedia")
         }
         if (!path.isDirectory()) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "目录不存在或不可用")
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.dirMissing")
         }
         return path
     }
@@ -291,11 +291,14 @@ open class MediaLibraryService(
 
     private fun defaultName(kind: WorkKind, rootPath: String): String {
         val folder = rootPath.trimEnd('/').substringAfterLast('/').ifBlank { rootPath }
-        val kindLabel = when (kind) {
-            WorkKind.movie -> "电影"
-            WorkKind.series -> "剧集"
+        val kindKey = when (kind) {
+            WorkKind.movie -> "meta.kind.movie"
+            WorkKind.series -> "meta.kind.series"
         }
-        return "$folder ($kindLabel)"
+        val request = (org.springframework.web.context.request.RequestContextHolder.getRequestAttributes()
+            as? org.springframework.web.context.request.ServletRequestAttributes)?.request
+        val locale = com.scatl.folio.i18n.RequestLocales.resolve(request?.getHeader("Accept-Language"))
+        return "$folder (${com.scatl.folio.i18n.I18nCatalog.t(locale, kindKey)})"
     }
 
     private fun toDisplayPath(path: Path): String =

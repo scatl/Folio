@@ -10,6 +10,7 @@ import 'package:folio/util/image_source.dart';
 import 'package:folio/widget/dialog/select_dialog.dart';
 import 'package:folio/widget/folio_widgets.dart';
 import 'package:go_router/go_router.dart';
+import 'package:folio/i18n/folio_i18n.dart';
 
 class ImageSourcePage extends ConsumerStatefulWidget {
   const ImageSourcePage({super.key});
@@ -22,12 +23,12 @@ class _ImageSourcePageState extends ConsumerState<ImageSourcePage> {
   late ImageSourceMode _mode;
   late final TextEditingController _custom;
 
-  static const _sizeFields = [
-    (kind: ImageSizeKind.poster, label: '海报尺寸'),
-    (kind: ImageSizeKind.backdrop, label: '背景尺寸'),
-    (kind: ImageSizeKind.still, label: '剧照尺寸'),
-    (kind: ImageSizeKind.profile, label: '头像尺寸'),
-    (kind: ImageSizeKind.logo, label: 'Logo 尺寸'),
+  List<({ImageSizeKind kind, String label})> get _sizeFields => [
+    (kind: ImageSizeKind.poster, label: folioTranslate('images.posterSize')),
+    (kind: ImageSizeKind.backdrop, label: folioTranslate('images.backdropSize')),
+    (kind: ImageSizeKind.still, label: folioTranslate('images.stillSize')),
+    (kind: ImageSizeKind.profile, label: folioTranslate('images.profileSize')),
+    (kind: ImageSizeKind.logo, label: folioTranslate('images.logoSize')),
   ];
 
   @override
@@ -70,7 +71,7 @@ class _ImageSourcePageState extends ConsumerState<ImageSourcePage> {
     setState(() => _mode = next);
     final messenger = ScaffoldMessenger.of(context);
     messenger.hideCurrentSnackBar();
-    messenger.showSnackBar(const SnackBar(content: Text('图片源已更新')));
+    messenger.showSnackBar(SnackBar(content: Text(folioTranslate('settings.imageSourceUpdated'))));
   }
 
   Future<void> _pickImageSize(ImageSizeKind kind, String label) async {
@@ -83,8 +84,8 @@ class _ImageSourcePageState extends ConsumerState<ImageSourcePage> {
       context,
       title: label,
       hint: ui.imageSizesLoading
-          ? '正在拉取 TMDB 尺寸列表…'
-          : '保存在当前账号，换设备也会用同一套尺寸。',
+          ? folioTranslate('images.loadingSizes')
+          : folioTranslate('images.savedOnAccount'),
       selected: current,
       options: [
         for (final size in vm.sizeOptionsForLocal(kind.name, current))
@@ -115,7 +116,7 @@ class _ImageSourcePageState extends ConsumerState<ImageSourcePage> {
       );
       if (!mounted) return;
       messenger.hideCurrentSnackBar();
-      messenger.showSnackBar(const SnackBar(content: Text('图片尺寸已更新')));
+      messenger.showSnackBar(SnackBar(content: Text(folioTranslate('settings.imageSizesUpdated'))));
     } on ApiFailure catch (failure) {
       if (!mounted) return;
       messenger.hideCurrentSnackBar();
@@ -177,7 +178,7 @@ class _ImageSourcePageState extends ConsumerState<ImageSourcePage> {
                 child: Row(
                   children: [
                     IconButton(onPressed: () => context.pop(), icon: const Icon(Icons.arrow_back)),
-                    Expanded(child: Text('图片源', style: folioDisplay(size: 22, weight: FontWeight.w400))),
+                    Expanded(child: Text(folioTranslate('settings.imageSourceLegend'), style: folioDisplay(size: 22, weight: FontWeight.w400))),
                   ],
                 ),
               ),
@@ -185,16 +186,16 @@ class _ImageSourcePageState extends ConsumerState<ImageSourcePage> {
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
                   children: [
-                    const Text(
-                      '由本机直连图片源。官方使用 images.tmdb.org；自定义填你自己的前缀。',
+                    Text(
+                      folioTranslate('images.lede'),
                       style: TextStyle(color: FolioColors.inkMuted, height: 1.45, fontSize: 13),
                     ),
-                    const SizedBox(height: 12),
-                    _choice(value: ImageSourceMode.official, title: '官方（images.tmdb.org）'),
-                    _choice(value: ImageSourceMode.custom, title: '自定义'),
+                    SizedBox(height: 12),
+                    _choice(value: ImageSourceMode.official, title: folioTranslate('settings.officialHost')),
+                    _choice(value: ImageSourceMode.custom, title: folioTranslate('settings.imageCustom')),
                     if (_mode == ImageSourceMode.custom) ...[
-                      const SizedBox(height: 8),
-                      const Text('自定义图片前缀', style: TextStyle(color: FolioColors.inkMuted, fontSize: 12)),
+                      SizedBox(height: 8),
+                      Text(folioTranslate('settings.customPrefix'), style: TextStyle(color: FolioColors.inkMuted, fontSize: 12)),
                       const SizedBox(height: 6),
                       TextField(
                         controller: _custom,
@@ -204,17 +205,17 @@ class _ImageSourcePageState extends ConsumerState<ImageSourcePage> {
                         onEditingComplete: _persist,
                         onSubmitted: (_) => _persist(),
                       ),
-                      const SizedBox(height: 6),
-                      const Text(
-                        '形如 https://cdn.example.com/t/p/original，改前缀后无需重刮。',
+                      SizedBox(height: 6),
+                      Text(
+                        folioTranslate('settings.customPrefixHint'),
                         style: TextStyle(color: FolioColors.inkFaint, fontSize: 12, height: 1.4),
                       ),
                     ],
-                    const SizedBox(height: 22),
-                    Text('图片尺寸', style: folioDisplay(size: 18, weight: FontWeight.w500)),
-                    const SizedBox(height: 6),
-                    const Text(
-                      '保存在当前账号，换设备也会用同一套尺寸。',
+                    SizedBox(height: 22),
+                    Text(folioTranslate('settings.imageSizesTitle'), style: folioDisplay(size: 18, weight: FontWeight.w500)),
+                    SizedBox(height: 6),
+                    Text(
+                      folioTranslate('settings.imageSizesLede'),
                       style: TextStyle(color: FolioColors.inkMuted, height: 1.4, fontSize: 13),
                     ),
                     for (final field in _sizeFields) ...[
@@ -237,10 +238,10 @@ class _ImageSourcePageState extends ConsumerState<ImageSourcePage> {
                         ),
                       ),
                       if (vm.isOrphanLocalSize(field.kind.name, imageSizeValue(field.kind)))
-                        const Padding(
+                        Padding(
                           padding: EdgeInsets.only(top: 4),
                           child: Text(
-                            '当前尺寸已不在 TMDB 最新列表中，建议改选',
+                            folioTranslate('settings.staleSizeHint'),
                             style: TextStyle(color: FolioColors.danger, fontSize: 12, height: 1.4),
                           ),
                         ),

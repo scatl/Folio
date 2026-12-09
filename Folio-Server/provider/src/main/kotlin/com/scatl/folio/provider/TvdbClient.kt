@@ -229,7 +229,7 @@ class TvdbClient(
             .map { (seasonNumber, items) ->
                 CanonicalWork.SeasonDetail(
                     seasonNumber,
-                    "第 $seasonNumber 季",
+                    "Season $seasonNumber",
                     items.size,
                     null,
                     null,
@@ -564,7 +564,7 @@ class TvdbClient(
         if (now.isBefore(loginFailedUntil)) {
             val remaining = Duration.between(now, loginFailedUntil).seconds
             log.info("TVDB 登录冷却中，跳过本次 剩余{}秒", remaining)
-            throw TvdbLoginCoolingDown("TheTVDB 登录失败，${LOGIN_COOLDOWN.toMinutes()} 分钟内不再重试")
+            throw TvdbLoginCoolingDown("scrape.tvdbLoginCooling")
         }
         val apiKey = settings.tvdbApiKey
         val pin = settings.tvdbPin
@@ -588,7 +588,7 @@ class TvdbClient(
             throw ex
         }
         val issued = JsonBodies.text(dataObject(body), "token")
-            ?: throw ProviderException("tvdb", 200, "TheTVDB 登录没有返回 token").also {
+            ?: throw ProviderException("tvdb", 200, "scrape.tvdbNoToken").also {
                 loginFailedUntil = Instant.now().plus(LOGIN_COOLDOWN)
             }
         token = issued

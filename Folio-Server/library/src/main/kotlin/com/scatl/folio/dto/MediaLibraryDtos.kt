@@ -10,17 +10,17 @@ import jakarta.validation.constraints.Size
 import java.time.Instant
 
 data class ReorderLibrariesRequest(
-    @field:NotEmpty(message = "不能为空")
+    @field:NotEmpty(message = "error.empty")
     val ids: List<Long>,
 )
 
 data class CreateMediaLibraryRequest(
-    @field:Size(max = 128, message = "最长 128 个字符")
+    @field:Size(max = 128, message = "error.max128Chars")
     val name: String? = null,
-    @field:NotNull(message = "不能为空")
+    @field:NotNull(message = "error.empty")
     val kind: WorkKind,
-    @field:NotBlank(message = "不能为空")
-    @field:Size(max = 1024, message = "最长 1024 个字符")
+    @field:NotBlank(message = "error.empty")
+    @field:Size(max = 1024, message = "error.max1024Chars")
     val rootPath: String,
 )
 

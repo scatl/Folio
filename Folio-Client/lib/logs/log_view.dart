@@ -4,6 +4,7 @@ import 'package:folio/logs/log_record.dart';
 import 'package:folio/theme/folio_theme.dart';
 import 'package:folio/widget/folio_widgets.dart';
 import 'package:folio/widget/sheet/blur_modal_bottom_sheet.dart';
+import 'package:folio/i18n/folio_i18n.dart';
 
 /// 把日志原文排成记录。点一条打开详情。
 class LogRecordView extends StatefulWidget {
@@ -48,11 +49,11 @@ class _LogRecordViewState extends State<LogRecordView> {
   Widget build(BuildContext context) {
     final records = filterRecords(widget.text, widget.level);
     if (widget.text.isNotEmpty && records.isEmpty) {
-      return const EmptyHint(title: '没有这个级别的日志', body: '换一个级别，或查看全部。');
+      return EmptyHint(title: folioTranslate('logs.noLevelTitle'), body: folioTranslate('logs.noLevelBody'));
     }
     if (records.isEmpty) {
-      return const Center(
-        child: Text('这个文件是空的', style: TextStyle(color: FolioColors.inkFaint, fontSize: 14)),
+      return Center(
+        child: Text(folioTranslate('logs.emptyFile'), style: const TextStyle(color: FolioColors.inkFaint, fontSize: 14)),
       );
     }
     final rows = _rows(records);

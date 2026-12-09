@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 import {
   fetchEmbeddedSubtitle,
@@ -19,7 +20,7 @@ import {
 import type { EmbeddedSubtitle, EpisodeView, FileView, MediaSegment, PlaylistQueueEntry, RatingView, ReviewFileRow, WorkCard } from '../api/types'
 import { currentUser } from '../auth/session'
 import { pickArtworkUrl } from '../lib/scrapeLanguage'
-import { readSkipMode, skipAction, skipModeLabel, writeSkipMode, type SkipMode } from '../lib/skipSegments'
+import { readSkipMode, skipAction, writeSkipMode, type SkipMode } from '../lib/skipSegments'
 import {
   codecLabel,
   containerLabel,
@@ -35,7 +36,9 @@ import {
 } from '../lib/playback'
 import { dropAssSubtitle, showAssSubtitle } from '../lib/assSubtitle'
 import { displayImageUrl } from '../lib/imageSource'
+import { localizeMessage } from '../i18n'
 
+const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 
@@ -56,7 +59,7 @@ const genresLine = ref('')
 const ratings = ref<RatingView[]>([])
 const displayFileName = ref('')
 const posterUrl = ref<string | null>(null)
-const headerTitle = computed(() => chromeTitle.value || title.value || displayFileName.value || '播放')
+const headerTitle = computed(() => chromeTitle.value || title.value || displayFileName.value || t('common.play'))
 const files = ref<ReviewFileRow[]>([])
 const subtitles = ref<SubtitleCandidate[]>([])
 const embeddedSubtitles = ref<EmbeddedSubtitle[]>([])
@@ -144,11 +147,11 @@ const infoRows = computed(() => mediaInfoRows(currentFile.value))
 const rates = [0.5, 0.75, 1, 1.5, 2, 3, 4]
 const chromeOn = computed(() => controlsVisible.value || pageError.value || mediaFailed.value)
 const sheetTitle = computed(() => {
-  if (sheet.value === 'subtitle') return '字幕'
-  if (sheet.value === 'rate') return '倍速'
-  if (sheet.value === 'version') return '版本'
-  if (sheet.value === 'skip') return '跳过片头片尾'
-  if (sheet.value === 'catalog') return showPlaylist.value ? '播放列表' : '选集'
+  if (sheet.value === 'subtitle') return t('player.subtitles')
+  if (sheet.value === 'rate') return t('player.speed')
+  if (sheet.value === 'version') return t('player.version')
+  if (sheet.value === 'skip') return t('player.skipIntroOutro')
+  if (sheet.value === 'catalog') return showPlaylist.value ? t('playlist.title') : t('player.episodes')
   return 'INFO'
 })
 const playingSeries = computed(() => {
@@ -164,11 +167,11 @@ const skipOffer = computed(() => {
   if (skipMode.value !== 'button' || opening.value || scrubbing.value || pageError.value || mediaFailed.value) return null
   return skipAction(shownPosition.value, durationMs.value, segments.value, playingSeries.value, dismissedSkips)
 })
-const skipModes: { id: SkipMode; label: string; hint: string }[] = [
-  { id: 'off', label: '关闭', hint: '不显示，也不自动跳' },
-  { id: 'button', label: '显示按钮', hint: '播到片头或片尾时出现按钮' },
-  { id: 'auto', label: '自动跳过', hint: '播到片头或片尾时直接跳过' },
-]
+const skipModes = computed(() => [
+  { id: 'off' as SkipMode, label: t('common.close'), hint: t('player.skipOffHint') },
+  { id: 'button' as SkipMode, label: t('player.showButton'), hint: t('player.skipButtonHint') },
+  { id: 'auto' as SkipMode, label: t('player.autoSkip'), hint: t('player.skipAutoHint') },
+])
 
 let loadGeneration = 0
 let subtitleToken = 0
@@ -270,7 +273,7 @@ async function openFile() {
   const raw = route.params.fileId
   const fileId = Number(Array.isArray(raw) ? raw[0] : raw)
   if (!Number.isInteger(fileId) || fileId <= 0) {
-    pageError.value = '无效的文件'
+    pageError.value = t('error.invalidFile')
     buffering.value = false
     contentUrl.value = ''
     return
@@ -307,7 +310,7 @@ async function openFile() {
     void loadSubtitleList(fileId, file.fileName, generation)
   } catch (error) {
     if (generation !== loadGeneration) return
-    pageError.value = error instanceof Error ? error.message : '无法打开文件'
+    pageError.value = error instanceof Error ? localizeMessage(error.message) : t('error.cannotOpenFile')
     opening.value = false
     buffering.value = false
   }
@@ -358,8 +361,8 @@ function seriesChromeTitle(
 ) {
   const work = workTitle.trim()
   const base = work
-    ? `${work} 第${seasonNumber}季第${episodeNumber}集`
-    : `第${seasonNumber}季第${episodeNumber}集`
+    ? t('player.seasonEpisode', { work, season: seasonNumber, episode: episodeNumber })
+    : t('player.seasonEpisodeBare', { season: seasonNumber, episode: episodeNumber })
   const name = episodeTitle?.trim()
   return name ? `${base} ${name}` : base
 }
@@ -393,7 +396,7 @@ async function loadContext(
             detail.episode.title,
           ),
           subtitle: `${detail.workTitle} · ${seasonHeading(detail.seasonNumber, detail.seasonName)}`,
-          metaLine: joinMeta(['剧集', year && Number.isFinite(year) ? String(year) : '', runtimeLabel(detail.episode.runtimeMinutes)]),
+          metaLine: joinMeta([t('common.seriesKind'), year && Number.isFinite(year) ? String(year) : '', runtimeLabel(detail.episode.runtimeMinutes)]),
           genresLine: '',
           ratings:
             score == null || score <= 0
@@ -422,7 +425,7 @@ async function loadContext(
         chromeTitle: workTitle,
         subtitle: '',
         metaLine: joinMeta([
-          work.kind === 'series' ? '剧集' : '电影',
+          work.kind === 'series' ? t('common.seriesKind') : t('common.movie'),
           work.year != null ? String(work.year) : '',
           runtimeLabel(work.runtimeMinutes),
         ]),
@@ -469,9 +472,9 @@ function mediaInfoRows(file: ReviewFileRow | null) {
     const text = value.trim()
     if (text) rows.push({ label, value: text })
   }
-  push('文件', file.fileName)
-  push('容器', containerLabel(file))
-  push('大小', formatBytes(file.fileSize))
+  push(t('common.file'), file.fileName)
+  push(t('player.container'), containerLabel(file))
+  push(t('player.size'), formatBytes(file.fileSize))
   const picture = [
     codecLabel(file.videoCodec),
     file.videoWidth && file.videoHeight ? `${file.videoWidth}×${file.videoHeight}` : '',
@@ -480,23 +483,23 @@ function mediaInfoRows(file: ReviewFileRow | null) {
   ]
     .filter(Boolean)
     .join(' · ')
-  push('视频', picture)
+  push(t('common.video'), picture)
   const audio = (file.audioTracks ?? [])
     .map((track) => [codecLabel(track.codec), track.language, track.channelLayout || (track.channels ? `${track.channels}ch` : '')].filter(Boolean).join(' '))
     .filter(Boolean)
     .join(' / ')
-  push('音频', audio)
+  push(t('player.audio'), audio)
   const subs = (file.subtitleTracks ?? [])
     .map((track) => [track.language, track.codec].filter(Boolean).join(' '))
     .filter(Boolean)
     .join(' / ')
-  push('内嵌字幕', subs)
-  if (activeSubtitle.value) push('外挂字幕', activeSubtitle.value)
+  push(t('player.embeddedSubs'), subs)
+  if (activeSubtitle.value) push(t('player.externalSubs'), activeSubtitle.value)
   if (activeEmbedded.value != null) {
     const selected = embeddedSubtitles.value.find((track) => track.index === activeEmbedded.value)
-    if (selected) push('当前字幕', embeddedLabel(selected))
+    if (selected) push(t('player.currentSub'), embeddedLabel(selected))
   }
-  push('倍速', playbackRate.value === 1 ? '' : rateLabel(playbackRate.value))
+  push(t('player.speed'), playbackRate.value === 1 ? '' : rateLabel(playbackRate.value))
   return rows
 }
 
@@ -507,19 +510,24 @@ function withCurrent(file: FileView, siblings: ReviewFileRow[]) {
 
 function episodeTitleHeading(episodeNumber: number, episodeTitle: string | null) {
   const name = episodeTitle?.trim()
-  if (!name) return `第 ${episodeNumber} 集`
+  if (!name) return t('player.episodeN', { n: episodeNumber })
   return `${episodeNumber}. ${name}`
 }
 
 function seasonHeading(seasonNumber: number, seasonName: string | null) {
-  const base = `第 ${seasonNumber} 季`
+  const base = t('work.seasonN', { n: seasonNumber })
   const name = seasonName?.trim()
-  if (!name || name === base || /^season\s*\d+$/i.test(name)) return base
+  const generic =
+    !name ||
+    name === base ||
+    /^season\s*\d+$/i.test(name) ||
+    name.replace(/\s+/g, '') === `\u7b2c${seasonNumber}\u5b63`
+  if (generic) return base
   return `${base} ${name}`
 }
 
 function runtimeLabel(minutes: number | null | undefined) {
-  return minutes == null || minutes <= 0 ? '' : `${minutes} 分钟`
+  return minutes == null || minutes <= 0 ? '' : t('common.minutes', { n: minutes })
 }
 
 function joinMeta(parts: Array<string | false | null | undefined>) {
@@ -551,8 +559,8 @@ function ratingLabel(provider: string) {
     tmdb: 'TMDB',
     tvdb: 'TVDB',
     imdb: 'IMDb',
-    rottentomatoes: '烂番茄',
-    rt_audience: '观众',
+    rottentomatoes: t('common.rottenTomatoes'),
+    rt_audience: t('common.audience'),
     metacritic: 'MC',
   }
   return labels[provider] ?? provider.toUpperCase()
@@ -569,7 +577,7 @@ function formatPrepareRating(row: RatingView) {
 }
 
 function embeddedLabel(track: EmbeddedSubtitle) {
-  const name = track.title?.trim() || track.language?.trim() || '字幕'
+  const name = track.title?.trim() || track.language?.trim() || t('player.subtitles')
   const codec = track.codec?.trim()
   return codec ? `${name} · ${codec.toUpperCase()}` : name
 }
@@ -613,20 +621,20 @@ async function mountSubtitle(generation: number) {
   const embedded = activeEmbedded.value
   const name = activeSubtitle.value
   if (!video || !activeFileId.value || (embedded == null && !name)) {
-    if (token === subtitleToken) clearToast(embeddedReading)
+    if (token === subtitleToken) clearToast(embeddedReadingText())
     dropAssSubtitle()
     return
   }
   try {
     if (embedded != null) {
-      showToast(embeddedReading, 0)
+      showToast(embeddedReadingText(), 0)
       const text = await fetchEmbeddedSubtitle(activeFileId.value, embedded)
       if (token !== subtitleToken || generation !== loadGeneration || videoRef.value !== video) return
       await showAssSubtitle(video, text)
-      if (token === subtitleToken) clearToast(embeddedReading)
+      if (token === subtitleToken) clearToast(embeddedReadingText())
       return
     }
-    if (token === subtitleToken) clearToast(embeddedReading)
+    if (token === subtitleToken) clearToast(embeddedReadingText())
     if (!name) {
       dropAssSubtitle()
       return
@@ -656,21 +664,35 @@ async function mountSubtitle(generation: number) {
     show()
   } catch (error) {
     if (token !== subtitleToken) return
-    clearToast(embeddedReading)
+    clearToast(embeddedReadingText())
     activeSubtitle.value = null
     activeEmbedded.value = null
-    if (embedded != null) showToast(error instanceof Error ? error.message : '内嵌字幕读取失败')
+    if (embedded != null) showToast(error instanceof Error ? localizeMessage(error.message) : t('error.embeddedSubtitleFailed'))
   }
 }
 
-const embeddedReading = '正在读取内嵌字幕'
+function embeddedReadingText() {
+  return t('player.readingEmbedded')
+}
 const imageSubtitleCodecs = new Set(['hdmv_pgs_subtitle', 'dvd_subtitle', 'dvb_subtitle', 'xsub'])
 
 const emptySubtitleHint = computed(() => {
   const tracks = currentFile.value?.subtitleTracks ?? []
   const onlyImages = tracks.length > 0 && tracks.every((track) => imageSubtitleCodecs.has((track.codec ?? '').toLowerCase()))
-  return onlyImages ? '只有图形字幕，网页端无法显示' : '没有可用字幕'
+  return onlyImages ? t('player.imageSubsOnly') : t('player.noSubtitles')
 })
+
+function skipModeText(mode: SkipMode) {
+  if (mode === 'off') return t('common.close')
+  if (mode === 'auto') return t('player.autoSkip')
+  return t('player.showButton')
+}
+
+function skipOfferText(action: { key: string; label: string }) {
+  if (action.key.startsWith('\u8df3\u8fc7\u7247\u5934')) return t('player.skipIntro')
+  if (action.key.startsWith('\u8df3\u8fc7\u7247\u5c3e')) return t('player.skipOutro')
+  return action.label
+}
 
 function chooseSubtitle(name: string | null) {
   sheet.value = null
@@ -896,7 +918,7 @@ async function loadCatalogData() {
     catalogError.value = null
     return true
   } catch (error) {
-    catalogError.value = error instanceof Error ? error.message : '选集加载失败'
+    catalogError.value = error instanceof Error ? localizeMessage(error.message) : t('error.catalogLoadFailed')
     return false
   } finally {
     catalogLoading.value = false
@@ -932,7 +954,7 @@ async function ensurePlaylistQueue() {
     if (playlistId.value !== id) return false
     playlistQueue.value = []
     loadedPlaylistId = null
-    playlistError.value = error instanceof Error ? error.message : '播放列表加载失败'
+    playlistError.value = error instanceof Error ? localizeMessage(error.message) : t('error.playlistLoadFailed')
     return false
   } finally {
     if (playlistId.value === id) playlistLoading.value = false
@@ -975,17 +997,17 @@ function replacePlay(fileId: number) {
 async function playAdjacentPlaylist(delta: number) {
   const ok = await ensurePlaylistQueue()
   if (!ok) {
-    showToast(playlistError.value || '这个播放列表没有可播放的视频')
+    showToast(playlistError.value || t('player.playlistEmpty'))
     return
   }
   const index = playlistCursor()
   if (index < 0) {
-    showToast('找不到当前视频在播放列表中的位置')
+    showToast(t('player.playlistPositionMissing'))
     return
   }
   const next = playlistQueue.value[index + delta]
   if (!next) {
-    showToast(delta > 0 ? '已经是最后一个视频' : '已经是第一个视频')
+    showToast(delta > 0 ? t('player.lastVideo') : t('player.firstVideo'))
     return
   }
   await playPlaylistEntry(next)
@@ -1015,13 +1037,13 @@ async function playCatalogMovie(mate: WorkCard) {
     const work = await getWork(mate.id)
     const file = work.libraryFiles[0]
     if (!file) {
-      showToast('没有可播放的文件')
+      showToast(t('error.noPlayableFiles'))
       return
     }
     sheet.value = null
     await replacePlay(file.id)
   } catch (error) {
-    showToast(error instanceof Error ? error.message : '打开失败')
+    showToast(error instanceof Error ? localizeMessage(error.message) : t('error.openFailed'))
   }
 }
 
@@ -1040,24 +1062,24 @@ async function playAdjacent(delta: number) {
     return
   }
   if (!showCatalog.value) {
-    showToast(delta > 0 ? '已经是最后一个视频' : '已经是第一个视频')
+    showToast(delta > 0 ? t('player.lastVideo') : t('player.firstVideo'))
     return
   }
   const ok = await ensureCatalogReady()
   if (!ok) {
-    showToast(catalogError.value || '选集加载失败')
+    showToast(catalogError.value || t('error.catalogLoadFailed'))
     return
   }
   const current = catalog.value
   if (!current) {
-    showToast(delta > 0 ? '已经是最后一个视频' : '已经是第一个视频')
+    showToast(delta > 0 ? t('player.lastVideo') : t('player.firstVideo'))
     return
   }
   if (current.kind === 'movie') {
     const mates = catalogMates.value
     const idx = mates.findIndex((mate) => mate.id === current.workId)
     if (idx < 0) {
-      showToast('找不到当前影片在系列中的位置')
+      showToast(t('player.collectionPositionMissing'))
       return
     }
     let cursor = idx + delta
@@ -1075,7 +1097,7 @@ async function playAdjacent(delta: number) {
       }
       cursor += delta
     }
-    showToast(delta > 0 ? '已经是最后一个视频' : '已经是第一个视频')
+    showToast(delta > 0 ? t('player.lastVideo') : t('player.firstVideo'))
     return
   }
   const queue: { seasonNumber: number; episode: EpisodeView }[] = []
@@ -1085,19 +1107,19 @@ async function playAdjacent(delta: number) {
     }
   }
   if (!queue.length) {
-    showToast('没有可播放的剧集')
+    showToast(t('error.noPlayableEpisodes'))
     return
   }
   const idx = queue.findIndex(
     (item) => item.seasonNumber === current.seasonNumber && item.episode.episodeNumber === current.episodeNumber,
   )
   if (idx < 0) {
-    showToast('找不到当前集在列表中的位置')
+    showToast(t('player.episodePositionMissing'))
     return
   }
   const next = queue[idx + delta]
   if (!next) {
-    showToast(delta > 0 ? '已经是最后一个视频' : '已经是第一个视频')
+    showToast(delta > 0 ? t('player.lastVideo') : t('player.firstVideo'))
     return
   }
   await playCatalogEpisode(next.seasonNumber, next.episode)
@@ -1509,13 +1531,13 @@ onBeforeUnmount(() => {
         :style="{ backgroundImage: `url(${displayImageUrl(posterUrl)})` }"
       />
       <div class="prepare-shade" />
-      <button type="button" class="icon-btn prepare-back" aria-label="返回" @click="leave">
+      <button type="button" class="icon-btn prepare-back" :aria-label="t('common.back')" @click="leave">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z" /></svg>
       </button>
       <div class="prepare-body">
         <img v-if="posterUrl" class="prepare-poster" :src="displayImageUrl(posterUrl) ?? undefined" alt="" />
         <div class="prepare-copy">
-          <h1>{{ title || displayFileName || '播放' }}</h1>
+          <h1>{{ title || displayFileName || t('common.play') }}</h1>
           <p v-if="subtitle" class="prepare-subtitle">{{ subtitle }}</p>
           <p v-if="metaLine" class="prepare-meta">{{ metaLine }}</p>
           <p v-if="genresLine" class="prepare-genres">{{ genresLine }}</p>
@@ -1526,7 +1548,7 @@ onBeforeUnmount(() => {
               {{ formatPrepareRating(row) }}
             </span>
           </div>
-          <p class="prepare-status"><span class="live-dot" />播放准备中</p>
+          <p class="prepare-status"><span class="live-dot" />{{ t('player.preparing') }}</p>
         </div>
       </div>
     </div>
@@ -1536,9 +1558,9 @@ onBeforeUnmount(() => {
     </div>
     <div v-else-if="mediaFailed" class="stage-message">
       <p v-if="mediaDetail" class="stage-title">{{ mediaDetail }}</p>
-      <p>浏览器无法直接播放这个文件</p>
+      <p>{{ t('player.unsupported') }}</p>
     </div>
-    <div v-else-if="buffering && !opening" class="spinner" role="status" aria-label="正在缓冲" />
+    <div v-else-if="buffering && !opening" class="spinner" role="status" :aria-label="t('player.buffering')" />
 
     <p v-if="toastText" class="toast">{{ toastText }}</p>
 
@@ -1549,7 +1571,7 @@ onBeforeUnmount(() => {
       @pointerleave="onChromeLeave"
     >
       <header class="chrome top" :class="{ hidden: !chromeOn }">
-        <button type="button" class="icon-btn" aria-label="返回" @click="leave">
+        <button type="button" class="icon-btn" :aria-label="t('common.back')" @click="leave">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z" /></svg>
         </button>
         <h1 class="file-name">{{ headerTitle }}</h1>
@@ -1559,32 +1581,32 @@ onBeforeUnmount(() => {
           class="word-btn"
           @click="openCatalog"
         >
-          {{ showPlaylist ? '播放列表' : '选集' }}
+          {{ showPlaylist ? t('playlist.title') : t('player.episodes') }}
         </button>
         <div v-if="!pageError" class="more-wrap">
-          <button type="button" class="icon-btn" aria-label="更多" :aria-expanded="menuOpen" @click="openMenu">
+          <button type="button" class="icon-btn" :aria-label="t('common.more')" :aria-expanded="menuOpen" @click="openMenu">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm0 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm0 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4z" /></svg>
           </button>
           <div v-if="menuOpen" class="more-menu" role="menu">
             <button type="button" role="menuitem" @click="openSheet('subtitle')">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zM7 15H5v-2h2v2zm0-4H5V9h2v2zm4 4H9v-2h2v2zm0-4H9V9h2v2zm8 4h-6v-2h6v2zm0-4h-6V9h6v2z" /></svg>
-              字幕
+              {{ t('player.subtitles') }}
             </button>
             <button type="button" role="menuitem" @click="openSheet('rate')">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.38 8.57l-1.23 1.85a8 8 0 0 1-.22 7.58H5.07A8 8 0 0 1 15.58 6.85l1.85-1.23A10 10 0 0 0 3.35 19a2 2 0 0 0 1.72 1h13.85a2 2 0 0 0 1.74-1 10 10 0 0 0-.27-10.44zM10.59 15.41a2 2 0 0 0 2.83 0l5.66-8.49-8.49 5.66a2 2 0 0 0 0 2.83z" /></svg>
-              倍速 {{ rateLabel(playbackRate) }}
+              {{ t('player.speed') }} {{ rateLabel(playbackRate) }}
             </button>
             <button type="button" role="menuitem" @click="openSheet('skip')">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6v12l8.5-6L6 6zm10 0h2v12h-2z" /></svg>
-              片头片尾 · {{ skipModeLabel(skipMode) }}
+              {{ t('player.skipMenu', { mode: skipModeText(skipMode) }) }}
             </button>
             <button v-if="multipleFiles" type="button" role="menuitem" @click="openSheet('version')">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h16v2H4z" /></svg>
-              版本
+              {{ t('player.version') }}
             </button>
             <button type="button" role="menuitem" @click="toggleFullscreen">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z" /></svg>
-              {{ fullscreen ? '退出全屏' : '全屏' }}
+              {{ fullscreen ? t('player.exitFullscreen') : t('player.fullscreen') }}
             </button>
             <button type="button" role="menuitem" @click="openSheet('info')">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 7h2v2h-2zm0 4h2v6h-2zm1-9C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z" /></svg>
@@ -1601,7 +1623,7 @@ onBeforeUnmount(() => {
       class="skip-segment"
       @click.stop="onSkipOffer"
     >
-      {{ skipOffer.label }}
+      {{ skipOfferText(skipOffer) }}
     </button>
 
     <div
@@ -1615,7 +1637,7 @@ onBeforeUnmount(() => {
           <button
             type="button"
             class="transport-btn"
-            aria-label="后退5秒"
+            :aria-label="t('player.back5')"
             @pointerdown="onSkipDown(-5)"
             @pointerup="stopSkipRepeat"
             @pointerleave="stopSkipRepeat"
@@ -1624,20 +1646,20 @@ onBeforeUnmount(() => {
           >
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.5 8V4.5L8 9l4.5 4.5V9a5 5 0 1 1-5 5H6a6.5 6.5 0 1 0 6.5-6.5z" /><text x="12" y="15.5" text-anchor="middle" font-size="7" font-weight="700">5</text></svg>
           </button>
-          <button type="button" class="transport-btn" aria-label="上一个" @click="playAdjacent(-1)">
+          <button type="button" class="transport-btn" :aria-label="t('player.previous')" @click="playAdjacent(-1)">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z" /></svg>
           </button>
-          <button type="button" class="transport-btn play" :aria-label="paused ? '播放' : '暂停'" @click="togglePlay">
+          <button type="button" class="transport-btn play" :aria-label="paused ? t('common.play') : t('player.pause')" @click="togglePlay">
             <svg v-if="paused" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
             <svg v-else viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h4v14H6zm8 0h4v14h-4z" /></svg>
           </button>
-          <button type="button" class="transport-btn" aria-label="下一个" @click="playAdjacent(1)">
+          <button type="button" class="transport-btn" :aria-label="t('player.next')" @click="playAdjacent(1)">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18l8.5-6L6 6v12zm10-12v12h2V6z" /></svg>
           </button>
           <button
             type="button"
             class="transport-btn"
-            aria-label="前进5秒"
+            :aria-label="t('player.forward5')"
             @pointerdown="onSkipDown(5)"
             @pointerup="stopSkipRepeat"
             @pointerleave="stopSkipRepeat"
@@ -1662,7 +1684,7 @@ onBeforeUnmount(() => {
               step="1000"
               :value="shownPosition"
               :disabled="!durationMs"
-              aria-label="进度"
+              :aria-label="t('player.progress')"
               @pointerdown="onScrubPointerDown"
               @pointerup="onScrubPointerUp"
               @pointercancel="onScrubPointerUp"
@@ -1673,7 +1695,7 @@ onBeforeUnmount(() => {
           <button
             type="button"
             class="time time-end"
-            :aria-label="showRemaining ? '剩余时间，点击切换为总时长' : '总时长，点击切换为剩余时间'"
+            :aria-label="showRemaining ? t('player.remainingToggle') : t('player.durationToggle')"
             @click="showRemaining = !showRemaining"
           >
             {{ endTimeLabel }}
@@ -1683,7 +1705,7 @@ onBeforeUnmount(() => {
     </div>
 
     <div v-if="sheet" class="sheet-layer" :class="{ sheet: narrow }">
-      <button type="button" class="sheet-scrim" aria-label="关闭" @click="sheet = null" />
+      <button type="button" class="sheet-scrim" :aria-label="t('common.close')" @click="sheet = null" />
       <div class="sheet" :class="{ catalog: sheet === 'catalog' }" role="dialog" aria-modal="true" :aria-label="sheetTitle">
       <div v-if="narrow" class="sheet-grabber" aria-hidden="true" />
       <div class="sheet-head">
@@ -1692,21 +1714,21 @@ onBeforeUnmount(() => {
           v-if="sheet === 'catalog' && isSeriesCatalog && !showPlaylist"
           type="button"
           class="icon-btn"
-          :aria-label="catalogGridMode ? '列表' : '宫格'"
+          :aria-label="catalogGridMode ? t('player.list') : t('player.grid')"
           @click="catalogGridMode = !catalogGridMode"
         >
           <svg v-if="catalogGridMode" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v2H4V6zm0 5h16v2H4v-2zm0 5h16v2H4v-2z" /></svg>
           <svg v-else viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4V4zm10 0h6v6h-6V4zM4 14h6v6H4v-6zm10 0h6v6h-6v-6z" /></svg>
         </button>
-        <button type="button" class="icon-btn" aria-label="关闭" @click="sheet = null">
+        <button type="button" class="icon-btn" :aria-label="t('common.close')" @click="sheet = null">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" /></svg>
         </button>
       </div>
       <div v-if="sheet === 'subtitle'" class="sheet-list" role="listbox">
-        <button type="button" role="option" :aria-selected="activeSubtitle == null && activeEmbedded == null" @click="chooseSubtitle(null)">关闭</button>
+        <button type="button" role="option" :aria-selected="activeSubtitle == null && activeEmbedded == null" @click="chooseSubtitle(null)">{{ t('common.close') }}</button>
         <p v-if="!subtitles.length && !embeddedSubtitles.length" class="sheet-empty">{{ emptySubtitleHint }}</p>
         <template v-if="subtitles.length">
-          <p class="sheet-label">外挂</p>
+          <p class="sheet-label">{{ t('player.external') }}</p>
           <button
             v-for="item in subtitles"
             :key="item.name"
@@ -1719,7 +1741,7 @@ onBeforeUnmount(() => {
           </button>
         </template>
         <template v-if="embeddedSubtitles.length">
-          <p class="sheet-label">内嵌</p>
+          <p class="sheet-label">{{ t('player.embedded') }}</p>
           <button
             v-for="track in embeddedSubtitles"
             :key="track.index"
@@ -1771,13 +1793,13 @@ onBeforeUnmount(() => {
         </button>
       </div>
       <div v-else-if="sheet === 'catalog' && showPlaylist" class="catalog-body playlist-sheet">
-        <div v-if="playlistLoading && !playlistQueue.length" class="catalog-status">加载中…</div>
+        <div v-if="playlistLoading && !playlistQueue.length" class="catalog-status">{{ t('common.loading') }}</div>
         <div v-else-if="playlistError && !playlistQueue.length" class="catalog-status">
           <p>{{ playlistError }}</p>
-          <button type="button" class="catalog-retry" @click="ensurePlaylistQueue">重试</button>
+          <button type="button" class="catalog-retry" @click="ensurePlaylistQueue">{{ t('common.retry') }}</button>
         </div>
         <div v-else class="playlist-list" role="listbox">
-          <p v-if="!playlistQueue.length" class="sheet-empty">这个播放列表没有可播放的视频</p>
+          <p v-if="!playlistQueue.length" class="sheet-empty">{{ t('player.playlistEmpty') }}</p>
           <template v-for="(entry, index) in playlistQueue" :key="`${entry.workId}-${entry.fileId}-${index}`">
             <p
               v-if="entry.kind === 'series' && (index === 0 || playlistQueue[index - 1]?.workId !== entry.workId)"
@@ -1794,19 +1816,19 @@ onBeforeUnmount(() => {
               @click="playPlaylistEntry(entry)"
             >
               <strong>{{ entry.kind === 'series' ? entry.label : entry.workTitle }}</strong>
-              <small v-if="entry.kind !== 'series'">电影</small>
+              <small v-if="entry.kind !== 'series'">{{ t('common.movie') }}</small>
             </button>
           </template>
         </div>
       </div>
       <div v-else-if="sheet === 'catalog'" class="catalog-body">
-        <div v-if="catalogLoading && !catalogLoaded" class="catalog-status">加载中…</div>
+        <div v-if="catalogLoading && !catalogLoaded" class="catalog-status">{{ t('common.loading') }}</div>
         <div v-else-if="catalogError && !catalogLoaded" class="catalog-status">
           <p>{{ catalogError }}</p>
-          <button type="button" class="catalog-retry" @click="retryCatalog">重试</button>
+          <button type="button" class="catalog-retry" @click="retryCatalog">{{ t('common.retry') }}</button>
         </div>
         <div v-else-if="!isSeriesCatalog" class="sheet-list catalog-movies" role="listbox">
-          <p v-if="!catalogMates.length" class="sheet-empty">没有系列作品</p>
+          <p v-if="!catalogMates.length" class="sheet-empty">{{ t('player.noCollectionWorks') }}</p>
           <button
             v-for="mate in catalogMates"
             :key="mate.id"
@@ -1830,7 +1852,7 @@ onBeforeUnmount(() => {
           </button>
         </div>
         <div v-else-if="catalogGridMode" class="catalog-grid">
-          <p v-if="!catalogSeasons.length" class="sheet-empty">没有剧集</p>
+          <p v-if="!catalogSeasons.length" class="sheet-empty">{{ t('player.noEpisodes') }}</p>
           <section v-for="season in catalogSeasons" :key="season.seasonNumber" class="catalog-season">
             <h3>{{ season.heading }}</h3>
             <div class="catalog-ep-grid">
@@ -1852,7 +1874,7 @@ onBeforeUnmount(() => {
           </section>
         </div>
         <div v-else class="catalog-list">
-          <p v-if="!catalogSeasons.length" class="sheet-empty">没有剧集</p>
+          <p v-if="!catalogSeasons.length" class="sheet-empty">{{ t('player.noEpisodes') }}</p>
           <section v-for="season in catalogSeasons" :key="season.seasonNumber" class="catalog-season">
             <h3>{{ season.heading }}</h3>
             <button
@@ -1869,8 +1891,8 @@ onBeforeUnmount(() => {
             >
               <span class="ep-num">{{ episode.episodeNumber }}</span>
               <span class="ep-copy">
-                <strong>{{ episode.title?.trim() || `第 ${episode.episodeNumber} 集` }}</strong>
-                <small v-if="episode.runtimeMinutes">{{ episode.runtimeMinutes }} 分钟</small>
+                <strong>{{ episode.title?.trim() || t('player.episodeN', { n: episode.episodeNumber }) }}</strong>
+                <small v-if="episode.runtimeMinutes">{{ t('common.minutes', { n: episode.runtimeMinutes }) }}</small>
               </span>
             </button>
           </section>
@@ -1881,7 +1903,7 @@ onBeforeUnmount(() => {
           <dt>{{ row.label }}</dt>
           <dd>{{ row.value }}</dd>
         </div>
-        <p v-if="!infoRows.length" class="sheet-empty">没有视频信息</p>
+        <p v-if="!infoRows.length" class="sheet-empty">{{ t('player.noVideoInfo') }}</p>
       </dl>
       </div>
     </div>

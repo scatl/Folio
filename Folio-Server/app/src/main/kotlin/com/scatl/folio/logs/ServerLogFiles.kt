@@ -51,24 +51,24 @@ object ServerLogFiles {
     }
 
     fun read(directory: Path, name: String, maxLines: Int = MAX_LINES): ServerLogContentView {
-        val meta = parse(name) ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "日志文件名无效")
+        val meta = parse(name) ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.logNameInvalid")
         val realDir = try {
             directory.toRealPath()
         } catch (_: IOException) {
-            throw ResponseStatusException(HttpStatus.NOT_FOUND, "日志目录不存在")
+            throw ResponseStatusException(HttpStatus.NOT_FOUND, "error.logDirMissing")
         }
         val file = realDir.resolve(meta.name)
         if (!Files.isRegularFile(file)) {
-            throw ResponseStatusException(HttpStatus.NOT_FOUND, "日志文件不存在")
+            throw ResponseStatusException(HttpStatus.NOT_FOUND, "error.logFileMissing")
         }
         val realFile = file.toRealPath()
         if (realFile.parent != realDir) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "日志文件无效")
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.logFileInvalid")
         }
         val tail = try {
             open(realFile, meta.compressed).use { tailLines(it, maxLines) }
         } catch (_: ZipException) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "日志压缩文件无法解压")
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.logGzipFailed")
         }
         return ServerLogContentView(
             name = meta.name,
@@ -110,7 +110,7 @@ object ServerLogFiles {
         val date = match.groupValues[1].ifEmpty { null }
         val index = match.groupValues[2].toIntOrNull() ?: Int.MAX_VALUE
         val label = when {
-            date == null -> "今天"
+            date == null -> "logs.today"
             index == 0 -> date
             else -> "$date #$index"
         }

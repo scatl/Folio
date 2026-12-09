@@ -4,6 +4,7 @@ import 'package:dio_cookie_manager/dio_cookie_manager.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:folio/http/api_failure.dart';
 import 'package:folio/http/server_connection.dart';
+import 'package:folio/i18n/accept_language.dart';
 
 export 'package:folio/http/api_failure.dart';
 export 'package:folio/http/server_connection.dart';
@@ -23,6 +24,14 @@ final apiClientProvider = Provider<ApiClient>((ref) {
 class ApiClient {
   ApiClient() {
     dio.interceptors.add(CookieManager(_cookieJar));
+    dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (options, handler) {
+          options.headers['Accept-Language'] = folioAcceptLanguage;
+          handler.next(options);
+        },
+      ),
+    );
   }
 
   final Dio dio = Dio(
@@ -237,7 +246,7 @@ class ApiClient {
   T _decode<T>(dynamic raw, T Function(dynamic data)? parser) {
     final parse = parser;
     if (parse == null) return raw as T;
-    if (raw == null) throw const ApiFailure(message: '响应数据为空');
+    if (raw == null) throw const ApiFailure(message: 'error.emptyResponse');
     return parse(raw);
   }
 
@@ -263,7 +272,7 @@ class ApiClient {
         requestOptions: response.requestOptions,
         response: response,
         type: DioExceptionType.badResponse,
-        message: '响应格式无效',
+        message: 'error.invalidResponse',
       );
     }
     if (code != 0) {
@@ -284,7 +293,7 @@ class ApiClient {
         requestOptions: response.requestOptions,
         response: response,
         type: DioExceptionType.badResponse,
-        message: map['msg']?.toString().isNotEmpty == true ? map['msg'].toString() : '响应数据为空',
+        message: map['msg']?.toString().isNotEmpty == true ? map['msg'].toString() : 'error.emptyResponse',
       );
     }
     return Response<dynamic>(

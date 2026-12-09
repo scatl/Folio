@@ -1,3 +1,4 @@
+import 'package:folio/i18n/folio_i18n.dart';
 enum LogLevel { all, debug, info, warn, error }
 
 final _recordStart = RegExp(r'^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}');
@@ -150,11 +151,11 @@ LogLevel logLevelOf(String? token) {
 
 String logLevelName(LogLevel level) {
   return switch (level) {
-    LogLevel.debug => '调试',
-    LogLevel.info => '信息',
-    LogLevel.warn => '警告',
-    LogLevel.error => '错误',
-    LogLevel.all => '全部',
+    LogLevel.debug => folioTranslate('logs.level.debug'),
+    LogLevel.info => folioTranslate('logs.level.info'),
+    LogLevel.warn => folioTranslate('logs.level.warn'),
+    LogLevel.error => folioTranslate('logs.level.error'),
+    LogLevel.all => folioTranslate('logs.level.all'),
   };
 }
 
@@ -165,9 +166,9 @@ List<String> _brackets(String? raw) {
 
 String? _detail({String? pid, List<String> context = const [], String? thread}) {
   final parts = <String>[
-    if (pid != null && pid.isNotEmpty) '进程 $pid',
+    if (pid != null && pid.isNotEmpty) folioTranslate('logs.process', {'pid': pid}),
     ...context,
-    if (thread != null && thread.isNotEmpty) '线程 $thread',
+    if (thread != null && thread.isNotEmpty) folioTranslate('logs.thread', {'name': thread}),
   ];
   if (parts.isEmpty) return null;
   return parts.join(' · ');
@@ -206,7 +207,7 @@ List<LocalLogDay> localLogDays(List<String> lines, {DateTime? now}) {
     for (final key in keys)
       LocalLogDay(
         date: key,
-        label: key.isEmpty ? '未标日期' : (key == today ? '今天' : key),
+        label: key.isEmpty ? folioTranslate('logs.undated') : (key == today ? folioTranslate('logs.today') : key),
         lines: groups[key]!,
         size: groups[key]!.fold(0, (sum, line) => sum + line.length + 1),
       ),

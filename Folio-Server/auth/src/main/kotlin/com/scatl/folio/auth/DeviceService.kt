@@ -97,7 +97,7 @@ open class DeviceService(
     @Transactional
     open fun revokeForUser(userId: Long, deviceRowId: Long, currentDeviceId: String?): Boolean {
         val row = devices.findByUserIdAndId(userId, deviceRowId).orElse(null)
-            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "设备不存在")
+            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "error.deviceNotFound")
         if (row.revokedAt == null) {
             row.revokedAt = Instant.now()
             devices.save(row)
@@ -110,14 +110,14 @@ open class DeviceService(
     @Transactional(readOnly = true)
     open fun requireUserId(username: String): Long {
         val user = users.findByUsername(username.trim())
-            ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED, "未登录")
-        return user.id ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED, "未登录")
+            ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED, "error.unauthorized")
+        return user.id ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED, "error.unauthorized")
     }
 
     @Transactional(readOnly = true)
     open fun requireUserIdById(userId: Long): Long {
         if (!users.existsById(userId)) {
-            throw ResponseStatusException(HttpStatus.NOT_FOUND, "用户不存在")
+            throw ResponseStatusException(HttpStatus.NOT_FOUND, "error.userNotFound")
         }
         return userId
     }
@@ -150,7 +150,7 @@ open class DeviceService(
         return when {
             normalized.startsWith("android") || normalized.startsWith("ios") -> "Folio Client"
             normalized == "web" -> "Folio Web"
-            else -> "未知设备"
+            else -> "account.unknownDevice"
         }
     }
 

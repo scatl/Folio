@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { getEpisode, getFilePlayback } from '../api/client'
 import type {
@@ -18,7 +19,9 @@ import { useArtworkTint } from '../lib/artworkColor'
 import { currentUser } from '../auth/session'
 import { displayImageUrl } from '../lib/imageSource'
 import { pickArtworkUrl } from '../lib/scrapeLanguage'
+import { localizeMessage } from '../i18n'
 
+const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 
@@ -49,15 +52,20 @@ const { pageStyle } = useArtworkTint(stillUrl)
 const episodeTitle = computed(() => {
   if (!episode.value) return ''
   const name = episode.value.title?.trim()
-  if (!name) return `第 ${episode.value.episodeNumber} 集`
+  if (!name) return t('player.episodeN', { n: episode.value.episodeNumber })
   return `${episode.value.episodeNumber}. ${name}`
 })
 
 const seasonLabel = computed(() => {
   if (!detail.value) return ''
-  const base = `第 ${detail.value.seasonNumber} 季`
+  const base = t('work.seasonN', { n: detail.value.seasonNumber })
   const name = detail.value.seasonName?.trim()
-  if (!name || name === base || /^season\s*\d+$/i.test(name)) return base
+  const generic =
+    !name ||
+    name === base ||
+    /^season\s*\d+$/i.test(name) ||
+    name.replace(/\s+/g, '') === `\u7b2c${detail.value.seasonNumber}\u5b63`
+  if (generic) return base
   return `${base} ${name}`
 })
 
@@ -66,7 +74,7 @@ const headerMeta = computed(() => {
   if (!ep || !seasonLabel.value) return ''
   const parts = [seasonLabel.value]
   if (ep.airDate) parts.push(ep.airDate)
-  if (ep.runtimeMinutes != null) parts.push(`${ep.runtimeMinutes} 分钟`)
+  if (ep.runtimeMinutes != null) parts.push(t('common.minutes', { n: ep.runtimeMinutes }))
   if (ep.voteAverage != null && Number(ep.voteAverage) > 0) {
     parts.push(`★ ${Number(ep.voteAverage).toFixed(1)}`)
   }
@@ -85,20 +93,20 @@ const facts = computed(() => {
   const current = detail.value
   if (!ep || !current) return [] as { label: string; value: string }[]
   const rows: { label: string; value: string }[] = [
-    { label: '剧集', value: current.workTitle },
-    { label: '季', value: seasonLabel.value },
+    { label: t('common.seriesKind'), value: current.workTitle },
+    { label: t('common.season'), value: seasonLabel.value },
   ]
-  if (ep.airDate) rows.push({ label: '播出', value: ep.airDate })
-  if (ep.runtimeMinutes != null) rows.push({ label: '片长', value: `${ep.runtimeMinutes} 分钟` })
+  if (ep.airDate) rows.push({ label: t('episode.aired'), value: ep.airDate })
+  if (ep.runtimeMinutes != null) rows.push({ label: t('common.runtime'), value: t('common.minutes', { n: ep.runtimeMinutes }) })
   if (ep.voteAverage != null) {
     const score = Number(ep.voteAverage).toFixed(1)
     rows.push({
-      label: '评分',
-      value: ep.voteCount != null ? `${score}（${ep.voteCount}）` : score,
+      label: t('common.rating'),
+      value: ep.voteCount != null ? t('episode.scoreWithVotes', { score, count: ep.voteCount }) : score,
     })
   }
-  if (ep.absoluteNumber != null) rows.push({ label: '绝对集', value: String(ep.absoluteNumber) })
-  if (current.productionCode) rows.push({ label: '制作编号', value: current.productionCode })
+  if (ep.absoluteNumber != null) rows.push({ label: t('episode.absolute'), value: String(ep.absoluteNumber) })
+  if (current.productionCode) rows.push({ label: t('episode.productionCode'), value: current.productionCode })
   return rows
 })
 
@@ -121,7 +129,7 @@ const castItems = computed<PersonItem[]>(() =>
     .map((c) => ({
       key: `cast-${c.externalId}-${c.order}-${c.character}`,
       name: c.name,
-      subtitle: c.character || (c.job === 'guest_star' ? '嘉宾' : '—'),
+      subtitle: c.character || (c.job === 'guest_star' ? t('episode.guest') : '—'),
       imageUrl: c.profileUrl,
       provider: c.provider,
       externalId: c.externalId,
@@ -158,9 +166,9 @@ const videos = computed(() => detail.value?.videos ?? [])
 
 function artworkKindLabel(kind: string) {
   const map: Record<string, string> = {
-    poster: '海报',
-    backdrop: '背景',
-    still: '剧照',
+    poster: t('common.poster'),
+    backdrop: t('common.backdrop'),
+    still: t('common.still'),
     logo: 'Logo',
   }
   return map[kind] ?? kind
@@ -213,7 +221,7 @@ function externalUrl(provider: string, id: string) {
 
 async function load(workId: number, seasonNumber: number, episodeNumber: number) {
   if (!Number.isFinite(workId) || !Number.isFinite(seasonNumber) || !Number.isFinite(episodeNumber)) {
-    error.value = '无效的集参数'
+    error.value = t('error.invalidEpisodeParams')
     loading.value = false
     return
   }
@@ -227,7 +235,7 @@ async function load(workId: number, seasonNumber: number, episodeNumber: number)
     detail.value = await getEpisode(workId, seasonNumber, episodeNumber)
     void loadResume(detail.value)
   } catch (e) {
-    error.value = e instanceof Error ? e.message : '集详情加载失败'
+    error.value = e instanceof Error ? localizeMessage(e.message) : t('error.episodeLoadFailed')
   } finally {
     loading.value = false
   }
@@ -325,7 +333,7 @@ onUnmounted(() => document.removeEventListener('pointerdown', onDocPointerDown))
     <div class="hero">
       <div class="hero-shade" />
       <div class="hero-inner">
-        <button class="back" type="button" @click="goBack">← 返回</button>
+        <button class="back" type="button" @click="goBack">{{ t('common.backArrow') }}</button>
         <div class="state error">{{ error }}</div>
       </div>
     </div>
@@ -336,7 +344,7 @@ onUnmounted(() => document.removeEventListener('pointerdown', onDocPointerDown))
       <div class="hero-shade" />
       <div class="hero-inner">
         <div class="hero-toolbar">
-          <button class="back" type="button" @click="goBack">← 返回 {{ detail.workTitle }} {{ seasonLabel }}</button>
+          <button class="back" type="button" @click="goBack">{{ t('episode.backTo', { title: `${detail.workTitle} ${seasonLabel}` }) }}</button>
         </div>
 
         <div class="hero-body">
@@ -348,15 +356,15 @@ onUnmounted(() => document.removeEventListener('pointerdown', onDocPointerDown))
             <p v-if="headerMeta" class="header-meta">{{ headerMeta }}</p>
             <div class="play-actions">
               <button v-if="episode.files.length" type="button" class="play-primary" @click="openPlay">
-                {{ resumeFileId ? '继续观看' : '播放' }}
+                {{ resumeFileId ? t('wall.continueWatching') : t('common.play') }}
               </button>
               <div class="icon-actions">
                 <div ref="moreWrap" class="chip-more">
                   <button
                     type="button"
                     class="play-icon"
-                    aria-label="更多"
-                    title="更多"
+                    :aria-label="t('common.more')"
+                    :title="t('common.more')"
                     :aria-expanded="moreOpen"
                     aria-haspopup="menu"
                     @click="toggleMore"
@@ -369,9 +377,9 @@ onUnmounted(() => document.removeEventListener('pointerdown', onDocPointerDown))
                   </button>
                   <div v-if="moreOpen" class="chip-menu" role="menu">
                     <button type="button" role="menuitem" @click="playlistOpen = true; moreOpen = false">
-                      添加到播放列表
+                      {{ t('playlist.addTo') }}
                     </button>
-                    <button v-if="episode.files.length" type="button" role="menuitem" @click="openVideoInfo">视频信息</button>
+                    <button v-if="episode.files.length" type="button" role="menuitem" @click="openVideoInfo">{{ t('player.videoInfo') }}</button>
                   </div>
                 </div>
               </div>
@@ -383,13 +391,13 @@ onUnmounted(() => document.removeEventListener('pointerdown', onDocPointerDown))
 
     <div class="body">
       <section class="block">
-        <h2>简介</h2>
+        <h2>{{ t('work.overview') }}</h2>
         <p v-if="episode.overview" class="overview">{{ episode.overview }}</p>
-        <p v-else class="empty">暂无简介</p>
+        <p v-else class="empty">{{ t('episode.noOverview') }}</p>
       </section>
 
       <section v-if="facts.length" class="block">
-        <h2>基本信息</h2>
+        <h2>{{ t('work.facts') }}</h2>
         <dl class="facts">
           <div v-for="row in facts" :key="row.label" class="fact">
             <dt>{{ row.label }}</dt>
@@ -399,7 +407,7 @@ onUnmounted(() => document.removeEventListener('pointerdown', onDocPointerDown))
       </section>
 
       <section v-if="externalIds.length" class="block">
-        <h2>外部 ID</h2>
+        <h2>{{ t('work.externalIds') }}</h2>
         <dl class="facts">
           <div v-for="ext in externalIds" :key="`${ext.provider}-${ext.externalId}`" class="fact">
             <dt>{{ providerTitle(ext.provider) }}</dt>
@@ -417,29 +425,29 @@ onUnmounted(() => document.removeEventListener('pointerdown', onDocPointerDown))
       </section>
 
       <section v-if="videos.length" class="block">
-        <h2>相关视频</h2>
+        <h2>{{ t('player.relatedVideos') }}</h2>
         <ul class="plain-list">
           <li v-for="video in videos" :key="video.externalId">
-            <strong>{{ video.name || video.type || '视频' }}</strong>
+            <strong>{{ video.name || video.type || t('common.video') }}</strong>
             <span class="dim">
               {{ video.site || '—' }}
               <template v-if="video.type"> · {{ video.type }}</template>
               <template v-if="video.language"> · {{ video.language }}</template>
-              <template v-if="video.official != null"> · {{ video.official ? '官方' : '非官方' }}</template>
+              <template v-if="video.official != null"> · {{ video.official ? t('common.official') : t('common.unofficial') }}</template>
             </span>
             <a
               v-if="videoUrl(video.site, video.key)"
               :href="videoUrl(video.site, video.key)!"
               target="_blank"
               rel="noreferrer"
-            >打开</a>
+            >{{ t('common.open') }}</a>
             <span v-else-if="video.key" class="dim">{{ video.key }}</span>
           </li>
         </ul>
       </section>
 
       <section v-if="artworksByKind.length" class="block">
-        <h2>图片素材（{{ episode.artworks.length }}）</h2>
+        <h2>{{ t('work.artworks', { n: episode.artworks.length }) }}</h2>
         <ArtworkRail
           v-for="group in artworksByKind"
           :key="group.kind"
@@ -449,8 +457,8 @@ onUnmounted(() => document.removeEventListener('pointerdown', onDocPointerDown))
         />
       </section>
 
-      <PeopleRail title="演员 / 嘉宾" :items="castItems" />
-      <PeopleRail title="制作人员" :items="crewItems" />
+      <PeopleRail :title="t('episode.castGuests')" :items="castItems" />
+      <PeopleRail :title="t('common.crew')" :items="crewItems" />
     </div>
   </div>
 
