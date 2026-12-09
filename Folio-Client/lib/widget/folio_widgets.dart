@@ -878,3 +878,81 @@ class FolioRadio extends StatelessWidget {
     );
   }
 }
+
+/// 主题方框多选，与筛选 sheet / [FolioSelectDialog] 勾选动画一致。
+class FolioCheck extends StatelessWidget {
+  const FolioCheck({
+    super.key,
+    required this.checked,
+    this.onTap,
+    this.enabled = true,
+  });
+
+  final bool checked;
+  final VoidCallback? onTap;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: enabled ? onTap : null,
+      child: Opacity(
+        opacity: enabled ? 1 : 0.45,
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(end: checked ? 1 : 0),
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutBack,
+          builder: (context, t, _) {
+            final amount = t.clamp(0.0, 1.0);
+            final fill = Color.lerp(Colors.transparent, FolioColors.copper, amount)!;
+            final border = Color.lerp(FolioColors.lineStrong, FolioColors.copper, amount)!;
+            final scale = 0.86 + 0.14 * t.clamp(0.0, 1.12);
+            return Transform.scale(
+              scale: scale,
+              child: Container(
+                width: 20,
+                height: 20,
+                decoration: BoxDecoration(
+                  color: fill,
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(color: border, width: 1.5),
+                ),
+                child: CustomPaint(
+                  painter: _FolioCheckPainter(amount, const Color(0xFF1A1208)),
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _FolioCheckPainter extends CustomPainter {
+  const _FolioCheckPainter(this.t, this.color);
+
+  final double t;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (t <= 0) return;
+    final path = Path()
+      ..moveTo(size.width * 0.24, size.height * 0.52)
+      ..lineTo(size.width * 0.43, size.height * 0.7)
+      ..lineTo(size.width * 0.76, size.height * 0.34);
+    final metric = path.computeMetrics().first;
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    canvas.drawPath(metric.extractPath(0, metric.length * t), paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _FolioCheckPainter oldDelegate) => oldDelegate.t != t || oldDelegate.color != color;
+}

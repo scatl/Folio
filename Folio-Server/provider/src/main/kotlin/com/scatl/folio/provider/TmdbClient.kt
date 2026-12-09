@@ -76,11 +76,15 @@ class TmdbClient(
         return hits("movie", "title", "original_title", "release_date", JsonBodies.maps(root["results"]))
     }
 
+    /**
+     * @param year TMDB 的 `year`（开播年或任意一集播出年），不是 `first_air_date_year`。
+     * 单集文件名里的年份常是该季/集播出年，用这个参数才能搜到正片。
+     */
     fun searchSeries(query: String, year: Int?, language: String? = null): List<MediaHit> {
         val root = getObject(
             "搜索剧集",
             "/search/tv",
-            queryParams(query, year, "first_air_date_year", language ?: ScrapeLanguages.SEARCH),
+            queryParams(query, year, "year", language ?: ScrapeLanguages.SEARCH),
         )
         return hits("series", "name", "original_name", "first_air_date", JsonBodies.maps(root["results"]))
     }
@@ -92,7 +96,8 @@ class TmdbClient(
     }
 
     fun searchSeriesCandidates(query: String, year: Int?): List<SearchCandidate> {
-        val root = getObject("搜索剧集候选", "/search/tv", queryParams(query, year, "first_air_date_year", catalogLanguage()))
+        // 与自动匹配一致：用 year（含各集播出年），不用 first_air_date_year。
+        val root = getObject("搜索剧集候选", "/search/tv", queryParams(query, year, "year", catalogLanguage()))
         return candidates("series", "name", "original_name", "first_air_date", JsonBodies.maps(root["results"]))
     }
 

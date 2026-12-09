@@ -222,6 +222,8 @@ data class ManualMatchRequest(
     val episode: Int? = null,
     /** `work`：把当前作品下的分集按各自文件名里的季、集改挂。空或 `file` 只改这一个文件。 */
     val scope: String? = null,
+    /** 显式多文件挂载（勾选）；须与路径 id 同属一个剧文件夹。 */
+    val fileIds: List<Long>? = null,
 )
 
 data class ManualMatchResult(

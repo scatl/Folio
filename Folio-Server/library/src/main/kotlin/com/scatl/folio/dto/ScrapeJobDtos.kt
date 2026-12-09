@@ -26,6 +26,8 @@ data class ScrapeJobRow(
     val workId: Long?,
     val mediaLibraryId: Long?,
     val mediaLibraryName: String?,
+    /** 派生：剧文件夹路径，用于待确认列表按目录折叠。 */
+    val seriesFolder: String?,
 )
 
 data class DeletedId(val id: Long)

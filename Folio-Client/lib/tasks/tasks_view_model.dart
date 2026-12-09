@@ -224,6 +224,7 @@ class TasksViewModel extends Notifier<TasksUiState> {
     int? season,
     int? episode,
     String? scope,
+    List<int>? fileIds,
   }) async {
     try {
       await _api.post<Object?>(
@@ -235,38 +236,46 @@ class TasksViewModel extends Notifier<TasksUiState> {
           'season': ?season,
           'episode': ?episode,
           'scope': ?scope,
+          if (fileIds != null && fileIds.isNotEmpty) 'fileIds': fileIds,
         },
       );
       if (!ref.mounted) return;
+      final targetFileIds = fileIds?.isNotEmpty == true ? fileIds! : [fileId ?? job.fileId];
       state = _mapLoaded((status, slice) {
-        final index = slice.items.indexWhere((item) => item.id == job.id);
-        if (index < 0 || slice.items[index].matchStatus != 'needs_review') return slice;
-        final current = slice.items[index];
-        return _applyJob(
-          slice,
-          status,
-          ScrapeJobRow(
-            id: current.id,
-            status: 'running',
-            attempts: current.attempts,
-            maxAttempts: current.maxAttempts,
-            progress: 'tasks.manualMatching',
-            lastError: null,
-            fileId: current.fileId,
-            fileName: current.fileName,
-            locator: current.locator,
-            matchStatus: 'pending',
-            parsedTitle: current.parsedTitle,
-            parsedYear: current.parsedYear,
-            parsedSeason: current.parsedSeason,
-            parsedEpisode: current.parsedEpisode,
-            confidence: current.confidence,
-            message: 'tasks.manualMatching',
-            workId: current.workId,
-            mediaLibraryId: current.mediaLibraryId,
-            mediaLibraryName: current.mediaLibraryName,
-          ),
-        );
+        var next = slice;
+        for (final targetFileId in targetFileIds) {
+          final index = next.items.indexWhere((item) => item.fileId == targetFileId);
+          if (index < 0) continue;
+          final current = next.items[index];
+          if (current.matchStatus != 'needs_review' && current.matchStatus != 'failed') continue;
+          next = _applyJob(
+            next,
+            status,
+            ScrapeJobRow(
+              id: current.id,
+              status: 'running',
+              attempts: current.attempts,
+              maxAttempts: current.maxAttempts,
+              progress: 'tasks.manualMatching',
+              lastError: null,
+              fileId: current.fileId,
+              fileName: current.fileName,
+              locator: current.locator,
+              matchStatus: 'pending',
+              parsedTitle: current.parsedTitle,
+              parsedYear: current.parsedYear,
+              parsedSeason: current.parsedSeason,
+              parsedEpisode: current.parsedEpisode,
+              confidence: current.confidence,
+              message: 'tasks.manualMatching',
+              workId: current.workId,
+              mediaLibraryId: current.mediaLibraryId,
+              mediaLibraryName: current.mediaLibraryName,
+              seriesFolder: current.seriesFolder,
+            ),
+          );
+        }
+        return next;
       });
     } on ApiFailure catch (failure) {
       if (ref.mounted) state = state.copyWith(actionError: failure.message);

@@ -14,6 +14,8 @@ object LibraryPaths {
         "srt", "ass", "ssa", "vtt", "sub", "smi",
     )
 
+    private val SEASON_FOLDER = Regex("""(?i)^season\s*\d+(?:\s*\(.*\))?$""")
+
     fun locatorHash(locator: String): String {
         val normalized = locator.replace('\\', '/')
         val digest = MessageDigest.getInstance("SHA-256").digest(normalized.toByteArray(Charsets.UTF_8))
@@ -27,6 +29,21 @@ object LibraryPaths {
         val normalized = locator.replace('\\', '/')
         val slash = normalized.lastIndexOf('/')
         return if (slash <= 0) "" else normalized.substring(0, slash)
+    }
+
+    /**
+     * 剧文件夹：文件在 `Show/Season 01/ep.mkv` 时返回 Show；扁平 `Show/ep.mkv` 时返回 Show。
+     * Season 目录名允许带括号年份，例如 `Season 02 (2005)`。
+     */
+    fun seriesFolderLocator(locator: String): String {
+        val parent = parentLocator(locator)
+        if (parent.isEmpty()) return ""
+        val seasonName = parent.substringAfterLast('/')
+        return if (SEASON_FOLDER.matches(seasonName)) {
+            parentLocator(parent)
+        } else {
+            parent
+        }
     }
 
     fun isVideoFile(path: Path): Boolean {

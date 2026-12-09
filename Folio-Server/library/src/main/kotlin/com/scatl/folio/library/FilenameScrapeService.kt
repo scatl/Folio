@@ -423,23 +423,20 @@ open class FilenameScrapeService(
             return Selection(hit, 1.0, certain = true)
         }
         if (parsed.season != null) {
-            val year = parsed.catalogYear()
-            val hits = tmdb.searchSeries(parsed.title ?: "", year)
-            val ranked = withLocalizedScore(score(hits, parsed), parsed, year, series = true)
+            val hits = searchSeriesHits(parsed)
+            val ranked = withLocalizedScore(score(hits, parsed), parsed, series = true)
             if (ranked != null && ranked.autoAcceptable(appSettings.current().matchAutoThreshold)) return ranked
             return boostByAlternativeTitles(hits, parsed, ranked)
         }
         val movie = withLocalizedScore(
             score(tmdb.searchMovies(parsed.title ?: "", parsed.year), parsed),
             parsed,
-            parsed.year,
             series = false,
         )
         if (movie != null && movie.autoAcceptable(appSettings.current().matchAutoThreshold)) return movie
         val series = withLocalizedScore(
-            score(tmdb.searchSeries(parsed.title ?: "", parsed.year), parsed),
+            score(searchSeriesHits(parsed), parsed),
             parsed,
-            parsed.year,
             series = true,
         )
         return when {
@@ -476,7 +473,27 @@ open class FilenameScrapeService(
         return best
     }
 
-    private fun withLocalizedScore(current: Selection?, parsed: ParsedName, year: Int?, series: Boolean): Selection? {
+    /** 剧集先用文件名年份走 TMDB `year`；无结果再放开年份，避免季播出年把正片滤掉时完全搜不到。 */
+    private fun searchSeriesHits(parsed: ParsedName, language: String? = null): List<MediaHit> {
+        val title = parsed.title.orEmpty()
+        val year = parsed.year
+        if (year != null) {
+            val narrowed = tmdb.searchSeries(title, year, language)
+            if (narrowed.isNotEmpty()) {
+                log.info(
+                    "剧集按播出年收窄 title={} year={} hits={}",
+                    title,
+                    year,
+                    narrowed.size,
+                )
+                return narrowed
+            }
+            log.info("剧集按播出年无结果，改为不限年份 title={} year={}", title, year)
+        }
+        return tmdb.searchSeries(title, null, language)
+    }
+
+    private fun withLocalizedScore(current: Selection?, parsed: ParsedName, series: Boolean): Selection? {
         val settings = appSettings.current()
         val title = parsed.title?.trim().orEmpty()
         val language = settings.tmdbLanguage
@@ -490,9 +507,9 @@ open class FilenameScrapeService(
             return current
         }
         val hits = if (series) {
-            tmdb.searchSeries(title, year, language)
+            searchSeriesHits(parsed, language)
         } else {
-            tmdb.searchMovies(title, year, language)
+            tmdb.searchMovies(title, parsed.year, language)
         }
         val localized = score(hits, parsed) ?: return current
         if (!preferLocalized(current, localized)) return current
@@ -523,8 +540,7 @@ open class FilenameScrapeService(
         }
         val bestScore = ranked.maxOf { it.second }
         val top = ranked.filter { it.second == bestScore }
-        val hit = top.first().first
-        return Selection(hit, bestScore, certain = false, ambiguous = top.size > 1)
+        return Selection(top.first().first, bestScore, certain = false, ambiguous = top.size > 1)
     }
 
     private fun pickImdb(hits: List<MediaHit>, parsed: ParsedName): MediaHit? {

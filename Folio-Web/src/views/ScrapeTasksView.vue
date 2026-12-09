@@ -6,6 +6,7 @@ import { confirmManualMatch, deleteScrapeJob, listScrapeJobs, retryScrapeJob } f
 import { subscribeScrapeEvents } from '../api/events'
 import type { MatchCandidate, ReviewFileRow, ScrapeJobRow } from '../api/types'
 import EmptyState from '../components/EmptyState.vue'
+import FolioCheck from '../components/FolioCheck.vue'
 import LoadingState from '../components/LoadingState.vue'
 import ManualMatchDialog from '../components/ManualMatchDialog.vue'
 import { localizeMessage } from '../i18n'
@@ -24,13 +25,26 @@ const error = ref<string | null>(null)
 const statusFilter = ref('')
 const deletingId = ref<number | null>(null)
 const retryingId = ref<number | null>(null)
-const matchJob = ref<ScrapeJobRow | null>(null)
+const deletingGroupKey = ref<string | null>(null)
+const matchJobs = ref<ScrapeJobRow[]>([])
+const matchBatchSelected = ref(false)
 const actionError = ref<string | null>(null)
+const expandedGroups = ref<Record<string, boolean>>({})
+const selectedByGroup = ref<Record<string, number[]>>({})
 
 const bottomSentinel = ref<HTMLElement | null>(null)
 
 let unsubscribeEvents: (() => void) | null = null
 let bottomObserver: IntersectionObserver | null = null
+
+interface JobGroup {
+  key: string
+  seriesFolder: string
+  mediaLibraryId: number | null
+  mediaLibraryName: string | null
+  title: string
+  jobs: ScrapeJobRow[]
+}
 
 const empty = computed(() => !loading.value && !error.value && items.value.length === 0)
 const hasMore = computed(() => page.value + 1 < totalPages.value)
@@ -39,11 +53,93 @@ const statusText = computed(() => {
   if (error.value) return error.value
   return t('tasks.count', { n: total.value })
 })
+/** 待确认 / 失败按剧文件夹折叠；排队中 / 执行中仍单条。全部页签也折叠可折叠项。 */
+function isFoldableJob(job: ScrapeJobRow) {
+  return job.matchStatus === 'needs_review' || job.matchStatus === 'failed'
+}
 
-const matchFile = computed<ReviewFileRow | null>(() => {
-  const job = matchJob.value
-  if (!job) return null
-  return {
+/** 按文件直接上级目录折叠（Season 01 / Season 02 各一组），不合并到剧根目录。 */
+function folderForJob(job: ScrapeJobRow) {
+  return parentPath(job.locator)
+}
+
+function groupKeyFor(job: ScrapeJobRow) {
+  const folder = folderForJob(job)
+  return `${job.mediaLibraryId ?? 'none'}::${folder || job.fileId}`
+}
+
+function buildGroups(jobs: ScrapeJobRow[]): JobGroup[] {
+  const map = new Map<string, JobGroup>()
+  for (const job of jobs) {
+    const folder = folderForJob(job)
+    const key = groupKeyFor(job)
+    const existing = map.get(key)
+    if (existing) {
+      existing.jobs.push(job)
+      continue
+    }
+    const name = folderName(folder)
+    const show = majorityTitle([job])
+    map.set(key, {
+      key,
+      seriesFolder: folder,
+      mediaLibraryId: job.mediaLibraryId,
+      mediaLibraryName: job.mediaLibraryName,
+      title: show && name && show !== name ? `${show} · ${name}` : name || show || job.fileName,
+      jobs: [job],
+    })
+  }
+  for (const group of map.values()) {
+    const name = folderName(group.seriesFolder)
+    const show = majorityTitle(group.jobs)
+    group.title = show && name && show !== name ? `${show} · ${name}` : name || show || group.title
+    group.jobs.sort((a, b) => {
+      const sa = a.parsedSeason ?? 0
+      const sb = b.parsedSeason ?? 0
+      if (sa !== sb) return sa - sb
+      return (a.parsedEpisode ?? 0) - (b.parsedEpisode ?? 0)
+    })
+  }
+  return [...map.values()]
+}
+
+type ListEntry = { type: 'group'; group: JobGroup } | { type: 'job'; job: ScrapeJobRow }
+
+const listEntries = computed<ListEntry[]>(() => {
+  const filter = statusFilter.value
+  if (filter === 'needs_review' || filter === 'failed') {
+    return buildGroups(items.value).map((group) => ({ type: 'group', group }))
+  }
+  if (filter === 'queued' || filter === 'running') {
+    return items.value.map((job) => ({ type: 'job', job }))
+  }
+  // 全部：可折叠任务按组插入首次出现位置，其余保持单条
+  const foldable = items.value.filter(isFoldableJob)
+  const groupsByKey = new Map(buildGroups(foldable).map((group) => [group.key, group]))
+  const seen = new Set<string>()
+  const entries: ListEntry[] = []
+  for (const job of items.value) {
+    if (!isFoldableJob(job)) {
+      entries.push({ type: 'job', job })
+      continue
+    }
+    const key = groupKeyFor(job)
+    if (seen.has(key)) continue
+    seen.add(key)
+    const group = groupsByKey.get(key)
+    if (group) entries.push({ type: 'group', group })
+  }
+  return entries
+})
+
+function groupMatchStatus(group: JobGroup) {
+  if (group.jobs.some((job) => job.matchStatus === 'needs_review')) return 'needs_review'
+  if (group.jobs.some((job) => job.matchStatus === 'failed')) return 'failed'
+  return group.jobs[0]?.matchStatus || 'needs_review'
+}
+
+const matchFiles = computed<ReviewFileRow[]>(() =>
+  matchJobs.value.map((job) => ({
     id: job.fileId,
     fileName: job.fileName,
     locator: job.locator,
@@ -54,8 +150,88 @@ const matchFile = computed<ReviewFileRow | null>(() => {
     parsedEpisode: job.parsedEpisode,
     confidence: job.confidence,
     message: job.message,
+  })),
+)
+
+function parentPath(locator: string) {
+  const normalized = locator.replace(/\\/g, '/')
+  const slash = normalized.lastIndexOf('/')
+  return slash <= 0 ? '' : normalized.slice(0, slash)
+}
+
+function folderName(folder: string) {
+  const normalized = folder.replace(/\\/g, '/')
+  return normalized.substring(normalized.lastIndexOf('/') + 1) || folder
+}
+
+function majorityTitle(jobs: ScrapeJobRow[]) {
+  const counts = new Map<string, number>()
+  for (const job of jobs) {
+    const title = job.parsedTitle?.trim()
+    if (!title) continue
+    counts.set(title, (counts.get(title) ?? 0) + 1)
   }
-})
+  let best = ''
+  let bestCount = 0
+  for (const [title, count] of counts) {
+    if (count > bestCount) {
+      best = title
+      bestCount = count
+    }
+  }
+  return best
+}
+
+function isExpanded(key: string) {
+  return !!expandedGroups.value[key]
+}
+
+function toggleGroup(key: string) {
+  expandedGroups.value = { ...expandedGroups.value, [key]: !expandedGroups.value[key] }
+}
+
+function selectableJobs(group: JobGroup) {
+  return group.jobs.filter(
+    (job) => canManualMatch(job) && job.parsedSeason != null && job.parsedEpisode != null,
+  )
+}
+
+function selectedIds(groupKey: string) {
+  return selectedByGroup.value[groupKey] ?? []
+}
+
+function isSelected(groupKey: string, fileId: number) {
+  return selectedIds(groupKey).includes(fileId)
+}
+
+function toggleSelect(groupKey: string, fileId: number) {
+  const current = new Set(selectedIds(groupKey))
+  if (current.has(fileId)) current.delete(fileId)
+  else current.add(fileId)
+  selectedByGroup.value = { ...selectedByGroup.value, [groupKey]: [...current] }
+}
+
+function allSelected(group: JobGroup) {
+  const selectable = selectableJobs(group)
+  if (!selectable.length) return false
+  const selected = new Set(selectedIds(group.key))
+  return selectable.every((job) => selected.has(job.fileId))
+}
+
+function toggleSelectAll(group: JobGroup) {
+  if (allSelected(group)) {
+    selectedByGroup.value = { ...selectedByGroup.value, [group.key]: [] }
+    return
+  }
+  selectedByGroup.value = {
+    ...selectedByGroup.value,
+    [group.key]: selectableJobs(group).map((job) => job.fileId),
+  }
+}
+
+function groupMessage(group: JobGroup) {
+  return shortMessage(group.jobs[0]?.lastError || group.jobs[0]?.message)
+}
 
 function jobStatusLabel(status: string) {
   switch (status) {
@@ -199,40 +375,94 @@ function setStatus(value: string) {
 
 function openMatch(job: ScrapeJobRow) {
   actionError.value = null
-  matchJob.value = job
+  matchBatchSelected.value = false
+  matchJobs.value = [job]
+}
+
+function openMatchSelected(group: JobGroup) {
+  const ids = new Set(selectedIds(group.key))
+  const selected = group.jobs.filter((job) => ids.has(job.fileId) && canManualMatch(job))
+  if (!selected.length) return
+  actionError.value = null
+  matchBatchSelected.value = true
+  matchJobs.value = selected
+}
+
+function closeMatch() {
+  matchJobs.value = []
+  matchBatchSelected.value = false
 }
 
 function onConfirmMatch(
   candidate: MatchCandidate,
-  options: { fileId: number; year?: number; season?: number; episode?: number; scope?: 'file' | 'work' },
+  options: {
+    fileId: number
+    year?: number
+    season?: number
+    episode?: number
+    scope?: 'file' | 'work'
+    fileIds?: number[]
+  },
 ) {
-  const job = matchJob.value
-  matchJob.value = null
-  if (!job) return
+  const pending = matchJobs.value
+  closeMatch()
+  if (!pending.length) return
   actionError.value = null
+  const targetIds = options.fileIds?.length ? options.fileIds : [options.fileId]
   void confirmManualMatch(options.fileId, {
     kind: candidate.kind,
     tmdbId: Number(candidate.externalId),
     year: options.year,
     season: options.season,
     episode: options.episode,
-    scope: options.scope,
+    scope: options.fileIds?.length ? undefined : options.scope,
+    fileIds: options.fileIds,
   })
     .then(() => {
-      const current = items.value.find((item) => item.id === job.id)
-      if (!current || current.matchStatus !== 'needs_review') return
-      onJobEvent({
-        ...current,
-        status: 'running',
-        matchStatus: 'pending',
-        progress: 'tasks.manualMatching',
-        message: 'tasks.manualMatching',
-        lastError: null,
-      })
+      for (const fileId of targetIds) {
+        const current = items.value.find((item) => item.fileId === fileId)
+        if (!current) continue
+        if (current.matchStatus !== 'needs_review' && current.matchStatus !== 'failed') continue
+        onJobEvent({
+          ...current,
+          status: 'running',
+          matchStatus: 'pending',
+          progress: 'tasks.manualMatching',
+          message: 'tasks.manualMatching',
+          lastError: null,
+        })
+      }
     })
     .catch((e) => {
       actionError.value = e instanceof Error ? e.message : t('error.matchFailed')
     })
+}
+
+async function removeGroup(group: JobGroup) {
+  if (deletingGroupKey.value || deletingId.value || retryingId.value) return
+  const deletable = group.jobs.filter((job) => canDelete(job))
+  if (!deletable.length) return
+  const ok = await confirmDialog({
+    title: t('tasks.deleteGroupTitle'),
+    message: t('tasks.deleteGroupMessage', { name: group.title, n: deletable.length }),
+    confirmLabel: t('common.delete'),
+    danger: true,
+  })
+  if (!ok) return
+  deletingGroupKey.value = group.key
+  actionError.value = null
+  try {
+    for (const job of deletable) {
+      await deleteScrapeJob(job.id)
+      items.value = items.value.filter((item) => item.id !== job.id)
+      total.value = Math.max(0, total.value - 1)
+    }
+    selectedByGroup.value = { ...selectedByGroup.value, [group.key]: [] }
+  } catch (e) {
+    actionError.value = e instanceof Error ? e.message : t('error.deleteFailed')
+  } finally {
+    deletingGroupKey.value = null
+  }
 }
 
 async function removeJob(job: ScrapeJobRow) {
@@ -333,7 +563,9 @@ function onDeletedEvent(id: number) {
   if (items.value.length < before) {
     total.value = Math.max(0, total.value - 1)
   }
-  if (matchJob.value?.id === id) matchJob.value = null
+  if (matchJobs.value.some((job) => job.id === id)) {
+    matchJobs.value = matchJobs.value.filter((job) => job.id !== id)
+  }
 }
 
 watch(bottomSentinel, (el, prev) => {
@@ -406,74 +638,167 @@ onBeforeUnmount(() => {
     />
 
     <section v-else class="job-list" :aria-label="t('tasks.listAria')">
-      <article v-for="job in items" :key="job.id" class="job">
-        <div class="job-main">
-          <div class="file-stack">
-            <strong>{{ job.parsedTitle || job.fileName }}</strong>
-            <span class="sub path" :title="job.locator || job.fileName">{{ job.locator || job.fileName }}</span>
-            <span v-if="job.parsedYear || job.parsedSeason != null" class="sub">
-              <template v-if="job.parsedYear">{{ job.parsedYear }}</template>
-              <template v-if="job.parsedSeason != null">
-                · S{{ String(job.parsedSeason).padStart(2, '0') }}
-                <template v-if="job.parsedEpisode != null">
-                  E{{ String(job.parsedEpisode).padStart(2, '0') }}
-                </template>
-              </template>
-            </span>
-          </div>
-          <div class="job-meta">
-            <span v-if="!hidesCompleted(job)" class="chip" :data-status="job.status">{{ jobStatusLabel(job.status) }}</span>
-            <span class="chip match" :data-match="job.matchStatus">{{ matchStatusLabel(job.matchStatus) }}</span>
-            <span v-if="progressText(job)" class="progress-cell" :class="{ live: isLive(job) }">
-              <span v-if="isLive(job)" class="progress-dot" aria-hidden="true" />
-              <span>{{ progressText(job) }}</span>
-            </span>
-            <span v-if="job.mediaLibraryName" class="muted-cell">{{ job.mediaLibraryName }}</span>
-            <span class="muted-cell">{{ t('tasks.attempts', { done: job.attempts, max: job.maxAttempts }) }}</span>
-            <span
-              v-if="shortMessage(job.lastError || job.message)"
-              class="msg-cell"
-              :title="job.lastError || job.message || undefined"
+      <template v-for="entry in listEntries" :key="entry.type === 'group' ? entry.group.key : entry.job.id">
+        <article v-if="entry.type === 'group'" class="job group-card">
+          <div class="group-head">
+            <button
+              type="button"
+              class="group-toggle"
+              :aria-expanded="isExpanded(entry.group.key)"
+              @click="toggleGroup(entry.group.key)"
             >
-              {{ shortMessage(job.lastError || job.message) }}
-            </span>
+              <span class="chevron" :class="{ open: isExpanded(entry.group.key) }" aria-hidden="true" />
+              <span class="file-stack">
+                <strong>{{ entry.group.title }}</strong>
+                <span v-if="isExpanded(entry.group.key)" class="sub path" :title="entry.group.seriesFolder">
+                  {{ entry.group.seriesFolder }}
+                </span>
+                <span class="sub">
+                  {{ t('tasks.groupEpisodes', { n: entry.group.jobs.length }) }}
+                  <template v-if="groupMessage(entry.group)"> · {{ groupMessage(entry.group) }}</template>
+                </span>
+              </span>
+            </button>
+            <div class="group-side">
+              <span class="chip match" :data-match="groupMatchStatus(entry.group)">
+                {{ matchStatusLabel(groupMatchStatus(entry.group)) }}
+              </span>
+              <span v-if="entry.group.mediaLibraryName" class="muted-cell">{{ entry.group.mediaLibraryName }}</span>
+            </div>
           </div>
-        </div>
-        <div class="actions">
-          <button
-            v-if="canRetry(job)"
-            type="button"
-            class="link-btn"
-            :disabled="retryingId === job.id || deletingId === job.id"
-            @click="retryJob(job)"
-          >
-            {{ retryingId === job.id ? t('tasks.retrying') : t('common.retry') }}
-          </button>
-          <button v-if="canManualMatch(job)" type="button" class="link-btn" @click="openMatch(job)">
-            {{ t('tasks.manualMatch') }}
-          </button>
-          <button v-if="job.workId" type="button" class="link-btn" @click="openWork(job.workId)">
-            {{ t('tasks.viewWork') }}
-          </button>
-          <button
-            type="button"
-            class="link-btn danger"
-            :disabled="!canDelete(job) || deletingId === job.id || retryingId === job.id"
-            @click="removeJob(job)"
-          >
-            {{ deletingId === job.id ? t('common.deleting') : t('common.delete') }}
-          </button>
-        </div>
-      </article>
+          <div class="group-panel" :class="{ open: isExpanded(entry.group.key) }">
+            <div class="group-panel-inner">
+              <div class="group-toolbar">
+                <button type="button" class="link-btn" @click="toggleSelectAll(entry.group)">
+                  {{ allSelected(entry.group) ? t('tasks.clearSelection') : t('tasks.selectAll') }}
+                </button>
+                <button
+                  type="button"
+                  class="link-btn"
+                  :disabled="!selectedIds(entry.group.key).length"
+                  @click="openMatchSelected(entry.group)"
+                >
+                  {{ t('tasks.matchSelected') }}
+                </button>
+                <button
+                  type="button"
+                  class="link-btn danger"
+                  :disabled="!!deletingGroupKey || !!deletingId || !!retryingId"
+                  @click="removeGroup(entry.group)"
+                >
+                  {{ deletingGroupKey === entry.group.key ? t('common.deleting') : t('common.delete') }}
+                </button>
+              </div>
+              <div class="group-body">
+                <article v-for="job in entry.group.jobs" :key="job.id" class="child-job">
+                  <label class="check-row">
+                    <FolioCheck
+                      :model-value="isSelected(entry.group.key, job.fileId)"
+                      :disabled="job.parsedSeason == null || job.parsedEpisode == null || !canManualMatch(job)"
+                      @update:model-value="toggleSelect(entry.group.key, job.fileId)"
+                    />
+                    <span class="file-stack">
+                      <strong class="path" :title="job.locator || job.fileName">{{ job.fileName }}</strong>
+                    </span>
+                  </label>
+                  <div class="child-actions">
+                    <button
+                      v-if="canRetry(job)"
+                      type="button"
+                      class="link-btn"
+                      :disabled="retryingId === job.id || deletingId === job.id"
+                      @click="retryJob(job)"
+                    >
+                      {{ retryingId === job.id ? t('tasks.retrying') : t('common.retry') }}
+                    </button>
+                    <button v-if="canManualMatch(job)" type="button" class="link-btn" @click="openMatch(job)">
+                      {{ t('tasks.manualMatch') }}
+                    </button>
+                    <button
+                      type="button"
+                      class="link-btn danger"
+                      :disabled="!canDelete(job) || deletingId === job.id || retryingId === job.id"
+                      @click="removeJob(job)"
+                    >
+                      {{ deletingId === job.id ? t('common.deleting') : t('common.delete') }}
+                    </button>
+                  </div>
+                </article>
+              </div>
+            </div>
+          </div>
+        </article>
+        <article v-else class="job">
+          <div class="job-main">
+            <div class="file-stack">
+              <strong>{{ entry.job.parsedTitle || entry.job.fileName }}</strong>
+              <span class="sub path" :title="entry.job.locator || entry.job.fileName">{{ entry.job.locator || entry.job.fileName }}</span>
+              <span v-if="entry.job.parsedYear || entry.job.parsedSeason != null" class="sub">
+                <template v-if="entry.job.parsedYear">{{ entry.job.parsedYear }}</template>
+                <template v-if="entry.job.parsedSeason != null">
+                  · S{{ String(entry.job.parsedSeason).padStart(2, '0') }}
+                  <template v-if="entry.job.parsedEpisode != null">
+                    E{{ String(entry.job.parsedEpisode).padStart(2, '0') }}
+                  </template>
+                </template>
+              </span>
+            </div>
+            <div class="job-meta">
+              <span v-if="!hidesCompleted(entry.job)" class="chip" :data-status="entry.job.status">{{ jobStatusLabel(entry.job.status) }}</span>
+              <span class="chip match" :data-match="entry.job.matchStatus">{{ matchStatusLabel(entry.job.matchStatus) }}</span>
+              <span v-if="progressText(entry.job)" class="progress-cell" :class="{ live: isLive(entry.job) }">
+                <span v-if="isLive(entry.job)" class="progress-dot" aria-hidden="true" />
+                <span>{{ progressText(entry.job) }}</span>
+              </span>
+              <span v-if="entry.job.mediaLibraryName" class="muted-cell">{{ entry.job.mediaLibraryName }}</span>
+              <span class="muted-cell">{{ t('tasks.attempts', { done: entry.job.attempts, max: entry.job.maxAttempts }) }}</span>
+              <span
+                v-if="shortMessage(entry.job.lastError || entry.job.message)"
+                class="msg-cell"
+                :title="entry.job.lastError || entry.job.message || undefined"
+              >
+                {{ shortMessage(entry.job.lastError || entry.job.message) }}
+              </span>
+            </div>
+          </div>
+          <div class="actions">
+            <button
+              v-if="canRetry(entry.job)"
+              type="button"
+              class="link-btn"
+              :disabled="retryingId === entry.job.id || deletingId === entry.job.id"
+              @click="retryJob(entry.job)"
+            >
+              {{ retryingId === entry.job.id ? t('tasks.retrying') : t('common.retry') }}
+            </button>
+            <button v-if="canManualMatch(entry.job)" type="button" class="link-btn" @click="openMatch(entry.job)">
+              {{ t('tasks.manualMatch') }}
+            </button>
+            <button v-if="entry.job.workId" type="button" class="link-btn" @click="openWork(entry.job.workId)">
+              {{ t('tasks.viewWork') }}
+            </button>
+            <button
+              type="button"
+              class="link-btn danger"
+              :disabled="!canDelete(entry.job) || deletingId === entry.job.id || retryingId === entry.job.id"
+              @click="removeJob(entry.job)"
+            >
+              {{ deletingId === entry.job.id ? t('common.deleting') : t('common.delete') }}
+            </button>
+          </div>
+        </article>
+      </template>
     </section>
 
     <div v-if="hasMore" ref="bottomSentinel" class="sentinel" aria-hidden="true" />
     <p v-if="loadingMore" class="more-status">{{ t('common.loading') }}</p>
 
     <ManualMatchDialog
-      v-if="matchFile"
-      :file="matchFile"
-      @close="matchJob = null"
+      v-if="matchFiles.length"
+      :files="matchFiles"
+      :work-kind="matchBatchSelected ? 'series' : undefined"
+      :batch-selected="matchBatchSelected"
+      @close="closeMatch"
       @confirm="onConfirmMatch"
     />
   </div>
@@ -639,6 +964,144 @@ onBeforeUnmount(() => {
   border-bottom: 0;
 }
 
+.group-card {
+  grid-template-columns: 1fr;
+  gap: 0;
+  padding: 0;
+}
+
+.group-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.75rem 1rem;
+  align-items: start;
+  padding: 0.95rem 1rem;
+}
+
+.group-side {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.4rem 0.65rem;
+  margin-top: 0.1rem;
+}
+
+.group-toggle {
+  display: flex;
+  gap: 0.7rem;
+  align-items: flex-start;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  padding: 0;
+  cursor: pointer;
+  min-width: 0;
+}
+
+.group-toggle .chevron {
+  flex: 0 0 auto;
+  width: 0.55rem;
+  height: 0.55rem;
+  margin-top: 0.42rem;
+  border-right: 2px solid var(--ink-muted);
+  border-bottom: 2px solid var(--ink-muted);
+  transform: rotate(-45deg);
+  transition: transform 0.15s ease;
+}
+
+.group-toggle .chevron.open {
+  margin-top: 0.28rem;
+  transform: rotate(45deg);
+}
+
+.group-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.22s ease;
+}
+
+.group-panel.open {
+  grid-template-rows: 1fr;
+}
+
+.group-panel-inner {
+  overflow: hidden;
+  min-height: 0;
+  border-top: 1px solid transparent;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 0.18s ease,
+    border-color 0.18s ease;
+}
+
+.group-panel.open .group-panel-inner {
+  border-top-color: var(--line);
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.group-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--line);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .group-panel,
+  .group-panel-inner,
+  .group-toggle .chevron {
+    transition: none;
+  }
+}
+
+.group-body {
+  display: grid;
+}
+
+.child-job {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.65rem 1rem;
+  align-items: center;
+  padding: 0.8rem 1rem 0.8rem 1.15rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.child-job:last-child {
+  border-bottom: 0;
+}
+
+.child-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.4rem;
+}
+
+.check-row {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.child-job .file-stack strong.path {
+  font-size: 0.9rem;
+  font-weight: 600;
+  display: block;
+  -webkit-line-clamp: unset;
+  -webkit-box-orient: unset;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
 .job-main {
   min-width: 0;
 }
@@ -671,7 +1134,10 @@ onBeforeUnmount(() => {
 .file-stack .sub.path {
   display: block;
   -webkit-line-clamp: unset;
+  -webkit-box-orient: unset;
   overflow: visible;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .sub,
@@ -785,11 +1251,13 @@ onBeforeUnmount(() => {
   background: transparent;
   color: var(--ink-muted);
   border-radius: 999px;
-  padding: 0.28rem 0.45rem;
+  padding: 0.32rem 0.7rem;
+  min-height: 2rem;
   cursor: pointer;
   font-size: 0.8rem;
   font-weight: 600;
   white-space: nowrap;
+  line-height: 1.2;
 }
 
 .link-btn:hover:not(:disabled) {
@@ -853,6 +1321,34 @@ onBeforeUnmount(() => {
   .job {
     grid-template-columns: minmax(0, 1fr);
     padding: 0.85rem 0.8rem;
+  }
+
+  .group-card {
+    padding: 0;
+  }
+
+  .group-head {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 0.85rem 0.85rem;
+  }
+
+  .group-side {
+    justify-content: flex-start;
+  }
+
+  .group-toolbar,
+  .child-job {
+    padding-left: 0.85rem;
+    padding-right: 0.85rem;
+  }
+
+  .child-job {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .child-actions {
+    justify-content: flex-start;
+    padding-left: 1.8rem;
   }
 
   .actions {

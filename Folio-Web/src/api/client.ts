@@ -417,7 +417,15 @@ export function refreshFileMedia(fileId: number) {
 
 export function confirmManualMatch(
   fileId: number,
-  body: { kind: string; tmdbId: number; year?: number; season?: number; episode?: number; scope?: 'file' | 'work' },
+  body: {
+    kind: string
+    tmdbId: number
+    year?: number
+    season?: number
+    episode?: number
+    scope?: 'file' | 'work'
+    fileIds?: number[]
+  },
 ) {
   return request<ManualMatchResult>(`/api/library/files/${fileId}/match`, {
     method: 'POST',

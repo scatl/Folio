@@ -104,7 +104,7 @@ class _LogsPageState extends ConsumerState<LogsPage> with TickerProviderStateMix
       await _loadContent(next, keep: keep && next == _selected);
     } on ApiFailure catch (error) {
       if (!mounted || gen != _serverGen) return;
-      setState(() => _serverError = error.message);
+      setState(() => _serverError = folioLocalizeMessage(error.message));
     } finally {
       if (mounted && gen == _serverGen) setState(() => _serverLoading = false);
     }
@@ -130,7 +130,7 @@ class _LogsPageState extends ConsumerState<LogsPage> with TickerProviderStateMix
       if (!mounted || gen != _contentGen) return;
       setState(() {
         if (!keep) _content = null;
-        _contentError = error.message;
+        _contentError = folioLocalizeMessage(error.message);
       });
     } finally {
       if (mounted && gen == _contentGen) setState(() => _contentLoading = false);
@@ -217,9 +217,10 @@ class _LogsPageState extends ConsumerState<LogsPage> with TickerProviderStateMix
     }
     final listed = _server;
     if (listed == null || !listed.available) {
+      final message = folioLocalizeMessage(listed?.message);
       return EmptyHint(
         title: folioTranslate('logs.noServer'),
-        body: listed?.message ?? folioTranslate('logs.dirUnavailable'),
+        body: message.isEmpty ? folioTranslate('logs.dirUnavailable') : message,
       );
     }
     return Column(
@@ -231,7 +232,7 @@ class _LogsPageState extends ConsumerState<LogsPage> with TickerProviderStateMix
           _dateChips([
             for (final file in listed.files)
               (
-                label: file.label,
+                label: folioLocalizeMessage(file.label),
                 subtitle: '${_formatBytes(file.size)}${file.compressed ? ' · gz' : ''}',
                 active: file.name == _selected,
                 onTap: () => _loadContent(file.name, keep: false),
