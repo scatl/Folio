@@ -17,7 +17,6 @@ import WorkDetailSkeleton from '../components/WorkDetailSkeleton.vue'
 import { currentUser } from '../auth/session'
 import { useArtworkTint } from '../lib/artworkColor'
 import { displayImageUrl } from '../lib/imageSource'
-import { pickArtworkUrl } from '../lib/scrapeLanguage'
 import { noteWatch, noteWatchlist } from '../lib/watchMarks'
 import { localizeMessage } from '../i18n'
 
@@ -74,7 +73,7 @@ const seriesHint = computed(() => {
     return [label, t('player.resumeAt', { time: formatClock(progress.resumePositionMs) })].filter(Boolean).join(' · ')
   }
   if (label) return `${label} · ${t('player.nextEpisode')}`
-  return t('work.continuePlay')
+  return t('common.resumePlay')
 })
 
 const hasTmdb = computed(() =>
@@ -101,8 +100,8 @@ const showMoreMenu = computed(() => {
 
 const markLabel = computed(() => {
   const series = work.value?.kind === 'series'
-  if (watchState.value === 'watched') return series ? t('work.markSeriesUnwatched') : t('work.markUnwatched')
-  return series ? t('work.markSeriesWatched') : t('work.markWatched')
+  if (watchState.value === 'watched') return series ? t('work.markSeriesUnwatched') : t('common.markUnwatched')
+  return series ? t('work.markSeriesWatched') : t('common.markWatched')
 })
 
 const isExternalEntry = computed(() => route.name === 'work-external')
@@ -122,9 +121,10 @@ const overview = computed(() => pickLocalized('overview'))
 
 const tagline = computed(() => pickLocalized('tagline'))
 
-const posterUrl = computed(() =>
-  pickArtworkUrl(work.value?.artworks ?? [], 'poster', currentUser.value?.scrapeLanguage),
-)
+const posterUrl = computed(() => {
+  const raw = work.value?.posterUrl ?? null
+  return displayImageUrl(raw, 'poster') ?? raw
+})
 
 const logoFailed = ref(false)
 const logoUrl = computed(() => {
@@ -137,8 +137,8 @@ watch(logoUrl, () => {
 })
 
 const backdropUrl = computed(() => {
-  const raw = pickArtworkUrl(work.value?.artworks ?? [], 'backdrop', currentUser.value?.scrapeLanguage)
-  return displayImageUrl(raw, 'backdrop') ?? null
+  const raw = work.value?.backdropUrl ?? null
+  return displayImageUrl(raw, 'backdrop') ?? raw
 })
 
 const tintSource = computed(() => backdropUrl.value ?? posterUrl.value)
@@ -184,8 +184,8 @@ const facts = computed(() => {
   push(t('work.showType'), localizeMessage(w.showType))
   push(t('work.inProduction'), formatBool(w.inProduction))
   push(t('work.adult'), formatBool(w.adult))
-  push(t('work.seasonCountLabel'), w.numberOfSeasons != null ? String(w.numberOfSeasons) : null)
-  push(t('work.episodeCountLabel'), w.numberOfEpisodes != null ? String(w.numberOfEpisodes) : null)
+  push(t('work.seasonCount'), w.numberOfSeasons != null ? String(w.numberOfSeasons) : null)
+  push(t('work.episodeCount'), w.numberOfEpisodes != null ? String(w.numberOfEpisodes) : null)
   push(t('wall.popularity'), w.popularity != null ? Number(w.popularity).toFixed(3) : null)
   push(t('work.budget'), formatMoney(w.budget))
   push(t('work.revenue'), formatMoney(w.revenue))
@@ -286,9 +286,9 @@ const artworksByKind = computed(() => {
 })
 
 const companyRoleLabel = computed(() => ({
-  production: t('work.company.production'),
-  network: t('work.company.network'),
-  distributor: t('work.company.distributor'),
+  production: t('work.roleProduction'),
+  network: t('work.roleNetwork'),
+  distributor: t('work.roleDistributor'),
 }))
 
 function isCast(credit: CreditView) {
@@ -315,8 +315,8 @@ function artworkKindLabel(kind: string) {
     backdrop: t('common.backdrop'),
     still: t('common.still'),
     logo: 'Logo',
-    collection_poster: t('work.artwork.collectionPoster'),
-    collection_backdrop: t('work.artwork.collectionBackdrop'),
+    collection_poster: t('work.collectionPoster'),
+    collection_backdrop: t('work.collectionBackdrop'),
   }
   return map[kind] ?? kind
 }
@@ -330,13 +330,13 @@ function videoUrl(site: string | null, key: string | null) {
 }
 
 function ratingKind(provider: string) {
-  if (provider === 'rottentomatoes') return t('work.critics')
+  if (provider === 'rottentomatoes') return t('work.critic')
   if (provider === 'rt_audience') return t('common.audience')
   return ''
 }
 
 function ratingHint(provider: string) {
-  if (provider === 'rottentomatoes') return t('work.rtCritics')
+  if (provider === 'rottentomatoes') return t('work.rtCritic')
   if (provider === 'rt_audience') return t('work.rtAudience')
   return ''
 }
@@ -449,18 +449,18 @@ function personImage(person: PersonView) {
   )
 }
 
-function seasonPoster(artworks: { kind: string; remoteUrl: string; locale?: string | null }[]) {
-  const locale = currentUser.value?.scrapeLanguage
+function seasonPoster(season: { posterUrl?: string | null; artworks: { kind: string; remoteUrl: string }[] }) {
   return (
-    pickArtworkUrl(artworks, 'poster', locale) ??
-    pickArtworkUrl(artworks, 'still', locale) ??
-    artworks[0]?.remoteUrl ??
+    season.posterUrl ??
+    season.artworks.find((a) => a.kind === 'poster')?.remoteUrl ??
+    season.artworks.find((a) => a.kind === 'still')?.remoteUrl ??
+    season.artworks[0]?.remoteUrl ??
     null
   )
 }
 
 function seasonHeading(season: { seasonNumber: number; name: string | null }) {
-  const base = t('work.seasonN', { n: season.seasonNumber })
+  const base = t('common.seasonN', { n: season.seasonNumber })
   const name = season.name?.trim()
   const generic =
     !name ||
@@ -623,8 +623,8 @@ onUnmounted(() => {
 })
 
 function countryKindLabel(kind: string) {
-  if (kind === 'production') return t('work.production')
-  if (kind === 'origin') return t('work.origin')
+  if (kind === 'production') return t('common.production')
+  if (kind === 'origin') return t('common.origin')
   return kind
 }
 
@@ -635,7 +635,7 @@ function languageLabel(code: string | null | undefined) {
     (item) => item.code.trim().toLowerCase() === raw.toLowerCase() && item.name?.trim(),
   )
   const name = match?.name?.trim()
-  if (name && name.toLowerCase() !== raw.toLowerCase()) return t('work.languageWithCode', { name, code: raw })
+  if (name && name.toLowerCase() !== raw.toLowerCase()) return t('common.nameCode', { name, code: raw })
   return raw
 }
 
@@ -731,7 +731,7 @@ function queryParam(name: string): string {
 
 async function load(id: number) {
   if (!Number.isFinite(id)) {
-    error.value = t('error.invalidWorkId')
+    error.value = t('work.invalidId')
     loading.value = false
     return
   }
@@ -767,7 +767,7 @@ async function loadByExternal() {
   const externalId = queryParam('externalId')
   const kind = queryParam('kind')
   if (!externalId || !kind) {
-    error.value = t('error.invalidWorkParams')
+    error.value = t('work.invalidParams')
     loading.value = false
     return
   }
@@ -838,7 +838,7 @@ async function toggleWanted() {
     if (work.value?.id === current.id) wanted.value = row.wanted
     noteWatchlist()
   } catch (e) {
-    actionError.value = e instanceof Error ? localizeMessage(e.message) : t('error.watchlistFailed')
+    actionError.value = e instanceof Error ? localizeMessage(e.message) : t('work.watchlistFailed')
   } finally {
     wanting.value = false
   }
@@ -913,7 +913,7 @@ async function openSeries() {
     }
     fileChoices.value = files
   } catch (e) {
-    actionError.value = e instanceof Error ? localizeMessage(e.message) : t('error.playFailed')
+    actionError.value = e instanceof Error ? localizeMessage(e.message) : t('work.playFailed')
   } finally {
     openingPlay.value = false
   }
@@ -938,7 +938,7 @@ async function refreshMetadata() {
     work.value = await refreshWork(current.id)
     await loadCollection(work.value.collectionExternalId)
   } catch (e) {
-    actionError.value = e instanceof Error ? localizeMessage(e.message) : t('error.refreshMetadataFailed')
+    actionError.value = e instanceof Error ? localizeMessage(e.message) : t('work.refreshMetaFailed')
   } finally {
     refreshing.value = false
   }
@@ -1048,7 +1048,7 @@ async function reloadWork(id: number) {
     await loadCollection(detail.collectionExternalId)
     showUpdateNotice()
   } catch (e) {
-    actionError.value = e instanceof Error ? localizeMessage(e.message) : t('error.detailRefreshFailed')
+    actionError.value = e instanceof Error ? localizeMessage(e.message) : t('work.refreshDetailFailed')
   }
 }
 
@@ -1119,7 +1119,7 @@ onUnmounted(() => {
       <div class="hero-inner">
         <button class="back" type="button" @click="goBack">{{ t('work.backToWall') }}</button>
         <p v-if="actionError" class="state error toolbar-error">{{ actionError }}</p>
-        <p v-if="updateNotice" class="update-notice" role="status">{{ t('work.dataUpdated') }}</p>
+        <p v-if="updateNotice" class="update-notice" role="status">{{ t('common.dataUpdated') }}</p>
 
         <div class="hero-body">
           <PosterMedia class="hero-poster" :src="posterUrl" :alt="title" loading="eager" />
@@ -1165,8 +1165,8 @@ onUnmounted(() => {
               </component>
               <span v-if="work.runtimeMinutes">{{ t('common.minutes', { n: work.runtimeMinutes }) }}</span>
               <span v-if="work.status">{{ localizeMessage(work.status) }}</span>
-              <span v-if="work.numberOfSeasons">{{ t('work.seasonCount', { n: work.numberOfSeasons }) }}</span>
-              <span v-if="work.numberOfEpisodes">{{ t('work.episodeCount', { n: work.numberOfEpisodes }) }}</span>
+              <span v-if="work.numberOfSeasons">{{ t('work.seasonCountShort', { n: work.numberOfSeasons }) }}</span>
+              <span v-if="work.numberOfEpisodes">{{ t('work.episodeCountShort', { n: work.numberOfEpisodes }) }}</span>
               <button
                 v-if="work.collectionExternalId && work.collectionName"
                 type="button"
@@ -1182,7 +1182,7 @@ onUnmounted(() => {
                 {{ resumeTargetId ? t('wall.continueWatching') : t('common.play') }}
               </button>
               <button v-if="seriesPlayable" type="button" class="play-primary" :disabled="openingPlay" @click="openSeries">
-                {{ openingPlay ? t('work.opening') : seriesProgress ? t('wall.continueWatching') : t('common.play') }}
+                {{ openingPlay ? t('common.opening') : seriesProgress ? t('wall.continueWatching') : t('common.play') }}
               </button>
               <div class="icon-actions">
               <template v-if="moviePlayable || seriesPlayable || libraryFiles.length">
@@ -1342,8 +1342,8 @@ onUnmounted(() => {
           >
             <div class="season-card-poster">
               <PosterMedia
-                :src="seasonPoster(season.artworks)"
-                :alt="t('work.seasonPosterAlt', { name: seasonHeading(season) })"
+                :src="seasonPoster(season)"
+                :alt="t('work.posterOf', { name: seasonHeading(season) })"
               />
             </div>
             <div class="season-card-meta">
@@ -1376,7 +1376,7 @@ onUnmounted(() => {
 
       <section v-if="contentRatingCards.length" class="block">
         <div class="rating-head">
-          <h2>{{ t('work.contentRatings', { n: contentRatingCards.length }) }}</h2>
+          <h2>{{ t('work.ratingsHeading', { n: contentRatingCards.length }) }}</h2>
           <div v-if="ratingShowArrows" class="rating-arrows">
             <button type="button" class="rating-arrow" :aria-label="t('common.swipeLeft')" :disabled="!ratingCanLeft" @click="scrollRatings(-1)">‹</button>
             <button type="button" class="rating-arrow" :aria-label="t('common.swipeRight')" :disabled="!ratingCanRight" @click="scrollRatings(1)">›</button>
@@ -1399,7 +1399,7 @@ onUnmounted(() => {
           </div>
           <button v-if="ratingHasMore" type="button" class="rating-all" @click="ratingsOpen = true">
             <strong>{{ t('common.all') }}</strong>
-            <small>{{ t('work.countItems', { n: contentRatingCards.length }) }}</small>
+            <small>{{ t('work.ratingCount', { n: contentRatingCards.length }) }}</small>
           </button>
         </div>
         </div>
@@ -1410,7 +1410,7 @@ onUnmounted(() => {
               <header class="rating-modal-head">
                 <div>
                   <h3>{{ t('work.contentRating') }}</h3>
-                  <p>{{ t('work.countItems', { n: contentRatingCards.length }) }}</p>
+                  <p>{{ t('work.ratingCount', { n: contentRatingCards.length }) }}</p>
                 </div>
                 <button type="button" class="rating-modal-close" :aria-label="t('common.close')" @click="ratingsOpen = false">×</button>
               </header>
@@ -1470,7 +1470,7 @@ onUnmounted(() => {
               </small>
               <strong>
                 {{ formatRating(r) }}
-                <template v-if="r.votes != null">{{ t('work.votesParen', { n: r.votes.toLocaleString(locale) }) }}</template>
+                <template v-if="r.votes != null">{{ t('common.votesParen', { n: r.votes.toLocaleString(locale) }) }}</template>
               </strong>
             </span>
           </component>
@@ -1516,7 +1516,7 @@ onUnmounted(() => {
       </section>
 
       <section v-if="work.spokenLanguages.length" class="block">
-        <h2>{{ t('work.spokenLanguages') }}</h2>
+        <h2>{{ t('work.spoken') }}</h2>
         <div class="chip-rail">
           <div v-for="lang in work.spokenLanguages" :key="lang.code" class="meta-chip">
             <strong>{{ lang.name || lang.code }}</strong>

@@ -74,7 +74,7 @@ String formatRuntimeMs(int ms) {
   final total = (ms / 1000).round();
   final hours = total ~/ 3600;
   final minutes = (total % 3600) ~/ 60;
-  if (hours > 0) return folioTranslate('common.hoursMinutes', {'h': hours, 'm': minutes});
+  if (hours > 0) return folioTranslate('common.hoursMinutes', {'n': hours, 'm': minutes});
   if (minutes > 0) return folioTranslate('common.minutesOnly', {'m': minutes});
   return folioTranslate('common.secondsOnly', {'s': total});
 }

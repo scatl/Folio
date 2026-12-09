@@ -16,9 +16,7 @@ import WorkDetailSkeleton from '../components/WorkDetailSkeleton.vue'
 import VideoInfoDialog from '../components/VideoInfoDialog.vue'
 import PlaylistPickerDialog from '../components/PlaylistPickerDialog.vue'
 import { useArtworkTint } from '../lib/artworkColor'
-import { currentUser } from '../auth/session'
 import { displayImageUrl } from '../lib/imageSource'
-import { pickArtworkUrl } from '../lib/scrapeLanguage'
 import { localizeMessage } from '../i18n'
 
 const { t } = useI18n()
@@ -37,14 +35,8 @@ const moreWrap = ref<HTMLElement | null>(null)
 const episode = computed(() => detail.value?.episode ?? null)
 
 const stillUrl = computed(() => {
-  const arts = episode.value?.artworks ?? []
-  const locale = currentUser.value?.scrapeLanguage
-  const raw =
-    pickArtworkUrl(arts, 'still', locale) ??
-    pickArtworkUrl(arts, 'poster', locale) ??
-    arts[0]?.remoteUrl ??
-    null
-  return displayImageUrl(raw, 'still') ?? null
+  const raw = episode.value?.stillUrl ?? null
+  return displayImageUrl(raw, 'still') ?? raw
 })
 
 const { pageStyle } = useArtworkTint(stillUrl)
@@ -52,13 +44,13 @@ const { pageStyle } = useArtworkTint(stillUrl)
 const episodeTitle = computed(() => {
   if (!episode.value) return ''
   const name = episode.value.title?.trim()
-  if (!name) return t('player.episodeN', { n: episode.value.episodeNumber })
+  if (!name) return t('common.episodeN', { n: episode.value.episodeNumber })
   return `${episode.value.episodeNumber}. ${name}`
 })
 
 const seasonLabel = computed(() => {
   if (!detail.value) return ''
-  const base = t('work.seasonN', { n: detail.value.seasonNumber })
+  const base = t('common.seasonN', { n: detail.value.seasonNumber })
   const name = detail.value.seasonName?.trim()
   const generic =
     !name ||
@@ -96,17 +88,17 @@ const facts = computed(() => {
     { label: t('common.seriesKind'), value: current.workTitle },
     { label: t('common.season'), value: seasonLabel.value },
   ]
-  if (ep.airDate) rows.push({ label: t('episode.aired'), value: ep.airDate })
+  if (ep.airDate) rows.push({ label: t('work.aired'), value: ep.airDate })
   if (ep.runtimeMinutes != null) rows.push({ label: t('common.runtime'), value: t('common.minutes', { n: ep.runtimeMinutes }) })
   if (ep.voteAverage != null) {
     const score = Number(ep.voteAverage).toFixed(1)
     rows.push({
       label: t('common.rating'),
-      value: ep.voteCount != null ? t('episode.scoreWithVotes', { score, count: ep.voteCount }) : score,
+      value: ep.voteCount != null ? `${score}${t('common.votesParen', { n: ep.voteCount })}` : score,
     })
   }
-  if (ep.absoluteNumber != null) rows.push({ label: t('episode.absolute'), value: String(ep.absoluteNumber) })
-  if (current.productionCode) rows.push({ label: t('episode.productionCode'), value: current.productionCode })
+  if (ep.absoluteNumber != null) rows.push({ label: t('work.absoluteEpisodeLabel'), value: String(ep.absoluteNumber) })
+  if (current.productionCode) rows.push({ label: t('work.productionCode'), value: current.productionCode })
   return rows
 })
 
@@ -129,7 +121,7 @@ const castItems = computed<PersonItem[]>(() =>
     .map((c) => ({
       key: `cast-${c.externalId}-${c.order}-${c.character}`,
       name: c.name,
-      subtitle: c.character || (c.job === 'guest_star' ? t('episode.guest') : '—'),
+      subtitle: c.character || (c.job === 'guest_star' ? t('common.guest') : '—'),
       imageUrl: c.profileUrl,
       provider: c.provider,
       externalId: c.externalId,
@@ -221,7 +213,7 @@ function externalUrl(provider: string, id: string) {
 
 async function load(workId: number, seasonNumber: number, episodeNumber: number) {
   if (!Number.isFinite(workId) || !Number.isFinite(seasonNumber) || !Number.isFinite(episodeNumber)) {
-    error.value = t('error.invalidEpisodeParams')
+    error.value = t('work.invalidEpisode')
     loading.value = false
     return
   }
@@ -235,7 +227,7 @@ async function load(workId: number, seasonNumber: number, episodeNumber: number)
     detail.value = await getEpisode(workId, seasonNumber, episodeNumber)
     void loadResume(detail.value)
   } catch (e) {
-    error.value = e instanceof Error ? localizeMessage(e.message) : t('error.episodeLoadFailed')
+    error.value = e instanceof Error ? localizeMessage(e.message) : t('work.episodeLoadFailed')
   } finally {
     loading.value = false
   }
@@ -344,7 +336,7 @@ onUnmounted(() => document.removeEventListener('pointerdown', onDocPointerDown))
       <div class="hero-shade" />
       <div class="hero-inner">
         <div class="hero-toolbar">
-          <button class="back" type="button" @click="goBack">{{ t('episode.backTo', { title: `${detail.workTitle} ${seasonLabel}` }) }}</button>
+          <button class="back" type="button" @click="goBack">{{ t('common.backTo', { name: `${detail.workTitle} ${seasonLabel}` }) }}</button>
         </div>
 
         <div class="hero-body">
@@ -393,7 +385,7 @@ onUnmounted(() => document.removeEventListener('pointerdown', onDocPointerDown))
       <section class="block">
         <h2>{{ t('work.overview') }}</h2>
         <p v-if="episode.overview" class="overview">{{ episode.overview }}</p>
-        <p v-else class="empty">{{ t('episode.noOverview') }}</p>
+        <p v-else class="empty">{{ t('work.noOverview') }}</p>
       </section>
 
       <section v-if="facts.length" class="block">
@@ -457,7 +449,7 @@ onUnmounted(() => document.removeEventListener('pointerdown', onDocPointerDown))
         />
       </section>
 
-      <PeopleRail :title="t('episode.castGuests')" :items="castItems" />
+      <PeopleRail :title="t('work.castGuests')" :items="castItems" />
       <PeopleRail :title="t('common.crew')" :items="crewItems" />
     </div>
   </div>

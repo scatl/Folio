@@ -295,6 +295,7 @@ data class EpisodeView(
     val voteCount: Int?,
     val artworks: List<ArtworkView>,
     val files: List<ReviewFileRow> = emptyList(),
+    val stillUrl: String? = null,
 )
 data class SeasonView(
     val id: Long,
@@ -306,6 +307,7 @@ data class SeasonView(
     val overview: String?,
     val artworks: List<ArtworkView>,
     val episodes: List<EpisodeView>,
+    val posterUrl: String? = null,
 )
 
 data class SeasonDetailView(
@@ -380,6 +382,8 @@ data class WorkView(
     val externalIds: List<ExternalIdView>,
     val ratings: List<RatingView>,
     val artworks: List<ArtworkView>,
+    val posterUrl: String? = null,
+    val backdropUrl: String? = null,
     val credits: List<CreditView>,
     val people: List<PersonView>,
     val genres: List<NameView>,

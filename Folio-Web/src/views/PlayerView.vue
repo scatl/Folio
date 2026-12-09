@@ -149,8 +149,8 @@ const chromeOn = computed(() => controlsVisible.value || pageError.value || medi
 const sheetTitle = computed(() => {
   if (sheet.value === 'subtitle') return t('player.subtitles')
   if (sheet.value === 'rate') return t('player.speed')
-  if (sheet.value === 'version') return t('player.version')
-  if (sheet.value === 'skip') return t('player.skipIntroOutro')
+  if (sheet.value === 'version') return t('common.version')
+  if (sheet.value === 'skip') return t('player.skipTitle')
   if (sheet.value === 'catalog') return showPlaylist.value ? t('playlist.title') : t('player.episodes')
   return 'INFO'
 })
@@ -273,7 +273,7 @@ async function openFile() {
   const raw = route.params.fileId
   const fileId = Number(Array.isArray(raw) ? raw[0] : raw)
   if (!Number.isInteger(fileId) || fileId <= 0) {
-    pageError.value = t('error.invalidFile')
+    pageError.value = t('player.invalidFile')
     buffering.value = false
     contentUrl.value = ''
     return
@@ -310,7 +310,7 @@ async function openFile() {
     void loadSubtitleList(fileId, file.fileName, generation)
   } catch (error) {
     if (generation !== loadGeneration) return
-    pageError.value = error instanceof Error ? localizeMessage(error.message) : t('error.cannotOpenFile')
+    pageError.value = error instanceof Error ? localizeMessage(error.message) : t('player.cannotOpen')
     opening.value = false
     buffering.value = false
   }
@@ -362,7 +362,7 @@ function seriesChromeTitle(
   const work = workTitle.trim()
   const base = work
     ? t('player.seasonEpisode', { work, season: seasonNumber, episode: episodeNumber })
-    : t('player.seasonEpisodeBare', { season: seasonNumber, episode: episodeNumber })
+    : t('common.seasonEpisode', { season: seasonNumber, episode: episodeNumber })
   const name = episodeTitle?.trim()
   return name ? `${base} ${name}` : base
 }
@@ -473,8 +473,8 @@ function mediaInfoRows(file: ReviewFileRow | null) {
     if (text) rows.push({ label, value: text })
   }
   push(t('common.file'), file.fileName)
-  push(t('player.container'), containerLabel(file))
-  push(t('player.size'), formatBytes(file.fileSize))
+  push(t('common.container'), containerLabel(file))
+  push(t('common.fileSize'), formatBytes(file.fileSize))
   const picture = [
     codecLabel(file.videoCodec),
     file.videoWidth && file.videoHeight ? `${file.videoWidth}×${file.videoHeight}` : '',
@@ -494,10 +494,10 @@ function mediaInfoRows(file: ReviewFileRow | null) {
     .filter(Boolean)
     .join(' / ')
   push(t('player.embeddedSubs'), subs)
-  if (activeSubtitle.value) push(t('player.externalSubs'), activeSubtitle.value)
+  if (activeSubtitle.value) push(t('common.externalSubs'), activeSubtitle.value)
   if (activeEmbedded.value != null) {
     const selected = embeddedSubtitles.value.find((track) => track.index === activeEmbedded.value)
-    if (selected) push(t('player.currentSub'), embeddedLabel(selected))
+    if (selected) push(t('common.currentSub'), embeddedLabel(selected))
   }
   push(t('player.speed'), playbackRate.value === 1 ? '' : rateLabel(playbackRate.value))
   return rows
@@ -510,12 +510,12 @@ function withCurrent(file: FileView, siblings: ReviewFileRow[]) {
 
 function episodeTitleHeading(episodeNumber: number, episodeTitle: string | null) {
   const name = episodeTitle?.trim()
-  if (!name) return t('player.episodeN', { n: episodeNumber })
+  if (!name) return t('common.episodeN', { n: episodeNumber })
   return `${episodeNumber}. ${name}`
 }
 
 function seasonHeading(seasonNumber: number, seasonName: string | null) {
-  const base = t('work.seasonN', { n: seasonNumber })
+  const base = t('common.seasonN', { n: seasonNumber })
   const name = seasonName?.trim()
   const generic =
     !name ||
@@ -672,14 +672,14 @@ async function mountSubtitle(generation: number) {
 }
 
 function embeddedReadingText() {
-  return t('player.readingEmbedded')
+  return t('common.readingEmbedded')
 }
 const imageSubtitleCodecs = new Set(['hdmv_pgs_subtitle', 'dvd_subtitle', 'dvb_subtitle', 'xsub'])
 
 const emptySubtitleHint = computed(() => {
   const tracks = currentFile.value?.subtitleTracks ?? []
   const onlyImages = tracks.length > 0 && tracks.every((track) => imageSubtitleCodecs.has((track.codec ?? '').toLowerCase()))
-  return onlyImages ? t('player.imageSubsOnly') : t('player.noSubtitles')
+  return onlyImages ? t('common.imageSubsOnly') : t('common.noSubs')
 })
 
 function skipModeText(mode: SkipMode) {
@@ -690,7 +690,7 @@ function skipModeText(mode: SkipMode) {
 
 function skipOfferText(action: { key: string; label: string }) {
   if (action.key.startsWith('\u8df3\u8fc7\u7247\u5934')) return t('player.skipIntro')
-  if (action.key.startsWith('\u8df3\u8fc7\u7247\u5c3e')) return t('player.skipOutro')
+  if (action.key.startsWith('\u8df3\u8fc7\u7247\u5c3e')) return t('player.skipCredits')
   return action.label
 }
 
@@ -1002,7 +1002,7 @@ async function playAdjacentPlaylist(delta: number) {
   }
   const index = playlistCursor()
   if (index < 0) {
-    showToast(t('player.playlistPositionMissing'))
+    showToast(t('player.notInPlaylist'))
     return
   }
   const next = playlistQueue.value[index + delta]
@@ -1037,13 +1037,13 @@ async function playCatalogMovie(mate: WorkCard) {
     const work = await getWork(mate.id)
     const file = work.libraryFiles[0]
     if (!file) {
-      showToast(t('error.noPlayableFiles'))
+      showToast(t('player.noPlayableFile'))
       return
     }
     sheet.value = null
     await replacePlay(file.id)
   } catch (error) {
-    showToast(error instanceof Error ? localizeMessage(error.message) : t('error.openFailed'))
+    showToast(error instanceof Error ? localizeMessage(error.message) : t('player.openFailed'))
   }
 }
 
@@ -1079,7 +1079,7 @@ async function playAdjacent(delta: number) {
     const mates = catalogMates.value
     const idx = mates.findIndex((mate) => mate.id === current.workId)
     if (idx < 0) {
-      showToast(t('player.collectionPositionMissing'))
+      showToast(t('player.notInCollection'))
       return
     }
     let cursor = idx + delta
@@ -1114,7 +1114,7 @@ async function playAdjacent(delta: number) {
     (item) => item.seasonNumber === current.seasonNumber && item.episode.episodeNumber === current.episodeNumber,
   )
   if (idx < 0) {
-    showToast(t('player.episodePositionMissing'))
+    showToast(t('player.notInEpisodes'))
     return
   }
   const next = queue[idx + delta]
@@ -1558,9 +1558,9 @@ onBeforeUnmount(() => {
     </div>
     <div v-else-if="mediaFailed" class="stage-message">
       <p v-if="mediaDetail" class="stage-title">{{ mediaDetail }}</p>
-      <p>{{ t('player.unsupported') }}</p>
+      <p>{{ t('common.cannotPlay') }}</p>
     </div>
-    <div v-else-if="buffering && !opening" class="spinner" role="status" :aria-label="t('player.buffering')" />
+    <div v-else-if="buffering && !opening" class="spinner" role="status" :aria-label="t('common.buffering')" />
 
     <p v-if="toastText" class="toast">{{ toastText }}</p>
 
@@ -1598,15 +1598,15 @@ onBeforeUnmount(() => {
             </button>
             <button type="button" role="menuitem" @click="openSheet('skip')">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6v12l8.5-6L6 6zm10 0h2v12h-2z" /></svg>
-              {{ t('player.skipMenu', { mode: skipModeText(skipMode) }) }}
+              {{ t('player.skipSummary', { mode: skipModeText(skipMode) }) }}
             </button>
             <button v-if="multipleFiles" type="button" role="menuitem" @click="openSheet('version')">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h16v2H4z" /></svg>
-              {{ t('player.version') }}
+              {{ t('common.version') }}
             </button>
             <button type="button" role="menuitem" @click="toggleFullscreen">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z" /></svg>
-              {{ fullscreen ? t('player.exitFullscreen') : t('player.fullscreen') }}
+              {{ fullscreen ? t('common.exitFullscreen') : t('common.fullscreen') }}
             </button>
             <button type="button" role="menuitem" @click="openSheet('info')">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 7h2v2h-2zm0 4h2v6h-2zm1-9C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z" /></svg>
@@ -1646,10 +1646,10 @@ onBeforeUnmount(() => {
           >
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.5 8V4.5L8 9l4.5 4.5V9a5 5 0 1 1-5 5H6a6.5 6.5 0 1 0 6.5-6.5z" /><text x="12" y="15.5" text-anchor="middle" font-size="7" font-weight="700">5</text></svg>
           </button>
-          <button type="button" class="transport-btn" :aria-label="t('player.previous')" @click="playAdjacent(-1)">
+          <button type="button" class="transport-btn" :aria-label="t('player.prev')" @click="playAdjacent(-1)">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z" /></svg>
           </button>
-          <button type="button" class="transport-btn play" :aria-label="paused ? t('common.play') : t('player.pause')" @click="togglePlay">
+          <button type="button" class="transport-btn play" :aria-label="paused ? t('common.play') : t('common.pause')" @click="togglePlay">
             <svg v-if="paused" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
             <svg v-else viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h4v14H6zm8 0h4v14h-4z" /></svg>
           </button>
@@ -1684,7 +1684,7 @@ onBeforeUnmount(() => {
               step="1000"
               :value="shownPosition"
               :disabled="!durationMs"
-              :aria-label="t('player.progress')"
+              :aria-label="t('common.progress')"
               @pointerdown="onScrubPointerDown"
               @pointerup="onScrubPointerUp"
               @pointercancel="onScrubPointerUp"
@@ -1695,7 +1695,7 @@ onBeforeUnmount(() => {
           <button
             type="button"
             class="time time-end"
-            :aria-label="showRemaining ? t('player.remainingToggle') : t('player.durationToggle')"
+            :aria-label="showRemaining ? t('common.showRemaining') : t('common.showTotal')"
             @click="showRemaining = !showRemaining"
           >
             {{ endTimeLabel }}
@@ -1714,7 +1714,7 @@ onBeforeUnmount(() => {
           v-if="sheet === 'catalog' && isSeriesCatalog && !showPlaylist"
           type="button"
           class="icon-btn"
-          :aria-label="catalogGridMode ? t('player.list') : t('player.grid')"
+          :aria-label="catalogGridMode ? t('player.listMode') : t('player.gridMode')"
           @click="catalogGridMode = !catalogGridMode"
         >
           <svg v-if="catalogGridMode" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v2H4V6zm0 5h16v2H4v-2zm0 5h16v2H4v-2z" /></svg>
@@ -1728,7 +1728,7 @@ onBeforeUnmount(() => {
         <button type="button" role="option" :aria-selected="activeSubtitle == null && activeEmbedded == null" @click="chooseSubtitle(null)">{{ t('common.close') }}</button>
         <p v-if="!subtitles.length && !embeddedSubtitles.length" class="sheet-empty">{{ emptySubtitleHint }}</p>
         <template v-if="subtitles.length">
-          <p class="sheet-label">{{ t('player.external') }}</p>
+          <p class="sheet-label">{{ t('common.externalSub') }}</p>
           <button
             v-for="item in subtitles"
             :key="item.name"
@@ -1741,7 +1741,7 @@ onBeforeUnmount(() => {
           </button>
         </template>
         <template v-if="embeddedSubtitles.length">
-          <p class="sheet-label">{{ t('player.embedded') }}</p>
+          <p class="sheet-label">{{ t('common.embeddedSub') }}</p>
           <button
             v-for="track in embeddedSubtitles"
             :key="track.index"
@@ -1891,7 +1891,7 @@ onBeforeUnmount(() => {
             >
               <span class="ep-num">{{ episode.episodeNumber }}</span>
               <span class="ep-copy">
-                <strong>{{ episode.title?.trim() || t('player.episodeN', { n: episode.episodeNumber }) }}</strong>
+                <strong>{{ episode.title?.trim() || t('common.episodeN', { n: episode.episodeNumber }) }}</strong>
                 <small v-if="episode.runtimeMinutes">{{ t('common.minutes', { n: episode.runtimeMinutes }) }}</small>
               </span>
             </button>
@@ -1903,7 +1903,7 @@ onBeforeUnmount(() => {
           <dt>{{ row.label }}</dt>
           <dd>{{ row.value }}</dd>
         </div>
-        <p v-if="!infoRows.length" class="sheet-empty">{{ t('player.noVideoInfo') }}</p>
+        <p v-if="!infoRows.length" class="sheet-empty">{{ t('common.noVideoInfo') }}</p>
       </dl>
       </div>
     </div>

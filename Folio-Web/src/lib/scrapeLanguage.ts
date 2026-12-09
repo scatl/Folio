@@ -31,14 +31,8 @@ export function localizedTitle(
 export function pickArtworkUrl(
   artworks: { kind: string; remoteUrl: string; locale?: string | null }[],
   kind: string,
-  scrapeLanguage: string | null | undefined,
+  _scrapeLanguage?: string | null,
 ): string | null {
-  const code = artworkCode(scrapeLanguage)
   const ofKind = artworks.filter((item) => item.kind === kind && item.remoteUrl)
-  return (
-    ofKind.find((item) => code && item.locale?.toLowerCase() === code)?.remoteUrl ??
-    ofKind.find((item) => !item.locale)?.remoteUrl ??
-    ofKind[0]?.remoteUrl ??
-    null
-  )
+  return ofKind[0]?.remoteUrl ?? null
 }
