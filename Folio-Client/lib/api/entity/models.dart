@@ -1325,26 +1325,25 @@ class SeasonCard {
   }
 
   factory SeasonCard.fromJson(Map<String, dynamic> json) {
-    final arts = _maps(json['artworks']);
-    final code = artworkLanguageCode(activeScrapeLanguage);
-    String? matched;
-    String? blankPoster;
-    String? anyPoster;
-    String? still;
-    String? any;
-    for (final art in arts) {
-      final url = art['remoteUrl']?.toString();
-      if (url == null || url.isEmpty) continue;
-      final kind = art['kind']?.toString();
-      final locale = art['locale']?.toString();
-      any ??= url;
-      if (kind == 'still' && still == null) still = url;
-      if (kind != 'poster') continue;
-      anyPoster ??= url;
-      if (code != null && locale?.toLowerCase() == code && matched == null) matched = url;
-      if ((locale == null || locale.isEmpty) && blankPoster == null) blankPoster = url;
+    final direct = json['posterUrl']?.toString()?.trim();
+    String? poster = (direct != null && direct.isNotEmpty) ? direct : null;
+    if (poster == null) {
+      final arts = _maps(json['artworks']);
+      String? still;
+      String? any;
+      for (final art in arts) {
+        final url = art['remoteUrl']?.toString();
+        if (url == null || url.isEmpty) continue;
+        final kind = art['kind']?.toString();
+        any ??= url;
+        if (kind == 'poster') {
+          poster = url;
+          break;
+        }
+        if (kind == 'still' && still == null) still = url;
+      }
+      poster ??= still ?? any;
     }
-    final poster = matched ?? blankPoster ?? anyPoster ?? still ?? any;
     return SeasonCard(
       seasonNumber: asInt(json['seasonNumber']),
       name: json['name']?.toString(),
@@ -2121,20 +2120,18 @@ class WorkDetail {
 
   factory WorkDetail.fromJson(Map<String, dynamic> json) {
     final arts = _maps(json['artworks']);
-    String? pickArt(String kind) {
-      final code = artworkLanguageCode(activeScrapeLanguage);
-      String? blank;
-      String? any;
+    String? firstArt(String kind) {
       for (final art in arts) {
         if (art['kind'] != kind) continue;
-        final url = art['remoteUrl']?.toString();
-        if (url == null || url.isEmpty) continue;
-        final locale = art['locale']?.toString();
-        if (code != null && locale?.toLowerCase() == code) return url;
-        if ((locale == null || locale.isEmpty) && blank == null) blank = url;
-        any ??= url;
+        final url = art['remoteUrl']?.toString()?.trim();
+        if (url != null && url.isNotEmpty) return url;
       }
-      return blank ?? any;
+      return null;
+    }
+    String? fieldOrFirst(String key, String kind) {
+      final direct = json[key]?.toString()?.trim();
+      if (direct != null && direct.isNotEmpty) return direct;
+      return firstArt(kind);
     }
 
     return WorkDetail(
@@ -2174,8 +2171,8 @@ class WorkDetail {
       videos: _maps(json['videos']).map(WorkVideo.fromJson).toList(),
       seasons: _maps(json['seasons']).map(SeasonCard.fromJson).toList(),
       files: _maps(json['libraryFiles']).map(LibraryFileBrief.fromJson).toList(),
-      posterUrl: pickArt('poster'),
-      backdropUrl: pickArt('backdrop'),
+      posterUrl: fieldOrFirst('posterUrl', 'poster'),
+      backdropUrl: fieldOrFirst('backdropUrl', 'backdrop'),
       contentRatings: _maps(json['contentRatings'])
           .map(ContentRating.fromJson)
           .where((item) => item.countryCode.isNotEmpty && item.rating.isNotEmpty)
@@ -2230,21 +2227,18 @@ class EpisodeRow {
 
   factory EpisodeRow.fromJson(Map<String, dynamic> json) {
     final arts = _maps(json['artworks']).map(WorkArtwork.fromJson).where((item) => item.remoteUrl.isNotEmpty).toList();
-    String? pick(String kind) {
-      final code = artworkLanguageCode(activeScrapeLanguage);
-      String? blank;
-      String? any;
+    final direct = json['stillUrl']?.toString()?.trim();
+    String? still = (direct != null && direct.isNotEmpty) ? direct : null;
+    if (still == null) {
       for (final art in arts) {
-        if (art.kind != kind) continue;
-        final locale = art.locale;
-        if (code != null && locale?.toLowerCase() == code) return art.remoteUrl;
-        if ((locale == null || locale.isEmpty) && blank == null) blank = art.remoteUrl;
-        any ??= art.remoteUrl;
+        if (art.kind == 'still') {
+          still = art.remoteUrl;
+          break;
+        }
       }
-      return blank ?? any;
+      still ??= arts.where((art) => art.kind == 'poster').map((art) => art.remoteUrl).firstOrNull;
+      still ??= arts.isEmpty ? null : arts.first.remoteUrl;
     }
-
-    final still = pick('still') ?? pick('poster') ?? (arts.isEmpty ? null : arts.first.remoteUrl);
     return EpisodeRow(
       id: asInt(json['id']),
       number: asInt(json['episodeNumber']),
@@ -2396,7 +2390,7 @@ class SeasonDetail {
     final rest = minutes % 60;
     if (hours <= 0) return folioTranslate('common.minutesOnly', {'m': rest});
     if (rest == 0) return folioTranslate('common.hoursOnly', {'h': hours});
-    return folioTranslate('common.hoursMinutes', {'h': hours, 'm': rest});
+    return folioTranslate('common.hoursMinutes', {'n': hours, 'm': rest});
   }
 
   String? get averageScore {

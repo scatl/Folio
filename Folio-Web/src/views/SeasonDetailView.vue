@@ -11,9 +11,7 @@ import type { PersonItem } from '../components/PeopleRail.vue'
 import PosterMedia from '../components/PosterMedia.vue'
 import WorkDetailSkeleton from '../components/WorkDetailSkeleton.vue'
 import { useArtworkTint } from '../lib/artworkColor'
-import { currentUser } from '../auth/session'
 import { displayImageUrl } from '../lib/imageSource'
-import { pickArtworkUrl } from '../lib/scrapeLanguage'
 import { localizeMessage } from '../i18n'
 
 const { t, locale } = useI18n()
@@ -29,19 +27,13 @@ const fileChoices = ref<ReviewFileRow[] | null>(null)
 const season = computed(() => detail.value?.season ?? null)
 
 const posterUrl = computed(() => {
-  const arts = season.value?.artworks ?? []
-  const locale = currentUser.value?.scrapeLanguage
-  return (
-    pickArtworkUrl(arts, 'poster', locale) ??
-    pickArtworkUrl(arts, 'still', locale) ??
-    arts[0]?.remoteUrl ??
-    null
-  )
+  const raw = season.value?.posterUrl ?? null
+  return displayImageUrl(raw, 'poster') ?? raw
 })
 
 const backdropUrl = computed(() => {
   const episodes = season.value?.episodes ?? []
-  const still = episodes.map((episode) => stillOfEpisode(episode.artworks)).find((url) => url)
+  const still = episodes.map((episode) => episode.stillUrl ?? stillOfEpisode(episode.artworks)).find((url) => url)
   if (still) return displayImageUrl(still, 'still') ?? still
   return displayImageUrl(posterUrl.value, 'poster') ?? posterUrl.value
 })
@@ -50,7 +42,7 @@ const { pageStyle } = useArtworkTint(backdropUrl)
 
 const seasonTitle = computed(() => {
   if (!season.value) return ''
-  const base = t('work.seasonN', { n: season.value.seasonNumber })
+  const base = t('common.seasonN', { n: season.value.seasonNumber })
   const name = season.value.name?.trim()
   const generic =
     !name ||
@@ -79,9 +71,9 @@ const totalRuntime = computed(() => {
   if (minutes <= 0) return null
   const hours = Math.floor(minutes / 60)
   const rest = minutes % 60
-  if (hours <= 0) return t('season.minutesShort', { n: rest })
-  if (rest === 0) return t('season.hours', { n: hours })
-  return t('season.hoursMinutes', { hours, minutes: rest })
+  if (hours <= 0) return t('common.minutesShort', { n: rest })
+  if (rest === 0) return t('common.hours', { n: hours })
+  return t('common.hoursMinutes', { n: hours, m: rest })
 })
 
 const averageScore = computed(() => {
@@ -105,8 +97,8 @@ function isCast(credit: CreditView) {
 }
 
 function creditSubtitle(credit: CreditView) {
-  const role = isCast(credit) ? credit.character || t('common.cast') : credit.job || credit.department || t('work.production')
-  return credit.episodeCount != null ? t('season.creditEpisodes', { role, n: credit.episodeCount }) : role
+  const role = isCast(credit) ? credit.character || t('common.cast') : credit.job || credit.department || t('common.production')
+  return credit.episodeCount != null ? t('common.roleEpisodes', { role, n: credit.episodeCount }) : role
 }
 
 function toPeople(credits: CreditView[], cast: boolean): PersonItem[] {
@@ -233,7 +225,7 @@ function openEpisode(episodeNumber: number) {
 
 async function load(workId: number, seasonNumber: number) {
   if (!Number.isFinite(workId) || !Number.isFinite(seasonNumber)) {
-    error.value = t('error.invalidSeasonParams')
+    error.value = t('work.invalidSeason')
     loading.value = false
     return
   }
@@ -249,7 +241,7 @@ async function load(workId: number, seasonNumber: number) {
       seasonProgress.value = progress
     }
   } catch (e) {
-    error.value = e instanceof Error ? localizeMessage(e.message) : t('error.seasonLoadFailed')
+    error.value = e instanceof Error ? localizeMessage(e.message) : t('work.seasonLoadFailed')
   } finally {
     loading.value = false
   }
@@ -307,7 +299,7 @@ onMounted(() => {
       >
         <div class="hero-shade" />
         <div class="hero-inner">
-          <button class="back" type="button" @click="goBack">{{ t('season.backTo', { title: detail.workTitle }) }}</button>
+          <button class="back" type="button" @click="goBack">{{ t('common.backTo', { name: detail.workTitle }) }}</button>
 
           <div class="hero-body">
             <div class="hero-poster">
@@ -319,11 +311,11 @@ onMounted(() => {
               <div v-if="totalRuntime || averageScore || season.episodes.length" class="metrics">
                 <div v-if="totalRuntime" class="metric">
                   <strong>{{ totalRuntime }}</strong>
-                  <span>{{ t('season.runtime') }}</span>
+                  <span>{{ t('work.seasonRuntime') }}</span>
                 </div>
                 <div v-if="averageScore" class="metric">
                   <strong>{{ averageScore }}</strong>
-                  <span>{{ t('season.averageRating') }}</span>
+                  <span>{{ t('work.episodeAvgScore') }}</span>
                 </div>
                 <div v-if="season.episodes.length" class="metric">
                   <strong class="metric-local">
@@ -337,12 +329,12 @@ onMounted(() => {
                       </svg>
                     </i>
                   </strong>
-                  <span>{{ t('season.localVsCatalog') }}</span>
+                  <span>{{ t('work.localVsCatalog') }}</span>
                 </div>
               </div>
               <div v-if="seasonPlayable" class="play-actions">
                 <button type="button" class="play-primary" @click="openSeasonPlay">
-                  {{ continuingSeason ? t('wall.continueWatching') : t('season.play') }}
+                  {{ continuingSeason ? t('wall.continueWatching') : t('work.playSeason') }}
                 </button>
               </div>
               <p v-if="playHint" class="play-hint">{{ playHint }}</p>
@@ -354,7 +346,7 @@ onMounted(() => {
 
       <div class="body">
         <section class="block">
-          <h2>{{ t('season.episodesHeading', { n: season.episodes.length }) }}</h2>
+          <h2>{{ t('work.episodesHeading', { n: season.episodes.length }) }}</h2>
           <ul v-if="season.episodes.length" class="episode-list">
             <li
               v-for="ep in season.episodes"
@@ -367,15 +359,15 @@ onMounted(() => {
             >
               <div class="ep-still">
                 <PosterMedia
-                  :src="stillOfEpisode(ep.artworks)"
-                  :alt="ep.title || t('player.episodeN', { n: ep.episodeNumber })"
+                  :src="ep.stillUrl ?? stillOfEpisode(ep.artworks)"
+                  :alt="ep.title || t('common.episodeN', { n: ep.episodeNumber })"
                   size-kind="still"
                 />
                 <span v-if="ep.files?.length" class="ep-badge">{{ t('common.local') }}</span>
               </div>
               <div class="ep-copy">
                 <div class="ep-head">
-                  <strong><span class="ep-no">{{ t('work.episodeIndex', { n: ep.episodeNumber }) }}</span>{{ ep.title || t('common.untitled') }}</strong>
+                  <strong><span class="ep-no">{{ ep.episodeNumber }}、</span>{{ ep.title || t('common.untitled') }}</strong>
                   <span v-if="episodeScore(ep.voteAverage)" class="ep-score">{{ episodeScore(ep.voteAverage) }}</span>
                 </div>
                 <small>
@@ -383,16 +375,16 @@ onMounted(() => {
                   <template v-if="ep.runtimeMinutes">
                     <template v-if="ep.airDate"> · </template>{{ t('common.minutes', { n: ep.runtimeMinutes }) }}
                   </template>
-                  <template v-if="ep.absoluteNumber != null"> · {{ t('season.absolute', { n: ep.absoluteNumber }) }}</template>
+                  <template v-if="ep.absoluteNumber != null"> · {{ t('work.absoluteEpisode', { n: ep.absoluteNumber }) }}</template>
                   <template v-if="ep.voteCount != null && episodeScore(ep.voteAverage)">
-                    · {{ t('work.voteCount', { n: ep.voteCount.toLocaleString(locale) }) }}
+                    · {{ t('work.votes', { n: ep.voteCount.toLocaleString(locale) }) }}
                   </template>
                 </small>
                 <p v-if="ep.overview">{{ ep.overview }}</p>
               </div>
             </li>
           </ul>
-          <p v-else class="empty">{{ t('season.noEpisodes') }}</p>
+          <p v-else class="empty">{{ t('work.seasonEmptyEpisodes') }}</p>
         </section>
 
         <PeopleRail :title="t('common.cast')" :items="castItems" />
@@ -421,7 +413,7 @@ onMounted(() => {
           </ul>
         </section>
 
-        <ArtworkRail v-if="posterArts.length > 1" :title="t('season.posters')" kind="poster" :items="posterArts" />
+        <ArtworkRail v-if="posterArts.length > 1" :title="t('work.seasonPosters', { n: posterArts.length })" kind="poster" :items="posterArts" />
 
         <section v-if="detail.externalIds?.length" class="block">
           <h2>{{ t('work.externalIds') }}</h2>

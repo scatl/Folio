@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { t } from '../i18n'
+import { localizeMessage, t } from '../i18n'
 import { computed, nextTick, onBeforeUnmount, ref, watch, type ComponentPublicInstance } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getPerson, refreshPerson } from '../api/client'
@@ -87,9 +87,9 @@ function mediaTypeLabel(mediaType: string): string {
     case 'stage':
     case 'theatre':
     case 'theater':
-      return t('common.drama')
+      return t('work.theatre')
     default:
-      return mediaType.trim() || t('common.workNoun')
+      return mediaType.trim() || t('work.works')
   }
 }
 
@@ -217,7 +217,7 @@ async function load(provider: string, externalId: string) {
   try {
     detail.value = await getPerson(provider, externalId)
   } catch (e) {
-    error.value = e instanceof Error ? e.message : t('work.personLoadFailed')
+    error.value = e instanceof Error ? localizeMessage(e.message) : t('work.personLoadFailed')
   } finally {
     loading.value = false
     await nextTick()
@@ -235,7 +235,7 @@ async function refresh() {
     await nextTick()
     measureOverview()
   } catch (e) {
-    actionError.value = e instanceof Error ? e.message : t('error.refreshFailed')
+    actionError.value = e instanceof Error ? localizeMessage(e.message) : t('error.refreshFailed')
   } finally {
     refreshing.value = false
   }

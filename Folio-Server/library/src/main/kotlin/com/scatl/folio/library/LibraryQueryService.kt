@@ -2,7 +2,6 @@ package com.scatl.folio.library
 
 import com.scatl.folio.auth.LibraryAccessService
 import com.scatl.folio.settings.FolioSettings
-import com.scatl.folio.settings.ScrapeLanguages
 import com.scatl.folio.util.DisplayLabels
 import com.scatl.folio.util.ProviderLogos
 import com.scatl.folio.util.TmdbImageUrls
@@ -878,6 +877,7 @@ open class LibraryQueryService(
                 CompanyView(it.externalId, it.name, it.originCountry, imageUrl(it.logoUrl, ArtworkKind.logo), link.companyRole)
             }
         }
+        val workArtViews = artworkViews(OwnerType.work, id)
         return WorkView(
             id,
             work.kind.name,
@@ -914,7 +914,9 @@ open class LibraryQueryService(
                         ProviderLogos.url(it.provider),
                     )
                 },
-            artworkViews(OwnerType.work, id),
+            workArtViews,
+            pickArtworkViewUrl(workArtViews, "poster"),
+            pickArtworkViewUrl(workArtViews, "backdrop"),
             creditRows.map { credit ->
                 CreditView(
                     credit.person?.provider?.name ?: "",
@@ -981,12 +983,16 @@ open class LibraryQueryService(
         )
         val seriesTmdbId = tmdbIdsByWork(listOf(workId))[workId]
         val enrich = fetchTmdbSeason(workId, seasonNumber)
+        val seasonArts = mergeEpisodeArtworks(seasonView.artworks, enrich?.posters.orEmpty())
         return SeasonDetailView(
             workId,
             work.kind.name,
             title,
             work.originalTitle,
-            seasonView.copy(artworks = mergeEpisodeArtworks(seasonView.artworks, enrich?.posters.orEmpty())),
+            seasonView.copy(
+                artworks = seasonArts,
+                posterUrl = pickArtworkViewUrl(seasonArts, "poster", "still"),
+            ),
             seriesTmdbId,
             enrich?.credits?.map { creditView(it.credit, it.episodeCount) }.orEmpty(),
             enrich?.externalIds?.map {
@@ -1036,6 +1042,7 @@ open class LibraryQueryService(
                 episode.voteCount,
                 artworks,
                 episodeFiles,
+                pickArtworkViewUrl(artworks, "still", "poster"),
             ),
             enrich?.productionCode,
             enrich?.credits?.map { creditView(it) }.orEmpty(),
@@ -1177,12 +1184,15 @@ open class LibraryQueryService(
         return rows.firstOrNull { it.locale.equals(locale, ignoreCase = true) }
     }
 
-    private fun pickArtwork(arts: List<Artwork>, kind: ArtworkKind): Artwork? {
-        val code = ScrapeLanguages.artworkCode(appSettings.current().tmdbLanguage)
-        val ofKind = arts.filter { it.kind == kind }
-        return ofKind.firstOrNull { code != null && it.locale.equals(code, ignoreCase = true) }
-            ?: ofKind.firstOrNull { it.locale.isNullOrBlank() }
-            ?: ofKind.firstOrNull()
+    private fun pickArtwork(arts: List<Artwork>, kind: ArtworkKind): Artwork? =
+        arts.firstOrNull { it.kind == kind }
+
+    private fun pickArtworkViewUrl(views: List<ArtworkView>, vararg kinds: String): String? {
+        for (kind in kinds) {
+            val hit = views.firstOrNull { it.kind == kind }?.remoteUrl?.takeIf { it.isNotBlank() }
+            if (hit != null) return hit
+        }
+        return null
     }
 
     private fun artworkViews(ownerType: OwnerType, ownerId: Long) =
@@ -1251,6 +1261,7 @@ open class LibraryQueryService(
         } else {
             episodeRows.map { episode ->
                 val episodeId = requireNotNull(episode.id)
+                val episodeArts = artworkViews(OwnerType.episode, episodeId)
                 EpisodeView(
                     episodeId,
                     episode.episodeNumber,
@@ -1261,8 +1272,9 @@ open class LibraryQueryService(
                     episode.runtimeMinutes,
                     episode.voteAverage,
                     episode.voteCount,
-                    artworkViews(OwnerType.episode, episodeId),
+                    episodeArts,
                     filesByEpisode[episodeId].orEmpty(),
+                    pickArtworkViewUrl(episodeArts, "still", "poster"),
                 )
             }
         }
@@ -1285,6 +1297,7 @@ open class LibraryQueryService(
             season.overview,
             seasonArtworkViews,
             episodeViews,
+            pickArtworkViewUrl(seasonArtworkViews, "poster", "still"),
         )
     }
 

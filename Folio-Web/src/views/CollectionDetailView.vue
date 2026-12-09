@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { t } from '../i18n'
+import { localizeMessage, t } from '../i18n'
 import { computed, nextTick, onBeforeUnmount, ref, watch, type ComponentPublicInstance } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getCollection } from '../api/client'
@@ -200,7 +200,7 @@ async function load(id: string) {
   try {
     detail.value = await getCollection(id)
   } catch (e) {
-    error.value = e instanceof Error ? e.message : t('work.collectionDetailFailed')
+    error.value = e instanceof Error ? localizeMessage(e.message) : t('work.collectionDetailFailed')
   } finally {
     loading.value = false
     await nextTick()

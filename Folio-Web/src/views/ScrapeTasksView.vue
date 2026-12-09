@@ -429,7 +429,7 @@ onBeforeUnmount(() => {
               <span>{{ progressText(job) }}</span>
             </span>
             <span v-if="job.mediaLibraryName" class="muted-cell">{{ job.mediaLibraryName }}</span>
-            <span class="muted-cell">{{ t('tasks.attempts', { n: job.attempts, max: job.maxAttempts }) }}</span>
+            <span class="muted-cell">{{ t('tasks.attempts', { done: job.attempts, max: job.maxAttempts }) }}</span>
             <span
               v-if="shortMessage(job.lastError || job.message)"
               class="msg-cell"

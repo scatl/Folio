@@ -565,6 +565,7 @@ export interface EpisodeView {
   voteCount: number | null
   artworks: ArtworkView[]
   files: ReviewFileRow[]
+  stillUrl?: string | null
 }
 
 export interface SeasonView {
@@ -577,6 +578,7 @@ export interface SeasonView {
   overview: string | null
   artworks: ArtworkView[]
   episodes: EpisodeView[]
+  posterUrl?: string | null
 }
 
 export interface SeasonDetailView {
@@ -685,6 +687,8 @@ export interface WorkView {
   externalIds: ExternalIdView[]
   ratings: RatingView[]
   artworks: ArtworkView[]
+  posterUrl?: string | null
+  backdropUrl?: string | null
   credits: CreditView[]
   people: PersonView[]
   genres: NameView[]

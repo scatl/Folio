@@ -105,10 +105,6 @@ function onKey(e: KeyboardEvent) {
   if (e.key === 'Escape' && open.value) closeModal()
 }
 
-function caption(art: ArtworkView) {
-  return art.locale || art.provider
-}
-
 watch(open, (value) => {
   document.body.style.overflow = value ? 'hidden' : ''
 })
@@ -182,7 +178,6 @@ onUnmounted(() => {
           :href="displayImageUrl(art.remoteUrl, sizeKind) || art.remoteUrl"
           target="_blank"
           rel="noreferrer"
-          :title="`${art.provider} ${art.locale || ''}`"
         >
           <div class="art-frame">
             <PosterMedia
@@ -193,7 +188,6 @@ onUnmounted(() => {
               :size-kind="sizeKind"
             />
           </div>
-          <span>{{ caption(art) }}</span>
         </a>
 
         <button v-if="hasMore" class="view-all" type="button" @click="openModal">
@@ -228,7 +222,6 @@ onUnmounted(() => {
                 :href="displayImageUrl(art.remoteUrl, sizeKind) || art.remoteUrl"
                 target="_blank"
                 rel="noreferrer"
-                :title="`${art.provider} ${art.locale || ''}`"
               >
                 <div class="art-frame">
                   <PosterMedia
@@ -239,7 +232,6 @@ onUnmounted(() => {
                     :size-kind="sizeKind"
                   />
                 </div>
-                <span>{{ caption(art) }}</span>
               </a>
             </div>
           </div>
@@ -352,6 +344,10 @@ onUnmounted(() => {
   text-align: left;
 }
 
+.art-card {
+  gap: 0;
+}
+
 .rail.kind-backdrop .art-card,
 .rail.kind-collection_backdrop .art-card,
 .rail.kind-still .art-card,
@@ -411,7 +407,6 @@ onUnmounted(() => {
   margin: 0 auto;
 }
 
-.art-card > span,
 .view-all > span {
   font-size: 0.75rem;
   color: var(--ink-faint);
