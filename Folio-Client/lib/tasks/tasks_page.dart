@@ -11,6 +11,7 @@ import 'package:folio/widget/dialog/confirm_dialog.dart';
 import 'package:folio/widget/folio_widgets.dart';
 import 'package:go_router/go_router.dart';
 
+
 class TasksPage extends ConsumerStatefulWidget {
   const TasksPage({super.key});
 
@@ -33,6 +34,8 @@ class _TasksPageState extends ConsumerState<TasksPage> with SingleTickerProvider
 
   late final TabController _tabs;
   late final List<ScrollController> _scrolls;
+  final Set<String> _expandedGroups = {};
+  final Map<String, Set<int>> _selectedByGroup = {};
 
   @override
   void initState() {
@@ -98,7 +101,133 @@ class _TasksPageState extends ConsumerState<TasksPage> with SingleTickerProvider
           season: choice.season,
           episode: choice.episode,
           scope: choice.scope,
+          fileIds: choice.fileIds,
         );
+  }
+
+  Future<void> _matchSelected(List<ScrapeJobRow> jobs) async {
+    if (jobs.isEmpty) return;
+    final choice = await context.push<MatchChoice>(
+      RouterPath.manualMatch(jobs.first.fileId),
+      extra: ManualMatchArgs.fromJobs(jobs, batchSelected: true),
+    );
+    if (choice == null || !mounted) return;
+    await ref.read(tasksProvider.notifier).confirmMatch(
+          job: jobs.first,
+          fileId: choice.fileId,
+          kind: choice.candidate.kind,
+          tmdbId: choice.tmdbId,
+          year: choice.year,
+          season: choice.season,
+          episode: choice.episode,
+          scope: choice.scope,
+          fileIds: choice.fileIds,
+        );
+  }
+
+  bool _isFoldable(ScrapeJobRow job) => job.matchStatus == 'needs_review' || job.matchStatus == 'failed';
+
+  /// 按文件直接上级目录折叠（Season 01 / Season 02 各一组）。
+  String _folderForJob(ScrapeJobRow job) => _parentPath(job.locator);
+
+  String _groupKey(ScrapeJobRow job) {
+    final folder = _folderForJob(job);
+    return '${job.mediaLibraryId ?? 'none'}::$folder';
+  }
+
+  String _groupTitle(String folder, List<ScrapeJobRow> jobs) {
+    final name = _folderName(folder);
+    final show = _majorityTitle(jobs);
+    if (show != null && show.isNotEmpty && name.isNotEmpty && show != name) {
+      return '$show · $name';
+    }
+    if (name.isNotEmpty) return name;
+    return show ?? jobs.first.fileName;
+  }
+
+  List<_JobGroup> _groups(List<ScrapeJobRow> jobs) {
+    final map = <String, _JobGroup>{};
+    for (final job in jobs) {
+      final folder = _folderForJob(job);
+      final key = _groupKey(job);
+      final existing = map[key];
+      if (existing != null) {
+        existing.jobs.add(job);
+        continue;
+      }
+      map[key] = _JobGroup(
+        key: key,
+        title: _groupTitle(folder, [job]),
+        seriesFolder: folder,
+        mediaLibraryName: job.mediaLibraryName,
+        jobs: [job],
+      );
+    }
+    for (final group in map.values) {
+      group.jobs.sort((a, b) {
+        final sa = a.parsedSeason ?? 0;
+        final sb = b.parsedSeason ?? 0;
+        if (sa != sb) return sa.compareTo(sb);
+        return (a.parsedEpisode ?? 0).compareTo(b.parsedEpisode ?? 0);
+      });
+      group.title = _groupTitle(group.seriesFolder, group.jobs);
+    }
+    return map.values.toList();
+  }
+
+  /// 待确认/失败折叠；排队中/执行中单条。「全部」混合两者。
+  List<_ListEntry> _listEntries(String status, List<ScrapeJobRow> jobs) {
+    if (status == 'needs_review' || status == 'failed') {
+      return _groups(jobs).map((group) => _ListEntry.group(group)).toList();
+    }
+    if (status == 'queued' || status == 'running') {
+      return jobs.map((job) => _ListEntry.job(job)).toList();
+    }
+    final foldable = jobs.where(_isFoldable).toList();
+    final groupsByKey = {for (final group in _groups(foldable)) group.key: group};
+    final seen = <String>{};
+    final entries = <_ListEntry>[];
+    for (final job in jobs) {
+      if (!_isFoldable(job)) {
+        entries.add(_ListEntry.job(job));
+        continue;
+      }
+      final key = _groupKey(job);
+      if (!seen.add(key)) continue;
+      final group = groupsByKey[key];
+      if (group != null) entries.add(_ListEntry.group(group));
+    }
+    return entries;
+  }
+
+  String _parentPath(String locator) {
+    final normalized = locator.replaceAll('\\', '/');
+    final slash = normalized.lastIndexOf('/');
+    return slash <= 0 ? '' : normalized.substring(0, slash);
+  }
+
+  String _folderName(String folder) {
+    final normalized = folder.replaceAll('\\', '/');
+    final slash = normalized.lastIndexOf('/');
+    return slash < 0 ? folder : normalized.substring(slash + 1);
+  }
+
+  String? _majorityTitle(List<ScrapeJobRow> jobs) {
+    final counts = <String, int>{};
+    for (final job in jobs) {
+      final title = job.parsedTitle?.trim();
+      if (title == null || title.isEmpty) continue;
+      counts[title] = (counts[title] ?? 0) + 1;
+    }
+    String? best;
+    var bestCount = 0;
+    counts.forEach((title, count) {
+      if (count > bestCount) {
+        best = title;
+        bestCount = count;
+      }
+    });
+    return best;
   }
 
   @override
@@ -184,18 +313,67 @@ class _TasksPageState extends ConsumerState<TasksPage> with SingleTickerProvider
         child: EmptyHint(title: _t('tasks.emptyTitle'), body: _t('tasks.emptyBody')),
       );
     }
+    final entries = _listEntries(status, slice.items);
     return ListView.builder(
       controller: scroll,
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-      itemCount: slice.items.length + (slice.loadingMore ? 1 : 0),
+      itemCount: entries.length + (slice.loadingMore ? 1 : 0),
       itemBuilder: (context, index) {
-        if (index >= slice.items.length) {
+        if (index >= entries.length) {
           return const Padding(
             padding: EdgeInsets.all(16),
             child: Center(child: FolioSpinner()),
           );
         }
-        final job = slice.items[index];
+        final entry = entries[index];
+        final group = entry.group;
+        if (group != null) {
+          final expanded = _expandedGroups.contains(group.key);
+          final selected = _selectedByGroup.putIfAbsent(group.key, () => <int>{});
+          final selectable = group.jobs
+              .where((job) => job.canManualMatch && job.parsedSeason != null && job.parsedEpisode != null)
+              .toList();
+          final allSelected = selectable.isNotEmpty && selectable.every((job) => selected.contains(job.fileId));
+          return _GroupCard(
+            group: group,
+            expanded: expanded,
+            selectedIds: selected,
+            allSelected: allSelected,
+            onToggleExpand: () => setState(() {
+              if (expanded) {
+                _expandedGroups.remove(group.key);
+              } else {
+                _expandedGroups.add(group.key);
+              }
+            }),
+            onToggleSelectAll: () => setState(() {
+              if (allSelected) {
+                selected.clear();
+              } else {
+                selected
+                  ..clear()
+                  ..addAll(selectable.map((job) => job.fileId));
+              }
+            }),
+            onToggleSelect: (fileId) => setState(() {
+              if (selected.contains(fileId)) {
+                selected.remove(fileId);
+              } else {
+                selected.add(fileId);
+              }
+            }),
+            onMatchSelected: () {
+              final jobs = group.jobs.where((job) => selected.contains(job.fileId)).toList();
+              _matchSelected(jobs);
+            },
+            onMatch: _match,
+            onRetry: vm.retry,
+            onDelete: _remove,
+            deletingId: ui.deletingId,
+            retryingId: ui.retryingId,
+          );
+        }
+        final job = entry.job!;
         return _JobCard(
           job: job,
           deleting: ui.deletingId == job.id,
@@ -208,6 +386,250 @@ class _TasksPageState extends ConsumerState<TasksPage> with SingleTickerProvider
     );
   }
 
+}
+
+class _ListEntry {
+  const _ListEntry.group(this.group) : job = null;
+  const _ListEntry.job(this.job) : group = null;
+
+  final _JobGroup? group;
+  final ScrapeJobRow? job;
+}
+
+class _JobGroup {
+  _JobGroup({
+    required this.key,
+    required this.title,
+    required this.seriesFolder,
+    required this.mediaLibraryName,
+    required this.jobs,
+  });
+
+  final String key;
+  String title;
+  final String seriesFolder;
+  final String? mediaLibraryName;
+  final List<ScrapeJobRow> jobs;
+}
+
+class _GroupCard extends StatelessWidget {
+  const _GroupCard({
+    required this.group,
+    required this.expanded,
+    required this.selectedIds,
+    required this.allSelected,
+    required this.onToggleExpand,
+    required this.onToggleSelectAll,
+    required this.onToggleSelect,
+    required this.onMatchSelected,
+    required this.onMatch,
+    required this.onRetry,
+    required this.onDelete,
+    required this.deletingId,
+    required this.retryingId,
+  });
+
+  final _JobGroup group;
+  final bool expanded;
+  final Set<int> selectedIds;
+  final bool allSelected;
+  final VoidCallback onToggleExpand;
+  final VoidCallback onToggleSelectAll;
+  final ValueChanged<int> onToggleSelect;
+  final VoidCallback onMatchSelected;
+  final Future<void> Function(ScrapeJobRow job) onMatch;
+  final Future<void> Function(ScrapeJobRow job) onRetry;
+  final Future<void> Function(ScrapeJobRow job) onDelete;
+  final int? deletingId;
+  final int? retryingId;
+
+  @override
+  Widget build(BuildContext context) {
+    final message = _short(group.jobs.first.lastError ?? group.jobs.first.message);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      decoration: BoxDecoration(
+        color: const Color(0xCC12151C),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: FolioColors.line),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          InkWell(
+            onTap: onToggleExpand,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(top: 1),
+                    child: AnimatedRotation(
+                      turns: expanded ? 0.25 : 0,
+                      duration: const Duration(milliseconds: 200),
+                      curve: Curves.easeOutCubic,
+                      child: const Icon(Icons.chevron_right, size: 22, color: FolioColors.inkMuted),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          group.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16, height: 1.25),
+                        ),
+                        if (expanded) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            group.seriesFolder,
+                            style: const TextStyle(color: FolioColors.inkFaint, fontSize: 12, height: 1.35),
+                          ),
+                        ],
+                        const SizedBox(height: 4),
+                        Text(
+                          '${folioTranslate('tasks.groupEpisodes', {'n': group.jobs.length})}${message.isEmpty ? '' : ' · ${folioLocalizeMessage(message)}'}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: FolioColors.inkMuted, fontSize: 12, height: 1.35),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeInOutCubic,
+            alignment: Alignment.topCenter,
+            child: expanded
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Divider(height: 1, thickness: 1, color: FolioColors.line),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+                        child: Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            _actionButton(
+                              allSelected ? folioTranslate('tasks.clearSelection') : folioTranslate('tasks.selectAll'),
+                              onToggleSelectAll,
+                            ),
+                            _actionButton(
+                              folioTranslate('tasks.matchSelected'),
+                              selectedIds.isEmpty ? null : onMatchSelected,
+                            ),
+                          ],
+                        ),
+                      ),
+                      for (var i = 0; i < group.jobs.length; i++) ...[
+                        const Divider(height: 1, thickness: 1, color: FolioColors.line),
+                        _EpisodeRow(
+                          job: group.jobs[i],
+                          selected: selectedIds.contains(group.jobs[i].fileId),
+                          deleting: deletingId == group.jobs[i].id,
+                          retrying: retryingId == group.jobs[i].id,
+                          onToggleSelect: onToggleSelect,
+                          onMatch: onMatch,
+                          onRetry: onRetry,
+                          onDelete: onDelete,
+                        ),
+                      ],
+                    ],
+                  )
+                : const SizedBox(width: double.infinity),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _EpisodeRow extends StatelessWidget {
+  const _EpisodeRow({
+    required this.job,
+    required this.selected,
+    required this.deleting,
+    required this.retrying,
+    required this.onToggleSelect,
+    required this.onMatch,
+    required this.onRetry,
+    required this.onDelete,
+  });
+
+  final ScrapeJobRow job;
+  final bool selected;
+  final bool deleting;
+  final bool retrying;
+  final ValueChanged<int> onToggleSelect;
+  final Future<void> Function(ScrapeJobRow job) onMatch;
+  final Future<void> Function(ScrapeJobRow job) onRetry;
+  final Future<void> Function(ScrapeJobRow job) onDelete;
+
+  bool get _canSelect => job.canManualMatch && job.parsedSeason != null && job.parsedEpisode != null;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(10, 12, 12, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 1),
+                child: FolioCheck(
+                  checked: selected,
+                  enabled: _canSelect,
+                  onTap: () => onToggleSelect(job.fileId),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  job.fileName,
+                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5, height: 1.3),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Padding(
+            padding: const EdgeInsets.only(left: 30),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                if (job.canRetry)
+                  _actionButton(
+                    retrying ? folioTranslate('tasks.retrying') : folioTranslate('common.retry'),
+                    retrying || deleting ? null : () => onRetry(job),
+                  ),
+                if (job.canManualMatch)
+                  _actionButton(folioTranslate('tasks.manualMatch'), () => onMatch(job)),
+                _actionButton(
+                  deleting ? folioTranslate('common.deleting') : folioTranslate('common.delete'),
+                  !job.canDelete || deleting || retrying ? null : () => onDelete(job),
+                  danger: true,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _JobCard extends StatelessWidget {
@@ -250,7 +672,7 @@ class _JobCard extends StatelessWidget {
             style: const TextStyle(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 4),
-          Text(job.locator.isEmpty ? job.fileName : job.locator, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: FolioColors.inkFaint, fontSize: 12)),
+          Text(job.locator.isEmpty ? job.fileName : job.locator, style: const TextStyle(color: FolioColors.inkFaint, fontSize: 12)),
           if (job.parsedYear != null || season.isNotEmpty)
             Text('${job.parsedYear ?? ''}$season', style: const TextStyle(color: FolioColors.inkMuted, fontSize: 12)),
           const SizedBox(height: 8),
@@ -398,10 +820,10 @@ Widget _actionButton(String label, VoidCallback? onPressed, {bool danger = false
       foregroundColor: color,
       disabledForegroundColor: color.withValues(alpha: 0.45),
       side: BorderSide(color: danger ? const Color(0x73E07A6B) : FolioColors.lineStrong),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      minimumSize: const Size(0, 40),
+      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+      minimumSize: const Size(0, 36),
       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      visualDensity: VisualDensity.standard,
+      visualDensity: VisualDensity.compact,
       shape: const StadiumBorder(),
       textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, height: 1.2),
     ),

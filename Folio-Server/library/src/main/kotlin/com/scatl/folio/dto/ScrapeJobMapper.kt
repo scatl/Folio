@@ -1,9 +1,11 @@
 package com.scatl.folio.dto
 
 import com.scatl.folio.entity.ScrapeJob
+import com.scatl.folio.library.LibraryPaths
 
 fun ScrapeJob.toRow(): ScrapeJobRow {
     val file = requireNotNull(libraryFile)
+    val seriesFolder = LibraryPaths.seriesFolderLocator(file.locator).takeIf { it.isNotEmpty() }
     return ScrapeJobRow(
         id = requireNotNull(id),
         status = status.name,
@@ -27,6 +29,7 @@ fun ScrapeJob.toRow(): ScrapeJobRow {
         workId = file.work?.id,
         mediaLibraryId = file.mediaLibrary?.id,
         mediaLibraryName = file.mediaLibrary?.name,
+        seriesFolder = seriesFolder,
     )
 }
 

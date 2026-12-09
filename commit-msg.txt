@@ -1,0 +1,3 @@
+Fold review/failed scrape tasks by parent folder with selectable batch match.
+
+Improve TMDB year search for series, share FolioCheck, and polish Web/Client task UIs.

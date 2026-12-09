@@ -56,6 +56,7 @@ class ManualMatchArgs {
     this.initialKind,
     this.title = 'match.title',
     this.files = const [],
+    this.batchSelected = false,
   });
 
   factory ManualMatchArgs.fromJob(ScrapeJobRow job) => ManualMatchArgs(
@@ -67,6 +68,35 @@ class ManualMatchArgs {
         parsedSeason: job.parsedSeason,
         parsedEpisode: job.parsedEpisode,
       );
+
+  factory ManualMatchArgs.fromJobs(List<ScrapeJobRow> jobs, {bool batchSelected = false}) {
+    final first = jobs.first;
+    return ManualMatchArgs(
+      fileId: first.fileId,
+      fileName: first.fileName,
+      locator: first.locator,
+      parsedTitle: first.parsedTitle,
+      parsedYear: first.parsedYear,
+      parsedSeason: first.parsedSeason,
+      parsedEpisode: first.parsedEpisode,
+      initialKind: batchSelected || first.parsedSeason != null ? 'series' : null,
+      title: batchSelected ? 'tasks.matchSelected' : 'match.title',
+      batchSelected: batchSelected,
+      files: jobs
+          .map(
+            (job) => ManualMatchFileOption(
+              id: job.fileId,
+              fileName: job.fileName,
+              locator: job.locator,
+              parsedTitle: job.parsedTitle,
+              parsedYear: job.parsedYear,
+              parsedSeason: job.parsedSeason,
+              parsedEpisode: job.parsedEpisode,
+            ),
+          )
+          .toList(),
+    );
+  }
 
   factory ManualMatchArgs.files({
     required List<LibraryFileBrief> files,
@@ -99,6 +129,8 @@ class ManualMatchArgs {
   final String title;
   /// 作品详情重新匹配时可切换的文件列表；任务页人工匹配通常为空。
   final List<ManualMatchFileOption> files;
+  /// 任务页「匹配选中」：确认时提交 fileIds。
+  final bool batchSelected;
 
   /// 优先文件名，没有则用路径。
   String get displayName {
@@ -177,7 +209,7 @@ class _ManualMatchPageState extends ConsumerState<ManualMatchPage> {
     _year = TextEditingController();
     _season = TextEditingController(text: _parsedSeason?.toString() ?? '');
     _episode = TextEditingController(text: _parsedEpisode?.toString() ?? '');
-    _wholeWork = _selectableFiles.length > 1 && args.initialKind == 'series';
+    _wholeWork = !args.batchSelected && _selectableFiles.length > 1 && args.initialKind == 'series';
     _search();
   }
 
@@ -261,16 +293,37 @@ class _ManualMatchPageState extends ConsumerState<ManualMatchPage> {
     }
   }
 
-  bool get _fixingOne => !_wholeWork || _kind != 'series';
+  bool get _batchSelected => args.batchSelected;
+
+  bool get _fixingOne => _batchSelected || !_wholeWork || _kind != 'series';
 
   void _choose(MatchCandidate candidate) {
-    if (_invalid(_year.text) || (_fixingOne && _kind == 'series' && (_invalid(_season.text) || _invalid(_episode.text)))) {
+    if (_invalid(_year.text) ||
+        (!_batchSelected && _fixingOne && _kind == 'series' && (_invalid(_season.text) || _invalid(_episode.text)))) {
       setState(() => _error = 'tasks.badNumbers');
       return;
     }
     final tmdbId = int.tryParse(candidate.externalId);
     if (tmdbId == null) {
       setState(() => _error = 'tasks.badCandidate');
+      return;
+    }
+    if (_batchSelected) {
+      final ids = _selectableFiles
+          .where((file) => file.parsedSeason != null && file.parsedEpisode != null)
+          .map((file) => file.id)
+          .toList();
+      if (ids.isEmpty) {
+        setState(() => _error = 'error.filenamesMissingSeasonEpisode');
+        return;
+      }
+      context.pop(MatchChoice(
+        fileId: _fileId,
+        candidate: candidate,
+        tmdbId: tmdbId,
+        year: _readInt(_year.text),
+        fileIds: ids,
+      ));
       return;
     }
     final whole = _wholeWork && _kind == 'series';
@@ -321,7 +374,7 @@ class _ManualMatchPageState extends ConsumerState<ManualMatchPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      if (_canSwitchFile && _fixingOne) ...[
+                      if (_canSwitchFile && _fixingOne && !_batchSelected) ...[
                         Text(_t('match.selectVideo'), style: const TextStyle(color: FolioColors.inkMuted, fontSize: 13)),
                         const SizedBox(height: 8),
                         DropdownButtonFormField<int>(
@@ -349,7 +402,7 @@ class _ManualMatchPageState extends ConsumerState<ManualMatchPage> {
                           ),
                         ],
                         const SizedBox(height: 8),
-                      ] else if (_wholeWork && _kind == 'series') ...[
+                      ] else if ((_batchSelected || _wholeWork) && _kind == 'series') ...[
                         Text(
                           _wholeWorkHint(),
                           style: const TextStyle(color: FolioColors.inkMuted, fontSize: 14, height: 1.45),
@@ -362,7 +415,7 @@ class _ManualMatchPageState extends ConsumerState<ManualMatchPage> {
                         ),
                         const SizedBox(height: 8),
                       ],
-                      if (_canSwitchFile && args.initialKind == 'series')
+                      if (_canSwitchFile && args.initialKind == 'series' && !_batchSelected)
                         Align(
                           alignment: Alignment.centerLeft,
                           child: TextButton(
@@ -407,7 +460,7 @@ class _ManualMatchPageState extends ConsumerState<ManualMatchPage> {
                               ),
                             ),
                           ),
-                          if (_kind == 'series' && _fixingOne) ...[
+                          if (_kind == 'series' && _fixingOne && !_batchSelected) ...[
                             const SizedBox(width: 10),
                             Expanded(
                               child: TextField(
@@ -670,6 +723,7 @@ class MatchChoice {
     this.season,
     this.episode,
     this.scope,
+    this.fileIds,
   });
 
   final int fileId;
@@ -679,4 +733,5 @@ class MatchChoice {
   final int? season;
   final int? episode;
   final String? scope;
+  final List<int>? fileIds;
 }

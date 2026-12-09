@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { t } from '../i18n'
+import { localizeMessage, t } from '../i18n'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { getServerLog, listServerLogs } from '../api/client'
@@ -59,7 +59,7 @@ async function loadContent(name: string, keep: boolean) {
     await scrollEnd()
   } catch (e) {
     content.value = keep ? content.value : null
-    contentError.value = e instanceof Error ? e.message : t('logs.readError')
+    contentError.value = e instanceof Error ? localizeMessage(e.message) : t('logs.readError')
   } finally {
     contentLoading.value = false
   }
@@ -71,7 +71,7 @@ async function loadList(keepSelection: boolean) {
   try {
     const listed = await listServerLogs()
     available.value = listed.available
-    listMessage.value = listed.message
+    listMessage.value = listed.message ? localizeMessage(listed.message) : null
     files.value = listed.files
     if (!listed.available || listed.files.length === 0) {
       selected.value = null
@@ -82,7 +82,7 @@ async function loadList(keepSelection: boolean) {
     const next = listed.files.find((file) => file.name === current)?.name ?? listed.files[0].name
     await loadContent(next, keepSelection && next === current)
   } catch (e) {
-    listError.value = e instanceof Error ? e.message : t('error.loadFailed')
+    listError.value = e instanceof Error ? localizeMessage(e.message) : t('error.loadFailed')
   } finally {
     listLoading.value = false
   }
@@ -166,7 +166,7 @@ onUnmounted(() => {
           :title="file.name"
           @click="loadContent(file.name, false)"
         >
-          <strong>{{ file.label }}</strong>
+          <strong>{{ localizeMessage(file.label) }}</strong>
           <small>{{ formatBytes(file.size) }}<template v-if="file.compressed"> · gz</template></small>
         </button>
       </div>

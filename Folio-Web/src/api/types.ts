@@ -193,6 +193,7 @@ export interface ScrapeJobRow {
   workId: number | null
   mediaLibraryId: number | null
   mediaLibraryName: string | null
+  seriesFolder?: string | null
 }
 
 export interface ScrapeJobStats {

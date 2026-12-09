@@ -223,7 +223,16 @@ class LibraryFileController(
         @Valid @RequestBody body: ManualMatchRequest,
     ): ManualMatchResult {
         libraryAccess.requireFileWritable(id)
-        manualMatch.confirm(id, body.kind, body.tmdbId, body.year, body.season, body.episode, body.scope)
+        manualMatch.confirm(
+            id,
+            body.kind,
+            body.tmdbId,
+            body.year,
+            body.season,
+            body.episode,
+            body.scope,
+            body.fileIds,
+        )
         return ManualMatchResult(id, null, "queued")
     }
 

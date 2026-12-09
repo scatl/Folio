@@ -898,6 +898,7 @@ class ScrapeJobRow {
     required this.workId,
     required this.mediaLibraryId,
     required this.mediaLibraryName,
+    this.seriesFolder,
   });
 
   final int id;
@@ -919,6 +920,7 @@ class ScrapeJobRow {
   final int? workId;
   final int? mediaLibraryId;
   final String? mediaLibraryName;
+  final String? seriesFolder;
 
   bool get canManualMatch =>
       matchStatus == 'needs_review' || matchStatus == 'failed' || matchStatus == 'matched';
@@ -950,6 +952,7 @@ class ScrapeJobRow {
       workId: asIntOrNull(json['workId']),
       mediaLibraryId: asIntOrNull(json['mediaLibraryId']),
       mediaLibraryName: json['mediaLibraryName']?.toString(),
+      seriesFolder: json['seriesFolder']?.toString(),
     );
   }
 }

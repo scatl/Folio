@@ -60,13 +60,36 @@ class FilenameParserTest {
     }
 
     @Test
-    fun episodeAirYearIsNotUsedAsSeriesYear() {
+    fun episodeAirYearIsKeptForSearchButNotCatalogScore() {
+        // catalogYear 为空避免打分时和开播年比；parsed.year 留给 TMDB search 的 year 参数。
         val parsed = parser.parse("Better.Call.Saul.S05E10.2020.NF.WEB-DL.2160p.HEVC.DDP-Xiaomi.mkv")
         assertEquals("Better Call Saul", parsed.title)
         assertEquals(2020, parsed.year)
         assertEquals(5, parsed.season)
         assertEquals(10, parsed.episode)
         assertNull(parsed.catalogYear())
+    }
+
+    @Test
+    fun seriesFileYearAvailableForTmdbYearSearch() {
+        val before = parser.parse(
+            "Chernobyl.2019.S01E03.Open.Wide.O.Earth.1080p.BluRay.x264.mkv",
+        )
+        assertEquals("Chernobyl", before.title)
+        assertEquals(2019, before.year)
+        assertNull(before.catalogYear())
+
+        val after = parser.parse("Chernobyl.S01E03.2019.1080p.BluRay.x264.mkv")
+        assertEquals(2019, after.year)
+        assertNull(after.catalogYear())
+
+        val witcher = parser.parse(
+            "The.Witcher.2021.S02E01.A.Grain.of.Truth.1080p.NF.WEB-DL.x264.mkv",
+        )
+        assertEquals("The Witcher", witcher.title)
+        assertEquals(2021, witcher.year)
+        assertEquals(2, witcher.season)
+        assertNull(witcher.catalogYear())
     }
 
     @Test
@@ -148,4 +171,5 @@ class TitleScoreTest {
         )
         assertTrue(againstThird >= 0.72)
     }
+
 }

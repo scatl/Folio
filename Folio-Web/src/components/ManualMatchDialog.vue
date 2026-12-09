@@ -13,13 +13,22 @@ const props = defineProps<{
   files?: ReviewFileRow[]
   workKind?: string
   title?: string
+  /** 任务页「匹配选中」：确认时提交 fileIds，不用整部 work scope。 */
+  batchSelected?: boolean
 }>()
 
 const emit = defineEmits<{
   close: []
   confirm: [
     candidate: MatchCandidate,
-    options: { fileId: number; year?: number; season?: number; episode?: number; scope?: 'file' | 'work' },
+    options: {
+      fileId: number
+      year?: number
+      season?: number
+      episode?: number
+      scope?: 'file' | 'work'
+      fileIds?: number[]
+    },
   ]
 }>()
 
@@ -48,8 +57,10 @@ const activeFile = computed(
   () => fileList.value.find((item) => item.id === selectedId.value) ?? fileList.value[0] ?? null,
 )
 const canSwitchFile = computed(() => fileList.value.length > 1)
-const wholeWork = ref(props.workKind === 'series' && (props.files?.length ?? 0) > 1)
-const fixingOne = computed(() => !wholeWork.value || kind.value !== 'series')
+const wholeWork = ref(
+  !props.batchSelected && props.workKind === 'series' && (props.files?.length ?? 0) > 1,
+)
+const fixingOne = computed(() => props.batchSelected || !wholeWork.value || kind.value !== 'series')
 const episodeFileCount = computed(
   () => fileList.value.filter((item) => item.parsedSeason != null && item.parsedEpisode != null).length,
 )
@@ -88,7 +99,7 @@ function invalidNumber(raw: string) {
 }
 
 function matchOptions(): MatchOptions | null {
-  const checkSeason = fixingOne.value && kind.value === 'series'
+  const checkSeason = !props.batchSelected && fixingOne.value && kind.value === 'series'
   if (invalidNumber(year.value) || (checkSeason && (invalidNumber(season.value) || invalidNumber(episode.value)))) {
     searchError.value = t('match.intFields')
     return null
@@ -132,11 +143,26 @@ function choose(candidate: MatchCandidate) {
   if (!file) return
   const options = matchOptions()
   if (!options) return
-  emit('confirm', candidate, {
-    fileId: file.id,
-    ...options,
-    scope: wholeWork.value && kind.value === 'series' ? 'work' : 'file',
-  })
+  if (props.batchSelected) {
+    const ids = fileList.value
+      .filter((item) => item.parsedSeason != null && item.parsedEpisode != null)
+      .map((item) => item.id)
+    if (!ids.length) {
+      searchError.value = t('error.filenamesMissingSeasonEpisode')
+      return
+    }
+    emit('confirm', candidate, {
+      fileId: file.id,
+      ...options,
+      fileIds: ids,
+    })
+  } else {
+    emit('confirm', candidate, {
+      fileId: file.id,
+      ...options,
+      scope: wholeWork.value && kind.value === 'series' ? 'work' : 'file',
+    })
+  }
   emit('close')
 }
 
@@ -185,7 +211,7 @@ onBeforeUnmount(() => {
       <header class="dialog-head">
         <div>
           <h2 id="match-dialog-title">{{ dialogTitle }}</h2>
-          <template v-if="canSwitchFile && fixingOne">
+          <template v-if="canSwitchFile && fixingOne && !batchSelected">
             <label class="file-pick">
               <span>{{ t('match.selectVideo') }}</span>
               <select :value="selectedId" @change="onSelectFile">
@@ -196,13 +222,17 @@ onBeforeUnmount(() => {
             </label>
             <p v-if="activeFile?.locator" class="file-path">{{ activeFile.locator }}</p>
           </template>
+          <p v-else-if="batchSelected" class="file-path">
+            {{ t('match.seriesScopeHint', { n: episodeFileCount }) }}
+            <template v-if="unnamedFileCount">{{ t('match.unnamedLeft', { n: unnamedFileCount }) }}</template>
+          </p>
           <p v-else-if="wholeWork && kind === 'series'" class="file-path">
             {{ t('match.seriesScopeHint', { n: episodeFileCount }) }}
             <template v-if="unnamedFileCount">{{ t('match.unnamedLeft', { n: unnamedFileCount }) }}</template>
           </p>
           <p v-else-if="activeFile" class="file-path">{{ activeFile.fileName }}</p>
           <button
-            v-if="canSwitchFile && workKind === 'series'"
+            v-if="canSwitchFile && workKind === 'series' && !batchSelected"
             type="button"
             class="scope-switch"
             @click="wholeWork = !wholeWork"
@@ -240,7 +270,7 @@ onBeforeUnmount(() => {
             @keydown.enter.prevent="search"
           />
         </label>
-        <label v-if="kind === 'series' && fixingOne">
+        <label v-if="kind === 'series' && fixingOne && !batchSelected">
           <span>{{ t('common.season') }}</span>
           <input
             v-model="season"
@@ -249,7 +279,7 @@ onBeforeUnmount(() => {
             @keydown.enter.prevent="search"
           />
         </label>
-        <label v-if="kind === 'series' && fixingOne">
+        <label v-if="kind === 'series' && fixingOne && !batchSelected">
           <span>{{ t('common.episodeNum') }}</span>
           <input
             v-model="episode"

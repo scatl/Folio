@@ -9,6 +9,9 @@ data class ParsedName(
 ) {
     fun hasIdentity(): Boolean = !title.isNullOrBlank() || imdbId != null
 
-    /** 单集文件名里的年份通常是播出年，不能当作剧集开播年去搜索。 */
+    /**
+     * 参与标题打分的年份。剧集为空：文件名四位数常是播出年，不能和开播年比。
+     * 剧集搜索用 [year] 走 TMDB `year` 参数，见 FilenameScrapeService。
+     */
     fun catalogYear(): Int? = if (season != null || episode != null) null else year
 }
