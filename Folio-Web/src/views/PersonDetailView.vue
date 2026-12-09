@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from '../i18n'
 import { computed, nextTick, onBeforeUnmount, ref, watch, type ComponentPublicInstance } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getPerson, refreshPerson } from '../api/client'
@@ -68,8 +69,8 @@ const metaChips = computed(() => {
     chips.push(person.deathday ? `${person.birthday} – ${person.deathday}` : person.birthday)
   }
   if (person.placeOfBirth) chips.push(person.placeOfBirth)
-  chips.push(`${person.credits.length} 部作品`)
-  if (person.localCount > 0) chips.push(`${person.localCount} 部本地`)
+  chips.push(t('common.creditCount', { n: person.credits.length }))
+  if (person.localCount > 0) chips.push(t('common.localPartCount', { n: person.localCount }))
   return chips
 })
 
@@ -80,15 +81,15 @@ function creditYear(credit: PersonWorkCredit): string {
 function mediaTypeLabel(mediaType: string): string {
   switch (mediaType.trim().toLowerCase()) {
     case 'tv':
-      return '剧集'
+      return t('common.seriesKind')
     case 'movie':
-      return '电影'
+      return t('common.movie')
     case 'stage':
     case 'theatre':
     case 'theater':
-      return '话剧'
+      return t('common.drama')
     default:
-      return mediaType.trim() || '作品'
+      return mediaType.trim() || t('common.workNoun')
   }
 }
 
@@ -167,7 +168,7 @@ function measureOverview() {
 
     const needsClamp = best.length < full.length
     if (needsClamp) {
-      const more = '...更多'
+      const more = t('common.moreEllipsis')
       let clipped = best
       while (clipped.length > 0) {
         probe.textContent = clipped + more
@@ -203,7 +204,7 @@ function bindOverview(el: Element | ComponentPublicInstance | null) {
 
 async function load(provider: string, externalId: string) {
   if (!provider || !externalId) {
-    error.value = '无效的人物'
+    error.value = t('work.invalidPerson')
     loading.value = false
     detail.value = null
     return
@@ -216,7 +217,7 @@ async function load(provider: string, externalId: string) {
   try {
     detail.value = await getPerson(provider, externalId)
   } catch (e) {
-    error.value = e instanceof Error ? e.message : '人物详情加载失败'
+    error.value = e instanceof Error ? e.message : t('work.personLoadFailed')
   } finally {
     loading.value = false
     await nextTick()
@@ -234,7 +235,7 @@ async function refresh() {
     await nextTick()
     measureOverview()
   } catch (e) {
-    actionError.value = e instanceof Error ? e.message : '刷新失败'
+    actionError.value = e instanceof Error ? e.message : t('error.refreshFailed')
   } finally {
     refreshing.value = false
   }
@@ -291,7 +292,7 @@ watch(
     <div v-else-if="error" class="hero">
       <div class="hero-shade" />
       <div class="hero-inner">
-        <button class="back" type="button" @click="goBack">← 返回</button>
+        <button class="back" type="button" @click="goBack">{{ t('common.backArrow') }}</button>
         <p class="state error">{{ error }}</p>
       </div>
     </div>
@@ -302,7 +303,7 @@ watch(
         <div class="hero-shade" />
         <div class="hero-inner">
           <div class="hero-toolbar">
-            <button class="back" type="button" @click="goBack">← 返回</button>
+            <button class="back" type="button" @click="goBack">{{ t('common.backArrow') }}</button>
             <button
               v-if="detail.provider.toLowerCase() === 'tmdb'"
               type="button"
@@ -310,7 +311,7 @@ watch(
               :disabled="!canRefresh"
               @click="refresh"
             >
-              {{ refreshing ? '刷新中…' : '刷新' }}
+              {{ refreshing ? t('common.refreshing') : t('common.refresh') }}
             </button>
           </div>
           <p v-if="actionError" class="state error toolbar-error">{{ actionError }}</p>
@@ -332,7 +333,7 @@ watch(
                     class="overview-more"
                     @click="overviewOpen = true"
                   >
-                    ...更多
+                    {{ t('common.moreEllipsis') }}
                   </button>
                 </p>
               </div>
@@ -343,7 +344,7 @@ watch(
 
       <div class="body">
         <section v-if="localCredits.length" class="block">
-          <h2>本地（{{ localCredits.length }}）</h2>
+          <h2>{{ t('work.localSection', { n: localCredits.length }) }}</h2>
           <div class="grid">
             <button
               v-for="(credit, index) in localCredits"
@@ -367,7 +368,7 @@ watch(
         </section>
 
         <section v-if="remoteCredits.length" class="block">
-          <h2>未入库（{{ remoteCredits.length }}）</h2>
+          <h2>{{ t('work.remoteSection', { n: remoteCredits.length }) }}</h2>
           <div class="grid">
             <button
               v-for="(credit, index) in remoteCredits"
@@ -390,16 +391,16 @@ watch(
           </div>
         </section>
 
-        <p v-if="!localCredits.length && !remoteCredits.length" class="empty">暂无相关作品</p>
+        <p v-if="!localCredits.length && !remoteCredits.length" class="empty">{{ t('work.noCredits') }}</p>
       </div>
     </template>
 
     <div v-if="overviewOpen && detail?.biography" class="preview-scrim" @click.self="overviewOpen = false">
-      <div class="preview-card overview-dialog" role="dialog" aria-modal="true" aria-label="人物简介">
+      <div class="preview-card overview-dialog" role="dialog" aria-modal="true" :aria-label="t('work.personOverview')">
         <h3>{{ detail.name }}</h3>
         <p class="preview-overview">{{ detail.biography }}</p>
         <div class="preview-actions">
-          <button type="button" class="preview-close" @click="overviewOpen = false">关闭</button>
+          <button type="button" class="preview-close" @click="overviewOpen = false">{{ t('common.close') }}</button>
         </div>
       </div>
     </div>

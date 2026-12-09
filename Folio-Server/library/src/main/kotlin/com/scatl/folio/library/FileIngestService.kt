@@ -34,7 +34,7 @@ open class FileIngestService(
     ): LibraryFile {
         val settings = appSettings.current()
         if (!settings.scrapeReady()) {
-            throw ResponseStatusException(HttpStatus.CONFLICT, "请先完成初始设置")
+            throw ResponseStatusException(HttpStatus.CONFLICT, "error.setupRequired")
         }
         val now = Instant.now()
         val storedLocator = if (locator.isNullOrBlank()) fileName else locator
@@ -52,7 +52,7 @@ open class FileIngestService(
         val job = jobs.save(ScrapeJob().apply {
             libraryFile = file
             status = JobStatus.queued
-            progress = "等待执行"
+            progress = "scrape.waiting"
             attempts = 0
             maxAttempts = settings.workerMaxAttempts
             nextRunAt = now

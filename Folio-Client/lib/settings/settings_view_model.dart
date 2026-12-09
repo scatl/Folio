@@ -168,7 +168,7 @@ class SettingsViewModel extends Notifier<SettingsUiState> {
       };
     } on FormatException {
       state = state.copyWith(saving: false);
-      return '请检查数字格式';
+      return 'common.checkNumberFormat';
     }
     try {
       final updated = await ref.read(apiClientProvider).put(
@@ -183,7 +183,7 @@ class SettingsViewModel extends Notifier<SettingsUiState> {
         ref.read(sessionProvider.notifier).finishSetup(language);
       }
       state = state.copyWith(saving: false, error: null, snapshot: updated);
-      return '已保存';
+      return 'common.saved';
     } on ApiFailure catch (failure) {
       if (!ref.mounted || await _unauthorized(failure)) return null;
       state = state.copyWith(saving: false);

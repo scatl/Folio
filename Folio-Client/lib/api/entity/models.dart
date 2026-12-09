@@ -1,4 +1,5 @@
 import 'package:folio/util/scrape_language.dart';
+import 'package:folio/i18n/folio_i18n.dart';
 
 int asInt(dynamic value) {
   if (value is int) return value;
@@ -143,6 +144,7 @@ class AuthUser {
     required this.disabled,
     this.libraries = const [],
     this.scrapeLanguage,
+    this.uiLocale,
   });
 
   final int id;
@@ -151,6 +153,7 @@ class AuthUser {
   final bool disabled;
   final List<LibraryPermission> libraries;
   final String? scrapeLanguage;
+  final String? uiLocale;
 
   bool get isAdmin => role == 'ADMIN';
 
@@ -164,6 +167,7 @@ class AuthUser {
       role: json['role']?.toString() ?? 'USER',
       disabled: asBool(json['disabled']),
       scrapeLanguage: json['scrapeLanguage']?.toString(),
+      uiLocale: json['uiLocale']?.toString(),
       libraries: librariesRaw is List
           ? librariesRaw
               .whereType<Map>()
@@ -195,7 +199,7 @@ class MediaLibrary {
 
   bool get canWrite => access == 'WRITE';
 
-  String get kindLabel => isSeries ? '剧集' : '电影';
+  String get kindLabel => isSeries ? folioTranslate('common.series') : folioTranslate('common.movie');
 
   factory MediaLibrary.fromJson(Map<String, dynamic> json) {
     return MediaLibrary(
@@ -256,7 +260,7 @@ class WorkCard {
         watchState: watchState ?? this.watchState,
       );
 
-  String get kindLabel => kind == 'series' ? '剧集' : '电影';
+  String get kindLabel => kind == 'series' ? folioTranslate('common.series') : folioTranslate('common.movie');
 
   factory WorkCard.fromJson(Map<String, dynamic> json) {
     final genres = json['genres'];
@@ -1190,9 +1194,9 @@ class WorkRating {
       case 'tvdb':
         return 'TVDB';
       case 'rottentomatoes':
-        return '烂番茄';
+        return folioTranslate('meta.rating.rottenTomatoes');
       case 'rt_audience':
-        return '观众';
+        return folioTranslate('meta.rating.audience');
       case 'metacritic':
         return 'MC';
       default:
@@ -1210,8 +1214,8 @@ class WorkRating {
   String get display => provider == 'rottentomatoes' || provider == 'rt_audience' ? '$text%' : text;
 
   String? get kindLabel {
-    if (provider == 'rottentomatoes') return '影评';
-    if (provider == 'rt_audience') return '观众';
+    if (provider == 'rottentomatoes') return folioTranslate('meta.rating.critics');
+    if (provider == 'rt_audience') return folioTranslate('meta.rating.audience');
     return null;
   }
 
@@ -1224,7 +1228,7 @@ class WorkRating {
       if (i > 0 && (digits.length - i) % 3 == 0) grouped.write(',');
       grouped.write(digits[i]);
     }
-    return '（$grouped 票）';
+    return folioTranslate('meta.rating.votes', {'n': grouped});
   }
 
   String? get logoAsset => providerLogoAsset(provider);
@@ -1272,11 +1276,11 @@ class WorkCredit {
 
   String get subtitle {
     final role = isCast
-        ? (character?.isNotEmpty == true ? character! : (job == 'guest_star' ? '嘉宾' : '演员'))
-        : (job ?? department ?? '制作');
+        ? (character?.isNotEmpty == true ? character! : (job == 'guest_star' ? folioTranslate('meta.role.guest') : folioTranslate('meta.role.actor')))
+        : (job ?? department ?? folioTranslate('meta.role.crew'));
     final count = episodeCount;
     if (count == null) return role;
-    return '$role · $count 集';
+    return folioTranslate('meta.role.episodes', {'role': role, 'n': count});
   }
 
   factory WorkCredit.fromJson(Map<String, dynamic> json) {
@@ -1312,7 +1316,7 @@ class SeasonCard {
   final String? posterUrl;
 
   String get heading {
-    final base = '第 $seasonNumber 季';
+    final base = folioTranslate('common.seasonN', {'n': seasonNumber});
     final label = name?.trim();
     if (label == null || label.isEmpty || label == base || RegExp(r'^season\s*\d+$', caseSensitive: false).hasMatch(label)) {
       return base;
@@ -1447,11 +1451,11 @@ class WorkCompany {
   String get roleLabel {
     switch (role) {
       case 'production':
-        return '制片';
+        return folioTranslate('meta.company.production');
       case 'network':
-        return '播出网络';
+        return folioTranslate('meta.company.network');
       case 'distributor':
-        return '发行';
+        return folioTranslate('meta.company.distributor');
       default:
         return role;
     }
@@ -1487,9 +1491,9 @@ class WorkCountry {
   String get kindLabel {
     switch (kind.trim()) {
       case 'production':
-        return '制作';
+        return folioTranslate('meta.country.production');
       case 'origin':
-        return '原产';
+        return folioTranslate('meta.country.origin');
       default:
         return kind.trim();
     }
@@ -1520,58 +1524,12 @@ class ContentRating {
 
 const _contentRatingOrder = ['CN', 'HK', 'TW', 'MO', 'US', 'GB', 'JP', 'KR', 'DE', 'FR', 'CA', 'AU'];
 
-const _contentRatingCountries = {
-  'CN': '中国大陆',
-  'HK': '中国香港',
-  'TW': '中国台湾',
-  'MO': '中国澳门',
-  'US': '美国',
-  'GB': '英国',
-  'JP': '日本',
-  'KR': '韩国',
-  'DE': '德国',
-  'FR': '法国',
-  'CA': '加拿大',
-  'AU': '澳大利亚',
-  'RU': '俄罗斯',
-  'IN': '印度',
-  'BR': '巴西',
-  'IT': '意大利',
-  'ES': '西班牙',
-  'NL': '荷兰',
-  'SE': '瑞典',
-  'NO': '挪威',
-  'DK': '丹麦',
-  'FI': '芬兰',
-  'PL': '波兰',
-  'NZ': '新西兰',
-  'SG': '新加坡',
-  'TH': '泰国',
-  'MX': '墨西哥',
-  'AR': '阿根廷',
-  'IE': '爱尔兰',
-  'CH': '瑞士',
-  'AT': '奥地利',
-  'BE': '比利时',
-  'PT': '葡萄牙',
-  'CZ': '捷克',
-  'GR': '希腊',
-  'HU': '匈牙利',
-  'MY': '马来西亚',
-  'RO': '罗马尼亚',
-  'TR': '土耳其',
-  'PH': '菲律宾',
-  'ID': '印度尼西亚',
-  'ZA': '南非',
-  'IL': '以色列',
-  'UA': '乌克兰',
-  'CL': '智利',
-  'CO': '哥伦比亚',
-  'SK': '斯洛伐克',
-  'HR': '克罗地亚',
-  'BG': '保加利亚',
-  'IS': '冰岛',
-  'LU': '卢森堡',
+const _contentRatingCountryCodes = {
+  'CN', 'HK', 'TW', 'MO', 'US', 'GB', 'JP', 'KR', 'DE', 'FR', 'CA', 'AU',
+  'RU', 'IN', 'BR', 'IT', 'ES', 'NL', 'SE', 'NO', 'DK', 'FI', 'PL', 'NZ',
+  'SG', 'TH', 'MX', 'AR', 'IE', 'CH', 'AT', 'BE', 'PT', 'CZ', 'GR', 'HU',
+  'MY', 'RO', 'TR', 'PH', 'ID', 'ZA', 'IL', 'UA', 'CL', 'CO', 'SK', 'HR',
+  'BG', 'IS', 'LU',
 };
 
 String _regionKey(String code) {
@@ -1614,16 +1572,12 @@ List<ContentRating> sortedContentRatings(List<ContentRating> rows) {
 }
 
 String contentRatingCountry(String code) {
-  switch (_regionKey(code)) {
-    case 'HK':
-      return '中国香港';
-    case 'MO':
-      return '中国澳门';
-    case 'TW':
-      return '中国台湾';
+  final key = _regionKey(code);
+  if (_contentRatingCountryCodes.contains(key) || key.length == 2) {
+    final translated = folioTranslate('geo.$key');
+    if (translated != 'geo.$key') return translated;
   }
-  final key = code.trim().toUpperCase();
-  return _contentRatingCountries[key] ?? key;
+  return key;
 }
 
 String contentRatingFlagCode(String code) {
@@ -1675,7 +1629,7 @@ class WorkVideo {
     if (title != null && title.isNotEmpty) return title;
     final kind = type?.trim();
     if (kind != null && kind.isNotEmpty) return kind;
-    return '视频';
+    return folioTranslate('common.video');
   }
 
   String get meta {
@@ -1683,7 +1637,7 @@ class WorkVideo {
       if (site != null && site!.trim().isNotEmpty) site!.trim() else '—',
       if (type != null && type!.trim().isNotEmpty) type!.trim(),
       if (language != null && language!.trim().isNotEmpty) language!.trim(),
-      if (official != null) (official! ? '官方' : '非官方'),
+      if (official != null) (official! ? folioTranslate('common.official') : folioTranslate('common.unofficial')),
     ];
     return parts.join(' · ');
   }
@@ -1768,9 +1722,9 @@ String providerTitle(String provider) {
     case 'imdb':
       return 'IMDb';
     case 'rottentomatoes':
-      return '烂番茄';
+      return folioTranslate('meta.rating.rottenTomatoes');
     case 'rt_audience':
-      return '观众';
+      return folioTranslate('meta.rating.audience');
     case 'metacritic':
       return 'Metacritic';
     case 'wikidata':
@@ -1822,17 +1776,17 @@ String? providerLogoAsset(String provider) {
 String artworkKindLabel(String kind) {
   switch (kind) {
     case 'poster':
-      return '海报';
+      return folioTranslate('meta.media.poster');
     case 'backdrop':
-      return '背景';
+      return folioTranslate('meta.media.backdrop');
     case 'still':
-      return '剧照';
+      return folioTranslate('meta.media.still');
     case 'logo':
       return 'Logo';
     case 'collection_poster':
-      return '系列海报';
+      return folioTranslate('meta.media.seriesPoster');
     case 'collection_backdrop':
-      return '系列背景';
+      return folioTranslate('meta.media.seriesBackdrop');
     default:
       return kind;
   }
@@ -2109,7 +2063,7 @@ class WorkDetail {
 
     String? flag(bool? value) {
       if (value == null) return null;
-      return value ? '是' : '否';
+      return value ? folioTranslate('meta.yes') : folioTranslate('meta.no');
     }
 
     String? namedLanguage(String? code) {
@@ -2137,31 +2091,31 @@ class WorkDetail {
     }
 
     push('ID', '$id');
-    push('类型', kind == 'series' ? '剧集' : '电影');
-    push('来源', sourceProvider?.trim().isNotEmpty == true ? sourceProvider!.toUpperCase() : null);
-    push('原始片名', originalTitle);
-    push('原始语言', namedLanguage(originalLanguage));
-    push('年份', year?.toString());
-    push('首映/首播', premiereDate);
-    push('最后播出', lastAirDate);
-    push('片长', runtimeMinutes == null ? null : '$runtimeMinutes 分钟');
-    push('状态', status);
-    push('节目形态', showType);
-    push('制作中', flag(inProduction));
-    push('成人内容', flag(adult));
+    push(folioTranslate('work.fact.kind'), kind == 'series' ? folioTranslate('common.series') : folioTranslate('common.movie'));
+    push(folioTranslate('work.fact.source'), sourceProvider?.trim().isNotEmpty == true ? sourceProvider!.toUpperCase() : null);
+    push(folioTranslate('work.fact.originalTitle'), originalTitle);
+    push(folioTranslate('work.fact.originalLanguage'), namedLanguage(originalLanguage));
+    push(folioTranslate('work.fact.year'), year?.toString());
+    push(folioTranslate('work.fact.premiere'), premiereDate);
+    push(folioTranslate('work.fact.lastAir'), lastAirDate);
+    push(folioTranslate('work.fact.runtime'), runtimeMinutes == null ? null : folioTranslate('work.fact.runtimeValue', {'n': runtimeMinutes}));
+    push(folioTranslate('work.fact.status'), status);
+    push(folioTranslate('work.fact.showType'), showType);
+    push(folioTranslate('work.fact.inProduction'), flag(inProduction));
+    push(folioTranslate('work.fact.adult'), flag(adult));
     final seasonEpisode = [
-      if (numberOfSeasons != null) '${numberOfSeasons}季',
-      if (numberOfEpisodes != null) '${numberOfEpisodes}集',
+      if (numberOfSeasons != null) folioTranslate('work.fact.seasonCount', {'n': numberOfSeasons}),
+      if (numberOfEpisodes != null) folioTranslate('work.fact.episodeCount', {'n': numberOfEpisodes}),
     ].join();
-    push('季集', seasonEpisode.isEmpty ? null : seasonEpisode);
-    push('热度', popularity?.toStringAsFixed(3));
-    push('预算', money(budget));
-    push('票房', money(revenue));
-    push('系列', collectionName);
-    push('系列 ID', collectionExternalId);
-    push('奖项', awards);
+    push(folioTranslate('work.fact.seasonsEps'), seasonEpisode.isEmpty ? null : seasonEpisode);
+    push(folioTranslate('work.fact.popularity'), popularity?.toStringAsFixed(3));
+    push(folioTranslate('work.fact.budget'), money(budget));
+    push(folioTranslate('work.fact.revenue'), money(revenue));
+    push(folioTranslate('work.fact.collection'), collectionName);
+    push(folioTranslate('work.fact.collectionId'), collectionExternalId);
+    push(folioTranslate('work.fact.awards'), awards);
     final site = homepage?.trim();
-    push('官网', site, href: site);
+    push(folioTranslate('work.fact.website'), site, href: site);
     return rows;
   }
 
@@ -2261,7 +2215,7 @@ class EpisodeRow {
 
   String get heading {
     final name = title?.trim();
-    if (name == null || name.isEmpty) return '第 $number 集';
+    if (name == null || name.isEmpty) return folioTranslate('common.episodeN', {'n': number});
     return '$number. $name';
   }
 
@@ -2344,7 +2298,7 @@ class EpisodeDetail {
   }
 
   String get seasonHeading {
-    final base = '第 $seasonNumber 季';
+    final base = folioTranslate('common.seasonN', {'n': seasonNumber});
     final name = seasonName?.trim();
     if (name == null || name.isEmpty || name == base || RegExp(r'^season\s*\d+$', caseSensitive: false).hasMatch(name)) {
       return base;
@@ -2440,9 +2394,9 @@ class SeasonDetail {
     if (minutes <= 0) return null;
     final hours = minutes ~/ 60;
     final rest = minutes % 60;
-    if (hours <= 0) return '$rest 分钟';
-    if (rest == 0) return '$hours 小时';
-    return '$hours 小时 $rest 分钟';
+    if (hours <= 0) return folioTranslate('common.minutesOnly', {'m': rest});
+    if (rest == 0) return folioTranslate('common.hoursOnly', {'h': hours});
+    return folioTranslate('common.hoursMinutes', {'h': hours, 'm': rest});
   }
 
   String? get averageScore {

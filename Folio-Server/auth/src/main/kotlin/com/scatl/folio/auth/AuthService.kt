@@ -3,14 +3,17 @@ package com.scatl.folio.auth
 import com.scatl.folio.catalog.ArtworkKind
 import com.scatl.folio.catalog.OwnerType
 import com.scatl.folio.entity.AppUser
+import com.scatl.folio.entity.AppUserSettings
 import com.scatl.folio.settings.FolioSettings
 import com.scatl.folio.entity.LibraryAccess
 import com.scatl.folio.entity.UserLibraryPermission
 import com.scatl.folio.entity.UserLibraryPermissionId
 import com.scatl.folio.entity.UserRole
 import com.scatl.folio.repository.AppUserRepository
+import com.scatl.folio.repository.AppUserSettingsRepository
 import com.scatl.folio.repository.ArtworkRepository
 import com.scatl.folio.repository.UserLibraryPermissionRepository
+import com.scatl.folio.settings.UiLocales
 import com.scatl.folio.util.TmdbImageUrls
 import jakarta.persistence.EntityManager
 import org.springframework.http.HttpStatus
@@ -27,6 +30,7 @@ open class AuthService(
     private val artworks: ArtworkRepository,
     private val sessions: UserSessionService,
     private val libraryPermissions: UserLibraryPermissionRepository,
+    private val userSettings: AppUserSettingsRepository,
     private val entityManager: EntityManager,
     private val appSettings: FolioSettings,
 ) {
@@ -47,7 +51,28 @@ open class AuthService(
     @Transactional(readOnly = true)
     open fun viewByUsername(username: String): AuthUserView {
         val user = users.findByUsername(username.trim())
-            ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED, "未登录")
+            ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED, "error.unauthorized")
+        return view(user)
+    }
+
+    @Transactional
+    open fun updateUiLocale(username: String, body: UiLocaleUpdate): AuthUserView {
+        val user = users.findByUsername(username.trim())
+            ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED, "error.unauthorized")
+        val userId = user.id ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED, "error.unauthorized")
+        val incoming = body.uiLocale?.trim().orEmpty()
+        val locale = if (incoming.isEmpty()) {
+            null
+        } else {
+            UiLocales.normalize(incoming)
+                ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.unsupportedUiLanguage")
+        }
+        val row = userSettings.findById(userId).orElseGet {
+            AppUserSettings().apply { this.userId = userId }
+        }
+        row.uiLocale = locale
+        row.updatedAt = Instant.now()
+        userSettings.save(row)
         return view(user)
     }
 
@@ -66,7 +91,7 @@ open class AuthService(
         validateUsername(username)
         validatePassword(body.password)
         if (users.existsByUsername(username)) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "用户名已被使用")
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.usernameTaken")
         }
         val now = Instant.now()
         val role = body.role?.let(::parseRole) ?: UserRole.USER
@@ -85,7 +110,7 @@ open class AuthService(
     @Transactional
     open fun updateUser(id: Long, actor: String, body: UpdateUserRequest): AuthUserView {
         val user = users.findById(id).orElseThrow {
-            ResponseStatusException(HttpStatus.NOT_FOUND, "用户不存在")
+            ResponseStatusException(HttpStatus.NOT_FOUND, "error.userNotFound")
         }
         val nextUsername = body.username?.trim().orEmpty()
         val nextPassword = body.newPassword?.takeIf { it.isNotBlank() }
@@ -99,19 +124,19 @@ open class AuthService(
             nextDisabled == null &&
             libraries == null
         ) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "没有要修改的内容")
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.nothingToUpdate")
         }
         val role = nextRole ?: user.role
         val disabled = nextDisabled ?: user.disabled
         if (disabled && !user.disabled && user.username == actor) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "不能停用当前登录的账号")
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.cannotDisableSelf")
         }
         ensureAdminRemains(user, deleting = false, nextRole = role, nextDisabled = disabled)
         val previousUsername = user.username
         if (nextUsername.isNotEmpty() && nextUsername != user.username) {
             validateUsername(nextUsername)
             if (users.existsByUsername(nextUsername)) {
-                throw ResponseStatusException(HttpStatus.BAD_REQUEST, "用户名已被使用")
+                throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.usernameTaken")
             }
             user.username = nextUsername
         }
@@ -140,10 +165,10 @@ open class AuthService(
     @Transactional
     open fun deleteUser(id: Long, actor: String) {
         val user = users.findById(id).orElseThrow {
-            ResponseStatusException(HttpStatus.NOT_FOUND, "用户不存在")
+            ResponseStatusException(HttpStatus.NOT_FOUND, "error.userNotFound")
         }
         if (user.username == actor) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "不能删除当前登录的账号")
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.cannotDeleteSelf")
         }
         ensureAdminRemains(user, deleting = true, nextRole = UserRole.USER, nextDisabled = true)
         val username = user.username
@@ -154,20 +179,20 @@ open class AuthService(
     @Transactional
     open fun updateAccount(currentUsername: String, body: AccountUpdateRequest): AuthUserView {
         val user = users.findByUsername(currentUsername)
-            ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED, "未登录")
+            ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED, "error.unauthorized")
         if (!passwords.matches(body.currentPassword, user.passwordHash)) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "当前密码不正确")
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.wrongPassword")
         }
         val nextUsername = body.username?.trim().orEmpty()
         val nextPassword = body.newPassword?.takeIf { it.isNotBlank() }
         if (nextUsername.isEmpty() && nextPassword == null) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "没有要修改的内容")
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.nothingToUpdate")
         }
         val previousUsername = user.username
         if (nextUsername.isNotEmpty() && nextUsername != user.username) {
             validateUsername(nextUsername)
             if (users.existsByUsername(nextUsername)) {
-                throw ResponseStatusException(HttpStatus.BAD_REQUEST, "用户名已被使用")
+                throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.usernameTaken")
             }
             user.username = nextUsername
         }
@@ -183,7 +208,7 @@ open class AuthService(
     }
 
     private fun hash(raw: String): String =
-        passwords.encode(raw) ?: error("无法生成密码哈希")
+        passwords.encode(raw) ?: error("password hash failed")
 
     private fun view(user: AppUser): AuthUserView =
         view(user, libraryPermissions.findByIdUserId(requireNotNull(user.id)))
@@ -201,6 +226,7 @@ open class AuthService(
                 .map { LibraryPermissionView(it.id.libraryId, it.access.name) }
         },
         scrapeLanguage = appSettings.current().tmdbLanguage,
+        uiLocale = userSettings.findById(requireNotNull(user.id)).orElse(null)?.uiLocale,
     )
 
     private fun replaceLibraries(userId: Long, role: UserRole, inputs: List<LibraryPermissionInput>) {
@@ -238,7 +264,7 @@ open class AuthService(
         ).setParameter("ids", ids).resultList as List<Number>).map { it.toLong() }.toSet()
         val missing = ids.filterNot { it in found }
         if (missing.isNotEmpty()) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "资料库不存在: ${missing.joinToString()}")
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.librariesMissing")
         }
     }
 
@@ -246,25 +272,25 @@ open class AuthService(
         when (raw.trim().uppercase()) {
             "READ" -> LibraryAccess.READ
             "WRITE" -> LibraryAccess.WRITE
-            else -> throw ResponseStatusException(HttpStatus.BAD_REQUEST, "资料库权限无效")
+            else -> throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.invalidLibraryAccess")
         }
 
     private fun parseRole(raw: String): UserRole =
         when (raw.trim().uppercase()) {
             "ADMIN" -> UserRole.ADMIN
             "USER" -> UserRole.USER
-            else -> throw ResponseStatusException(HttpStatus.BAD_REQUEST, "角色无效")
+            else -> throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.invalidRole")
         }
 
     private fun validateUsername(name: String) {
         if (!USERNAME.matches(name)) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "用户名只能包含字母、数字、点、下划线和短横线")
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.invalidUsername")
         }
     }
 
     private fun validatePassword(raw: String) {
         if (raw.length < 4) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "密码至少 4 个字符")
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.passwordMinLength")
         }
     }
 
@@ -277,7 +303,7 @@ open class AuthService(
         val activeAdmin = user.role == UserRole.ADMIN && !user.disabled
         val staysActiveAdmin = !deleting && nextRole == UserRole.ADMIN && !nextDisabled
         if (activeAdmin && !staysActiveAdmin && users.countByRoleAndDisabled(UserRole.ADMIN, false) <= 1) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "至少保留一个可用的管理员")
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.keepOneAdmin")
         }
     }
 

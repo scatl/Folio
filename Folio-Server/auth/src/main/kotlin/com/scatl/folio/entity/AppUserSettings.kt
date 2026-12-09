@@ -28,6 +28,10 @@ open class AppUserSettings {
     @Column(name = "tmdb_logo_size", nullable = false, length = 32)
     open var tmdbLogoSize: String = "original"
 
+    /** Null means follow the client system/browser language. */
+    @Column(name = "ui_locale", length = 16)
+    open var uiLocale: String? = null
+
     @Column(name = "updated_at", nullable = false)
     open var updatedAt: Instant = Instant.EPOCH
 }

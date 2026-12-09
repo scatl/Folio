@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { computed, nextTick, onActivated, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { deleteLibrary, getHome, getScrapeJobStats, getSettings, getWatchlist, getWorkCard, listLibraries, listLibraryCollections, listPlaylists, listReviewFiles, listWorks, putWorkWatch, reorderLibraries, scanLibrary } from '../api/client'
@@ -15,6 +16,8 @@ import PosterWallSkeleton from '../components/PosterWallSkeleton.vue'
 import { browseActive, browseParams, emptyBrowseFilter } from '../lib/browse'
 import { confirmDialog } from '../lib/confirm'
 import { noteWatch, playlistTick, watchlistTick, watchMarks } from '../lib/watchMarks'
+
+const { t } = useI18n()
 
 defineOptions({ name: 'PosterWallView' })
 
@@ -120,26 +123,26 @@ const homeBooting = computed(
 
 const statusText = computed(() => {
   if (homeBooting.value) return ''
-  if (librariesLoading.value || loading.value) return isHome.value ? '' : '正在整理海报墙'
+  if (librariesLoading.value || loading.value) return isHome.value ? '' : t('wall.organizing')
   if (error.value) return error.value
   if (isHome.value) {
-    if (noLibraries.value) return '还没有资料库'
+    if (noLibraries.value) return t('wall.noLibraries')
     if (homeSearching.value) {
-      if (!homeQuery.value) return '搜索全部作品'
-      return homeLoading.value ? '正在搜索' : `「${homeQuery.value}」 · 共 ${homeTotal.value} 部`
+      if (!homeQuery.value) return t('wall.searchAll')
+      return homeLoading.value ? t('wall.searching') : t('wall.searchResult', { query: homeQuery.value, total: homeTotal.value })
     }
     if (homeLibrariesOk.value && homeRecentOk.value) {
-      return `${libraries.value.length} 个资料库 · ${recentTotal.value} 部作品`
+      return t('wall.librariesAndWorks', { libraries: libraries.value.length, works: recentTotal.value })
     }
-    if (homeLibrariesOk.value) return `${libraries.value.length} 个资料库`
-    if (homeRecentOk.value) return `${recentTotal.value} 部作品`
+    if (homeLibrariesOk.value) return t('wall.librariesCount', { n: libraries.value.length })
+    if (homeRecentOk.value) return t('wall.worksCount', { n: recentTotal.value })
     return ''
   }
-  if (!activeLibrary.value) return '选择一个资料库'
+  if (!activeLibrary.value) return t('wall.pickLibrary')
   if (isMovieLibrary.value && movieTab.value === 'collections') {
-    return `${activeLibrary.value.name} · ${collections.value.length} 个系列`
+    return t('wall.libraryCollections', { name: activeLibrary.value.name, n: collections.value.length })
   }
-  return `${activeLibrary.value.name} · 共 ${total.value} 部作品`
+  return t('wall.libraryWorks', { name: activeLibrary.value.name, n: total.value })
 })
 
 const showHomeStatus = computed(() => !homeBooting.value && (!!statusText.value || !!error.value))
@@ -316,7 +319,7 @@ async function refreshWatchlist() {
     homeWatchlistOk.value = true
     watchlist.value = items
   } catch {
-    // 保留上次成功的清单
+    // Keep the last successful list
   }
   void refreshWatchScroll()
 }
@@ -377,7 +380,7 @@ async function refreshPlaylists() {
     homePlaylistsOk.value = true
     playlists.value = items
   } catch {
-    // 保留上次成功的清单
+    // Keep the last successful list
   }
   void refreshListScroll()
 }
@@ -416,7 +419,7 @@ async function loadLibraries() {
       panel.value = 'home'
     }
   } catch (e) {
-    error.value = e instanceof Error ? e.message : '资料库加载失败'
+    error.value = e instanceof Error ? e.message : t('error.libraryLoadFailed')
     libraries.value = []
     homeLibrariesOk.value = false
     activeLibraryId.value = null
@@ -446,7 +449,7 @@ function onLibraryDragOver(id: number, event: DragEvent) {
   if (!(row instanceof HTMLElement)) return
   const rect = row.getBoundingClientRect()
   const before = event.clientY < rect.top + rect.height / 2
-  // 先按「悬停项前/后」算插入点，再去掉正在拖的项。
+  // Insert relative to the hovered row, then drop the dragged item.
   const rest = current.filter((item) => item.id !== fromId)
   const overInRest = rest.findIndex((item) => item.id === id)
   if (overInRest < 0) return
@@ -470,7 +473,7 @@ async function onLibraryDragEnd() {
   try {
     await reorderLibraries(ids)
   } catch (e) {
-    error.value = e instanceof Error ? e.message : '资料库排序失败'
+    error.value = e instanceof Error ? e.message : t('error.librarySortFailed')
     await loadLibraries()
   }
 }
@@ -506,7 +509,7 @@ async function loadHome() {
     playlists.value = home.playlists ?? []
     if (home.setup) tmdbConfigured.value = home.setup.tmdbConfigured
   } catch (e) {
-    error.value = e instanceof Error ? e.message : '首页加载失败'
+    error.value = e instanceof Error ? e.message : t('error.homeLoadFailed')
     libraries.value = []
     recentWorks.value = []
     recentTotal.value = 0
@@ -561,7 +564,7 @@ async function fetchPage(nextPage: number, append: boolean) {
     ok = true
   } catch (e) {
     if (generation !== wallGeneration) return
-    error.value = e instanceof Error ? e.message : '加载失败'
+    error.value = e instanceof Error ? e.message : t('error.loadFailed')
     if (!append) items.value = []
   } finally {
     if (generation === wallGeneration) {
@@ -601,7 +604,7 @@ function placeCard(list: WorkCard[], card: WorkCard, windowFull: boolean): WorkC
   return next
 }
 
-/** 首页近期作品：按最近刮削置顶，最多 50 条。 */
+/** Home recent works: newest scrapes first, capped at 50. */
 function placeRecentCard(list: WorkCard[], card: WorkCard): WorkCard[] {
   return [card, ...list.filter((work) => work.id !== card.id)].slice(0, 50)
 }
@@ -707,11 +710,11 @@ async function removeLibrary(id: number) {
   libraryMenuId.value = null
   if (deletingLibraryId.value != null) return
   const library = libraries.value.find((item) => item.id === id)
-  const name = library?.name || '这个资料库'
+  const name = library?.name || t('wall.thisLibrary')
   const ok = await confirmDialog({
-    title: '删除资料库',
-    message: `删除资料库「${name}」？\n磁盘上的视频会保留，已刮削的作品资料也会保留。`,
-    confirmLabel: '删除',
+    title: t('wall.deleteLibrary'),
+    message: t('wall.deleteLibraryConfirm', { name }),
+    confirmLabel: t('common.delete'),
     danger: true,
   })
   if (!ok) return
@@ -723,9 +726,9 @@ async function removeLibrary(id: number) {
       await router.push({ name: 'wall' })
     }
     await loadLibraries()
-    showToast(`已删除「${name}」`)
+    showToast(t('wall.deletedNamed', { name }))
   } catch (e) {
-    error.value = e instanceof Error ? e.message : '删除资料库失败'
+    error.value = e instanceof Error ? e.message : t('error.libraryDeleteFailed')
   } finally {
     deletingLibraryId.value = null
   }
@@ -739,9 +742,9 @@ async function scanOne(id: number) {
   error.value = null
   try {
     await scanLibrary(id)
-    showToast(`已开始扫描「${library?.name || '资料库'}」`)
+    showToast(t('wall.scanStarted', { name: library?.name || t('wall.fallbackLibrary') }))
   } catch (e) {
-    error.value = e instanceof Error ? e.message : '扫描失败'
+    error.value = e instanceof Error ? e.message : t('error.scanFailed')
   } finally {
     scanningLibraryId.value = null
   }
@@ -762,7 +765,7 @@ async function loadCollections() {
   try {
     collections.value = await listLibraryCollections(libraryId)
   } catch (e) {
-    error.value = e instanceof Error ? e.message : '系列加载失败'
+    error.value = e instanceof Error ? e.message : t('error.collectionLoadFailed')
     collections.value = []
   } finally {
     collectionsLoading.value = false
@@ -888,7 +891,7 @@ async function searchHome(nextPage: number, append: boolean) {
     homeTotalPages.value = data.totalPages
   } catch (e) {
     if (generation !== wallGeneration) return
-    error.value = e instanceof Error ? e.message : '搜索失败'
+    error.value = e instanceof Error ? e.message : t('error.searchFailed')
     if (!append) homeResults.value = []
   } finally {
     if (generation === wallGeneration) {
@@ -919,7 +922,7 @@ async function markWork(work: WorkCard, watched: boolean) {
       continueWatching.value = continueWatching.value.filter((item) => item.workId !== work.id)
     }
   } catch (e) {
-    error.value = e instanceof Error ? e.message : '标记失败'
+    error.value = e instanceof Error ? e.message : t('error.markFailed')
   }
 }
 
@@ -1039,7 +1042,7 @@ function openCreateLibrary() {
 
 function onLibraryCreated(library: MediaLibrary) {
   showCreateLibrary.value = false
-  showToast(`已创建「${library.name}」，正在后台扫描并入队刮削`)
+  showToast(t('wall.libraryCreated', { name: library.name }))
   void loadLibraries().then(() => selectLibrary(library.id))
   void loadTaskBadge()
 }
@@ -1249,7 +1252,7 @@ onBeforeUnmount(() => {
 <template>
   <Teleport to="body">
     <template v-if="libraryMenuId != null">
-      <button type="button" class="more-scrim" aria-label="关闭菜单" @click="libraryMenuId = null" />
+      <button type="button" class="more-scrim" :aria-label="t('common.close')" @click="libraryMenuId = null" />
       <div class="more-menu" :style="libraryMenuStyle" role="menu">
         <button
           v-if="libraryMenuId != null && canWriteLibrary(libraryMenuId)"
@@ -1258,7 +1261,7 @@ onBeforeUnmount(() => {
           :disabled="scanningLibraryId != null"
           @click="libraryMenuId != null && scanOne(libraryMenuId)"
         >
-          {{ scanningLibraryId === libraryMenuId ? '扫描中…' : '扫描' }}
+          {{ scanningLibraryId === libraryMenuId ? t('wall.scanning') : t('wall.scan') }}
         </button>
         <button
           v-if="isAdmin"
@@ -1268,27 +1271,27 @@ onBeforeUnmount(() => {
           :disabled="deletingLibraryId === libraryMenuId"
           @click="libraryMenuId != null && removeLibrary(libraryMenuId)"
         >
-          {{ deletingLibraryId === libraryMenuId ? '删除中…' : '删除' }}
+          {{ deletingLibraryId === libraryMenuId ? t('common.deleting') : t('common.delete') }}
         </button>
       </div>
     </template>
   </Teleport>
   <div class="shell" :class="{ collapsed: sidebarCollapsed, 'nav-open': navOpen }">
-    <button v-if="navOpen" type="button" class="nav-scrim" aria-label="关闭导航" @click="closeNav" />
-    <aside class="sidebar" :role="navOpen ? 'dialog' : undefined" :aria-modal="navOpen || undefined" aria-label="导航">
+    <button v-if="navOpen" type="button" class="nav-scrim" :aria-label="t('common.close')" @click="closeNav" />
+    <aside class="sidebar" :role="navOpen ? 'dialog' : undefined" :aria-modal="navOpen || undefined" :aria-label="t('nav.settings')">
       <div class="sheet-grabber" aria-hidden="true" />
       <div class="sidebar-top">
         <button
           type="button"
           class="collapse-btn desk-collapse"
-          :aria-label="sidebarCollapsed ? '展开侧边栏' : '收起侧边栏'"
-          :title="sidebarCollapsed ? '展开' : '收起'"
+          :aria-label="sidebarCollapsed ? t('wall.expandSidebar') : t('wall.collapseSidebar')"
+          :title="sidebarCollapsed ? t('wall.expand') : t('wall.collapse')"
           @click="toggleSidebar"
         >
           <span aria-hidden="true">{{ sidebarCollapsed ? '›' : '‹' }}</span>
         </button>
-        <p class="sidebar-label">导航</p>
-        <button type="button" class="drawer-close" @click="closeNav">关闭</button>
+        <p class="sidebar-label">{{ t('wall.nav') }}</p>
+        <button type="button" class="drawer-close" @click="closeNav">{{ t('common.close') }}</button>
       </div>
 
       <nav class="library-nav">
@@ -1296,7 +1299,7 @@ onBeforeUnmount(() => {
           type="button"
           class="library-item"
           :class="{ active: isHome }"
-          title="首页"
+          :title="t('wall.home')"
           @click="goHome"
         >
           <span class="library-icon home-icon" aria-hidden="true">
@@ -1310,7 +1313,7 @@ onBeforeUnmount(() => {
             </svg>
           </span>
           <span class="library-text">
-            <strong>首页</strong>
+            <strong>{{ t('wall.home') }}</strong>
           </span>
         </button>
 
@@ -1328,8 +1331,8 @@ onBeforeUnmount(() => {
             type="button"
             class="drag-handle"
             draggable="true"
-            title="拖动排序"
-            aria-label="拖动排序"
+            :title="t('common.dragToReorder')"
+            :aria-label="t('common.dragToReorder')"
             @dragstart="onLibraryDragStart(library.id, $event)"
             @dragend="onLibraryDragEnd"
             @click.stop
@@ -1361,7 +1364,7 @@ onBeforeUnmount(() => {
             </span>
             <span class="library-text">
               <strong>{{ library.name }}</strong>
-              <small>{{ library.kind === 'series' ? '剧集' : '电影' }}</small>
+              <small>{{ library.kind === 'series' ? t('common.episode') : t('common.movie') }}</small>
             </span>
           </button>
           <div v-if="showLibraryMenu(library.id)" class="library-more">
@@ -1369,11 +1372,11 @@ onBeforeUnmount(() => {
               type="button"
               class="more-btn"
               :aria-expanded="libraryMenuId === library.id"
-              :title="`${library.name} 的更多操作`"
+              :title="t('wall.libraryMore', { name: library.name })"
               @click.stop="toggleLibraryMenu(library.id, $event)"
             >
               <span aria-hidden="true">···</span>
-              <span class="sr-only">更多</span>
+              <span class="sr-only">{{ t('common.more') }}</span>
             </button>
           </div>
         </div>
@@ -1385,7 +1388,7 @@ onBeforeUnmount(() => {
           v-if="isAdmin"
           type="button"
           class="library-item create"
-          title="创建资料库"
+          :title="t('wall.createLibrary')"
           @click="openCreateLibrary"
         >
           <span class="library-icon create-icon" aria-hidden="true">
@@ -1394,10 +1397,10 @@ onBeforeUnmount(() => {
             </svg>
           </span>
           <span class="library-text">
-            <strong>创建资料库</strong>
+            <strong>{{ t('wall.createLibrary') }}</strong>
           </span>
         </button>
-        <button v-if="isAdmin" type="button" class="library-item" title="日志" @click="openLogs">
+        <button v-if="isAdmin" type="button" class="library-item" :title="t('nav.logs')" @click="openLogs">
           <span class="library-icon settings-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none">
               <path d="M6 3h9l3 3v15H6V3z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
@@ -1406,10 +1409,10 @@ onBeforeUnmount(() => {
             </svg>
           </span>
           <span class="library-text">
-            <strong>日志</strong>
+            <strong>{{ t('nav.logs') }}</strong>
           </span>
         </button>
-        <button type="button" class="library-item" title="设置" @click="openSettings">
+        <button type="button" class="library-item" :title="t('nav.settings')" @click="openSettings">
           <span class="library-icon settings-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none">
               <circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.8" />
@@ -1422,10 +1425,10 @@ onBeforeUnmount(() => {
             </svg>
           </span>
           <span class="library-text">
-            <strong>设置</strong>
+            <strong>{{ t('nav.settings') }}</strong>
           </span>
         </button>
-        <button type="button" class="library-item danger" title="退出登录" @click="logout">
+        <button type="button" class="library-item danger" :title="t('nav.signOut')" @click="logout">
           <span class="library-icon logout-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none">
               <path d="M10 7V5a2 2 0 0 1 2-2h7v18h-7a2 2 0 0 1-2-2v-2" stroke="currentColor" stroke-width="1.8" />
@@ -1433,7 +1436,7 @@ onBeforeUnmount(() => {
             </svg>
           </span>
           <span class="library-text">
-            <strong>退出登录</strong>
+            <strong>{{ t('wall.signOut') }}</strong>
           </span>
         </button>
       </div>
@@ -1442,10 +1445,10 @@ onBeforeUnmount(() => {
     <div class="main">
       <section v-if="isAdmin && tmdbConfigured === false && !librariesLoading && libraries.length && !homeSearching" class="setup-banner">
         <div>
-          <h2>先配置 TMDB API Key</h2>
-          <p>没有 Key 时可以浏览已有海报，但新的刮削无法进行。</p>
+          <h2>{{ t('wall.needTmdbTitle') }}</h2>
+          <p>{{ t('wall.needTmdbBrowse') }}</p>
         </div>
-        <button type="button" class="review-link primary" @click="openSettings">去配置</button>
+        <button type="button" class="review-link primary" @click="openSettings">{{ t('wall.configure') }}</button>
       </section>
       <template v-if="isHome">
         <header class="masthead home-masthead" :class="{ onboarding: noLibraries && !librariesLoading, searching: homeSearching }">
@@ -1453,28 +1456,28 @@ onBeforeUnmount(() => {
             <p class="brand-mark">Folio</p>
             <h1>Folio</h1>
             <p v-if="noLibraries && !librariesLoading && isAdmin && tmdbConfigured === false" class="lede">
-              先配置 TMDB API Key，刮削才能搜索和建档。
+              {{ t('wall.needTmdbScrape') }}
             </p>
             <p v-else-if="noLibraries && !librariesLoading && isAdmin" class="lede">
-              还没有资料库。先创建一个，选择本地影视目录，刮削后海报会汇集到这里。
+              {{ t('wall.createLibraryLede') }}
             </p>
             <p v-else-if="noLibraries && !librariesLoading" class="lede">
-              还没有资料库。请管理员创建。
+              {{ t('wall.noLibraries') }}。{{ t('wall.askAdmin') }}
             </p>
-            <p v-else class="lede">最新刮削的作品会汇总在这里。</p>
+            <p v-else class="lede">{{ t('wall.homeRecentLede') }}</p>
           </div>
           <div v-else class="brand-block">
             <button type="button" class="review-link search-back" @click="leaveSearch">
               <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
                 <path d="M15 6l-6 6 6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
               </svg>
-              返回
+              {{ t('common.back') }}
             </button>
-            <h1>搜索</h1>
+            <h1>{{ t('wall.search') }}</h1>
           </div>
           <div class="controls">
-            <button type="button" class="menu-btn" aria-label="打开导航" @click="openNav">
-              菜单
+            <button type="button" class="menu-btn" :aria-label="t('common.openNav')" @click="openNav">
+              {{ t('wall.menu') }}
             </button>
             <button
               v-if="isAdmin && noLibraries && !librariesLoading && tmdbConfigured === false"
@@ -1482,7 +1485,7 @@ onBeforeUnmount(() => {
               class="review-link primary"
               @click="openSettings"
             >
-              去配置
+              {{ t('wall.configure') }}
             </button>
             <button
               v-else-if="isAdmin && noLibraries && !librariesLoading && tmdbConfigured === true"
@@ -1490,19 +1493,19 @@ onBeforeUnmount(() => {
               class="review-link primary"
               @click="openCreateLibrary"
             >
-              创建资料库
+              {{ t('wall.createLibrary') }}
             </button>
             <button v-else-if="isAdmin && !librariesLoading && !noLibraries && !homeSearching" type="button" class="review-link" @click="openTasks">
-              刮削任务
+              {{ t('nav.tasks') }}
               <span v-if="taskBadge > 0" class="badge">{{ taskBadge }}</span>
             </button>
             <div v-if="!noLibraries" class="search-line">
               <label class="search">
-                <span class="sr-only">搜索全部作品</span>
+                <span class="sr-only">{{ t('wall.searchAll') }}</span>
                 <input
                   v-model="homeSearchInput"
                   type="search"
-                  placeholder="搜索片名、类型、演职员…"
+                  :placeholder="t('wall.searchPlaceholder')"
                   autocomplete="off"
                   @input="onHomeSearchInput"
                 />
@@ -1519,12 +1522,12 @@ onBeforeUnmount(() => {
           </p>
         </div>
 
-        <section v-if="homeBooting" class="home-booting" aria-busy="true" aria-label="正在加载">
+        <section v-if="homeBooting" class="home-booting" aria-busy="true" :aria-label="t('wall.loading')">
           <LoadingState />
         </section>
 
         <template v-else-if="homeSearching">
-          <section class="home-section" aria-label="搜索结果">
+          <section class="home-section" :aria-label="t('wall.searchResults')">
             <PosterWallSkeleton v-if="homeLoading && !homeResults.length" />
             <div v-else-if="homeResults.length" class="grid">
               <PosterCard
@@ -1539,28 +1542,28 @@ onBeforeUnmount(() => {
             </div>
             <EmptyState
               v-else-if="!homeQuery"
-              title="搜索全部作品"
-              body="输入片名、类型、年份、演职员或文件名。"
+              :title="t('wall.searchAll')"
+              :body="t('wall.searchHintBody')"
             />
             <EmptyState
               v-else
-              title="没有找到相关作品"
-              body="换个片名、类型、年份、演职员或文件名试试。"
+              :title="t('wall.noWorksFound')"
+              :body="t('wall.noWorksFoundHint')"
             />
             <div v-if="homeHasMore" ref="bottomSentinel" class="sentinel" aria-hidden="true" />
           </section>
         </template>
 
         <template v-else-if="filtering">
-          <section v-if="loading" aria-busy="true" aria-label="正在筛选">
+          <section v-if="loading" aria-busy="true" :aria-label="t('wall.filtering')">
             <LoadingState />
           </section>
           <EmptyState
             v-else-if="!items.length"
-            title="没有符合筛选的作品"
-            body="换一组条件，或清除筛选。"
+            :title="t('wall.emptyFilter')"
+            :body="t('wall.emptyFilterHint')"
           />
-          <section v-else class="grid" aria-label="筛选结果">
+          <section v-else class="grid" :aria-label="t('wall.filterResults')">
             <PosterCard
               v-for="(work, index) in items"
               :key="work.id"
@@ -1578,15 +1581,15 @@ onBeforeUnmount(() => {
           <section
             v-if="homeContinueOk && continueWatching.length"
             class="home-section"
-            aria-label="继续观看"
+            :aria-label="t('wall.continueWatching')"
           >
             <div class="section-head continue-head">
-              <h2>继续观看</h2>
+              <h2>{{ t('wall.continueWatching') }}</h2>
               <div v-if="continueShowArrows" class="continue-arrows">
                 <button
                   type="button"
                   class="continue-arrow"
-                  aria-label="向左滑动"
+                  :aria-label="t('common.swipeLeft')"
                   :disabled="!continueCanLeft"
                   @click="scrollContinue(-1)"
                 >
@@ -1595,7 +1598,7 @@ onBeforeUnmount(() => {
                 <button
                   type="button"
                   class="continue-arrow"
-                  aria-label="向右滑动"
+                  :aria-label="t('common.swipeRight')"
                   :disabled="!continueCanRight"
                   @click="scrollContinue(1)"
                 >
@@ -1623,7 +1626,7 @@ onBeforeUnmount(() => {
                     <small>{{ item.subtitle }}</small>
                   </span>
                 </button>
-                <button type="button" class="continue-detail" @click="openWork(item.workId)">详情</button>
+                <button type="button" class="continue-detail" @click="openWork(item.workId)">{{ t('wall.detail') }}</button>
                 <span v-if="item.progressRatio > 0" class="continue-track">
                   <span class="continue-fill" :style="{ width: `${Math.min(100, Math.round(item.progressRatio * 100))}%` }" />
                 </span>
@@ -1635,15 +1638,15 @@ onBeforeUnmount(() => {
           <section
             v-if="homeWatchlistOk && watchlist.length"
             class="home-section"
-            aria-label="想看"
+            :aria-label="t('wall.wantToWatch')"
           >
             <div class="section-head continue-head">
-              <h2>想看</h2>
+              <h2>{{ t('wall.wantToWatch') }}</h2>
               <div v-if="watchShowArrows" class="continue-arrows">
                 <button
                   type="button"
                   class="continue-arrow"
-                  aria-label="向左滑动"
+                  :aria-label="t('common.swipeLeft')"
                   :disabled="!watchCanLeft"
                   @click="scrollWatch(-1)"
                 >
@@ -1652,7 +1655,7 @@ onBeforeUnmount(() => {
                 <button
                   type="button"
                   class="continue-arrow"
-                  aria-label="向右滑动"
+                  :aria-label="t('common.swipeRight')"
                   :disabled="!watchCanRight"
                   @click="scrollWatch(1)"
                 >
@@ -1686,15 +1689,15 @@ onBeforeUnmount(() => {
           <section
             v-if="homePlaylistsOk && playlists.length"
             class="home-section"
-            aria-label="播放列表"
+            :aria-label="t('playlist.title')"
           >
             <div class="section-head continue-head">
-              <h2>播放列表</h2>
+              <h2>{{ t('playlist.title') }}</h2>
               <div v-if="listShowArrows" class="continue-arrows">
                 <button
                   type="button"
                   class="continue-arrow"
-                  aria-label="向左滑动"
+                  :aria-label="t('common.swipeLeft')"
                   :disabled="!listCanLeft"
                   @click="scrollList(-1)"
                 >
@@ -1703,7 +1706,7 @@ onBeforeUnmount(() => {
                 <button
                   type="button"
                   class="continue-arrow"
-                  aria-label="向右滑动"
+                  :aria-label="t('common.swipeRight')"
                   :disabled="!listCanRight"
                   @click="scrollList(1)"
                 >
@@ -1726,7 +1729,7 @@ onBeforeUnmount(() => {
                     </span>
                     <span class="continue-copy">
                       <strong>{{ item.name }}</strong>
-                      <small>{{ item.itemCount }} 项</small>
+                      <small>{{ t('wall.itemsCount', { n: item.itemCount }) }}</small>
                     </span>
                   </span>
                 </button>
@@ -1734,10 +1737,10 @@ onBeforeUnmount(() => {
             </div>
           </section>
 
-          <section v-if="homeRecentOk && recentWorks.length" class="home-section" aria-label="近期作品">
+          <section v-if="homeRecentOk && recentWorks.length" class="home-section" :aria-label="t('wall.recent')">
             <div class="section-head">
-              <h2>近期作品</h2>
-              <p>跨资料库的最新刮削结果</p>
+              <h2>{{ t('wall.recent') }}</h2>
+              <p>{{ t('wall.recentCross') }}</p>
             </div>
             <div class="grid">
               <PosterCard
@@ -1754,8 +1757,8 @@ onBeforeUnmount(() => {
 
           <EmptyState
             v-else-if="homeRecentOk && homeLibrariesOk && libraries.length && !continueWatching.length && !watchlist.length && !playlists.length"
-            title="还没有作品海报"
-            body="资料库刮削并匹配成功后，会汇总展示在这里。"
+            :title="t('wall.emptyRecentTitle')"
+            :body="t('wall.emptyRecentBody')"
           />
         </template>
       </template>
@@ -1764,19 +1767,19 @@ onBeforeUnmount(() => {
         <header class="masthead">
           <div class="brand-block">
             <p class="brand-mark">Folio</p>
-            <h1>{{ activeLibrary?.name || '海报墙' }}</h1>
+            <h1>{{ activeLibrary?.name || t('wall.title') }}</h1>
           </div>
 
           <div class="controls">
-            <button type="button" class="menu-btn" aria-label="打开导航" @click="openNav">
-              菜单
+            <button type="button" class="menu-btn" :aria-label="t('common.openNav')" @click="openNav">
+              {{ t('wall.menu') }}
             </button>
             <label class="search">
-              <span class="sr-only">搜索</span>
+              <span class="sr-only">{{ t('wall.search') }}</span>
               <input
                 v-model="searchInput"
                 type="search"
-                placeholder="搜索片名、类型、演职员…"
+                :placeholder="t('wall.searchPlaceholder')"
                 autocomplete="off"
                 @input="onSearchInput"
               />
@@ -1798,10 +1801,10 @@ onBeforeUnmount(() => {
           :library-id="activeLibraryId"
         />
 
-        <div v-if="isMovieLibrary" class="library-tabs" role="tablist" aria-label="电影浏览">
-          <button type="button" :class="{ active: movieTab === 'all' }" @click="setMovieTab('all')">全部</button>
+        <div v-if="isMovieLibrary" class="library-tabs" role="tablist" :aria-label="t('wall.movieBrowse')">
+          <button type="button" :class="{ active: movieTab === 'all' }" @click="setMovieTab('all')">{{ t('common.all') }}</button>
           <button type="button" :class="{ active: movieTab === 'collections' }" @click="setMovieTab('collections')">
-            系列
+            {{ t('browse.collection') }}
           </button>
           <BrowseFilters
             v-if="movieTab === 'all'"
@@ -1812,17 +1815,17 @@ onBeforeUnmount(() => {
         </div>
 
         <template v-if="!isMovieLibrary || movieTab === 'all'">
-          <section v-if="loading" aria-busy="true" aria-label="正在加载海报墙">
+          <section v-if="loading" aria-busy="true" :aria-label="t('wall.loadingWall')">
             <LoadingState />
           </section>
 
           <EmptyState
             v-else-if="empty"
-            :title="filtering ? '没有符合筛选的作品' : '这个资料库还没有作品'"
-            :body="filtering ? '换一组条件，或清除筛选。' : '刮削完成后，匹配成功的海报会出现在这里.'"
+            :title="filtering ? t('wall.emptyFilter') : t('wall.emptyLibrary')"
+            :body="filtering ? t('wall.emptyFilterHint') : t('wall.emptyLibraryHint')"
           />
 
-          <section v-else class="grid" aria-label="海报墙">
+          <section v-else class="grid" :aria-label="t('wall.title')">
             <PosterCard
               v-for="(work, index) in items"
               :key="work.id"
@@ -1835,23 +1838,23 @@ onBeforeUnmount(() => {
           </section>
 
           <div v-if="hasMore" ref="bottomSentinel" class="sentinel" aria-hidden="true" />
-          <div v-if="loadingMore" class="more-status" role="status" aria-label="正在加载更多">
+          <div v-if="loadingMore" class="more-status" role="status" :aria-label="t('wall.loadingMore')">
             <span class="more-spinner" aria-hidden="true" />
           </div>
         </template>
 
         <template v-else>
-          <section v-if="collectionsLoading" aria-busy="true" aria-label="正在加载系列">
+          <section v-if="collectionsLoading" aria-busy="true" :aria-label="t('wall.loadingCollections')">
             <LoadingState />
           </section>
 
           <EmptyState
             v-else-if="!visibleCollections.length"
-            title="还没有可合并的系列"
-            body="同一系列里至少有两部本地电影时，会出现在这里。"
+            :title="t('wall.noMergeable')"
+            :body="t('wall.noMergeableHint')"
           />
 
-          <section v-else class="grid" aria-label="系列">
+          <section v-else class="grid" :aria-label="t('browse.collection')">
             <button
               v-for="item in visibleCollections"
               :key="item.id"
@@ -1864,7 +1867,7 @@ onBeforeUnmount(() => {
               </span>
               <span class="collection-meta">
                 <strong>{{ item.name }}</strong>
-                <small>{{ item.count }} 部</small>
+                <small>{{ t('wall.worksCountShort', { n: item.count }) }}</small>
               </span>
             </button>
           </section>
@@ -1981,7 +1984,7 @@ onBeforeUnmount(() => {
 
 .library-sort-move {
   transition: transform 0.22s ease;
-  /* 上移穿过指针时不再二次 dragover，避免从上往下拖时把顺序弹回去。 */
+  /* Skip a second dragover while moving up through the pointer so order does not bounce. */
   pointer-events: none;
 }
 
@@ -2039,7 +2042,7 @@ onBeforeUnmount(() => {
   cursor: grabbing;
 }
 
-/* 与更多按钮一致：展开到位后再淡入，收起立刻隐去 */
+/* Match the more button: fade in after expand, hide immediately on collapse. */
 .shell:not(.collapsed) .drag-handle,
 .shell:not(.collapsed) .library-more {
   opacity: 1;
@@ -3205,7 +3208,7 @@ onBeforeUnmount(() => {
   }
 
   .grid {
-    /* 窄窗口仍按最小宽度换列，避免锁成两列后海报被拉到半屏宽。 */
+    /* Narrow windows still reflow by min width so posters are not stretched to half the screen. */
     grid-template-columns: repeat(auto-fill, minmax(min(140px, 100%), 1fr));
     gap: 0.9rem 0.65rem;
   }

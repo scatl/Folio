@@ -24,12 +24,12 @@ class TmdbClient(
 
     private fun catalogLanguage(): String =
         settings.tmdbLanguage?.takeIf { it.isNotBlank() }
-            ?: throw IllegalStateException("刮削语言尚未设置")
+            ?: throw IllegalStateException("error.scrapeLanguageUnset")
 
     /** 用给定 Key 请求 `/configuration`，校验能否访问 TMDB。 */
     fun verifyApiKey(apiKey: String) {
         val key = apiKey.trim()
-        if (key.isEmpty()) throw IllegalArgumentException("TMDB API Key 不能为空")
+        if (key.isEmpty()) throw IllegalArgumentException("error.tmdbKeyRequired")
         val started = System.nanoTime()
         log.info("TMDB 校验 API Key 开始 /configuration")
         try {
@@ -152,7 +152,7 @@ class TmdbClient(
             }
             val collection = TmdbCollection(
                 id,
-                JsonBodies.text(root, "name") ?: "系列 $id",
+                JsonBodies.text(root, "name") ?: "Collection $id",
                 JsonBodies.text(root, "overview"),
                 image(JsonBodies.text(root, "poster_path")),
                 image(JsonBodies.text(root, "backdrop_path")),
@@ -201,7 +201,7 @@ class TmdbClient(
                 .orEmpty()
             val person = TmdbPerson(
                 id = id,
-                name = JsonBodies.text(root, "name") ?: "人物 $id",
+                name = JsonBodies.text(root, "name") ?: "Person $id",
                 biography = JsonBodies.text(root, "biography"),
                 birthday = Dates.parse(JsonBodies.text(root, "birthday")),
                 deathday = Dates.parse(JsonBodies.text(root, "deathday")),

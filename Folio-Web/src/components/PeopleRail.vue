@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import PosterMedia from './PosterMedia.vue'
@@ -11,6 +12,8 @@ export interface PersonItem {
   provider?: string
   externalId?: string
 }
+
+const { t } = useI18n()
 
 const props = withDefaults(
   defineProps<{
@@ -162,12 +165,12 @@ onUnmounted(() => {
 <template>
   <section v-if="items.length" class="block">
     <div class="head">
-      <h2>{{ title }}（{{ items.length }}）</h2>
+      <h2>{{ t('common.withCount', { title, n: items.length }) }}</h2>
       <div v-if="showArrows" class="arrows">
         <button
           type="button"
           class="arrow"
-          aria-label="向左滑动"
+          :aria-label="t('common.swipeLeft')"
           :disabled="!canScrollLeft"
           @click="scrollByDir(-1)"
         >
@@ -176,7 +179,7 @@ onUnmounted(() => {
         <button
           type="button"
           class="arrow"
-          aria-label="向右滑动"
+          :aria-label="t('common.swipeRight')"
           :disabled="!canScrollRight"
           @click="scrollByDir(1)"
         >
@@ -212,8 +215,8 @@ onUnmounted(() => {
         <button v-if="hasMore" class="view-all" type="button" @click="openModal">
           <span class="view-all-avatar" aria-hidden="true">···</span>
           <span class="meta">
-            <strong>查看全部</strong>
-            <small>共 {{ items.length }} 人</small>
+            <strong>{{ t('rail.viewAll') }}</strong>
+            <small>{{ t('rail.peopleCount', { n: items.length }) }}</small>
           </span>
         </button>
       </div>
@@ -226,9 +229,9 @@ onUnmounted(() => {
           <header class="modal-head">
             <div>
               <h3>{{ title }}</h3>
-              <p>共 {{ items.length }} 人</p>
+              <p>{{ t('rail.peopleCount', { n: items.length }) }}</p>
             </div>
-            <button class="close" type="button" aria-label="关闭" @click="closeModal">×</button>
+            <button class="close" type="button" :aria-label="t('common.close')" @click="closeModal">×</button>
           </header>
           <div class="modal-body">
             <div class="modal-grid">

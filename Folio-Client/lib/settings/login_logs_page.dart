@@ -11,6 +11,7 @@ import 'package:folio/widget/sheet/blur_modal_bottom_sheet.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rxdart/rxdart.dart';
+import 'package:folio/i18n/folio_i18n.dart';
 
 final loginLogsProvider = NotifierProvider.autoDispose<LoginLogsViewModel, LoginLogsState>(
   LoginLogsViewModel.new,
@@ -220,14 +221,14 @@ class _LoginLogsPageState extends ConsumerState<LoginLogsPage>
                                       children: [
                                         Expanded(
                                           child: Text(
-                                            '登录记录',
+                                            folioTranslate('loginLogs.title'),
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
                                             style: folioDisplay(size: 22, weight: FontWeight.w400),
                                           ),
                                         ),
                                         IconButton(
-                                          tooltip: '搜索',
+                                          tooltip: folioTranslate('wall.search'),
                                           onPressed: _openSearch,
                                           icon: const Icon(Icons.search),
                                         ),
@@ -258,7 +259,7 @@ class _LoginLogsPageState extends ConsumerState<LoginLogsPage>
                             ),
                           ),
                           IconButton(
-                            tooltip: ui.filterActive ? '筛选已启用' : '筛选',
+                            tooltip: ui.filterActive ? folioTranslate('loginLogs.filterOn') : folioTranslate('loginLogs.filter'),
                             onPressed: _openFilter,
                             icon: Badge(
                               isLabelVisible: ui.filterActive,
@@ -290,13 +291,13 @@ class _LoginLogsPageState extends ConsumerState<LoginLogsPage>
         textInputAction: TextInputAction.search,
         style: const TextStyle(fontSize: 14, height: 1.1),
         decoration: InputDecoration(
-          hintText: '用户名、IP、设备 ID、机型',
+          hintText: folioTranslate('loginLogs.searchHint'),
           isDense: true,
           contentPadding: const EdgeInsets.symmetric(vertical: 0),
           prefixIcon: const Icon(Icons.search, size: 18),
           prefixIconConstraints: const BoxConstraints(minWidth: 32, minHeight: 32),
           suffixIcon: IconButton(
-            tooltip: '关闭搜索',
+            tooltip: folioTranslate('wall.closeSearch'),
             onPressed: _closeSearch,
             icon: const Icon(Icons.close, size: 18),
             padding: EdgeInsets.zero,
@@ -355,25 +356,25 @@ class _LoginLogsPageState extends ConsumerState<LoginLogsPage>
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('筛选', style: folioDisplay(size: 20)),
-              const SizedBox(height: 6),
-              const Text(
-                '登录状态',
+              Text(folioTranslate('loginLogs.filter'), style: folioDisplay(size: 20)),
+              SizedBox(height: 6),
+              Text(
+                folioTranslate('loginLogs.status'),
                 style: TextStyle(color: FolioColors.inkMuted, fontSize: 13),
               ),
-              const SizedBox(height: 10),
+              SizedBox(height: 10),
               _filterOption(
-                label: '全部',
+                label: folioTranslate('logs.level.all'),
                 selected: current == null,
                 onTap: () => Navigator.pop(context, const _SuccessFilterChoice(null)),
               ),
               _filterOption(
-                label: '成功',
+                label: folioTranslate('common.success'),
                 selected: current == true,
                 onTap: () => Navigator.pop(context, const _SuccessFilterChoice(true)),
               ),
               _filterOption(
-                label: '失败',
+                label: folioTranslate('tasks.status.failed'),
                 selected: current == false,
                 onTap: () => Navigator.pop(context, const _SuccessFilterChoice(false)),
               ),
@@ -401,18 +402,18 @@ class _LoginLogsPageState extends ConsumerState<LoginLogsPage>
 
   Widget _body(LoginLogsState ui, {required bool admin}) {
     if (ui.loading && ui.items.isEmpty) {
-      return const Center(child: FolioLoading(label: '正在加载登录记录'));
+      return Center(child: FolioLoading(label: folioTranslate('loginLogs.loading')));
     }
     if (ui.error != null && ui.items.isEmpty) {
       return EmptyHint(
-        title: '无法加载登录记录',
+        title: folioTranslate('loginLogs.loadTitle'),
         body: ui.error!,
         error: true,
-        action: EmptyHintAction(label: '重试', onPressed: () => ref.read(loginLogsProvider.notifier).reload()),
+        action: EmptyHintAction(label: folioTranslate('common.retry'), onPressed: () => ref.read(loginLogsProvider.notifier).reload()),
       );
     }
     if (ui.items.isEmpty) {
-      return const EmptyHint(title: '还没有登录记录', body: '之后的登录成功与失败会出现在这里。');
+      return EmptyHint(title: folioTranslate('loginLogs.emptyTitle'), body: folioTranslate('loginLogs.emptyHint'));
     }
     return NotificationListener<ScrollNotification>(
       onNotification: (notification) {
@@ -453,7 +454,7 @@ class _LoginLogsPageState extends ConsumerState<LoginLogsPage>
                         Expanded(
                           child: Text(
                             [
-                              log.success ? '成功' : '失败',
+                              log.success ? folioTranslate('common.success') : folioTranslate('common.failure'),
                               if (!log.success &&
                                   log.failureReason != null &&
                                   log.failureReason!.trim().isNotEmpty)

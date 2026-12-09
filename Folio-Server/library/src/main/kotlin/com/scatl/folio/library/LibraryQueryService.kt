@@ -245,7 +245,7 @@ open class LibraryQueryService(
     @Transactional(readOnly = true)
     open fun collectionSiblings(workId: Long): List<WorkCard> {
         libraryAccess.requireWorkReadable(workId)
-        val work = works.findById(workId).orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "作品不存在") }
+        val work = works.findById(workId).orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "error.workNotFound") }
         val collectionId = work.collectionExternalId?.trim()?.takeIf { it.isNotEmpty() } ?: return emptyList()
         val scope = resolveReadableScope(null) ?: return emptyList()
         return toCards(works.findLocalInCollection(collectionId, scope.restrict, scope.libraryIds))
@@ -255,13 +255,13 @@ open class LibraryQueryService(
     open fun collection(collectionId: String): CollectionView {
         val id = collectionId.trim()
         if (id.isEmpty()) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "系列 ID 无效")
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.collectionIdInvalid")
         }
-        val scope = resolveReadableScope(null) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "系列不存在")
+        val scope = resolveReadableScope(null) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "error.collectionNotFound")
         val localWorks = works.findLocalInCollection(id, scope.restrict, scope.libraryIds)
         val remote = fetchTmdbCollection(id)
         if (remote == null && localWorks.isEmpty()) {
-            throw ResponseStatusException(HttpStatus.NOT_FOUND, "系列不存在")
+            throw ResponseStatusException(HttpStatus.NOT_FOUND, "error.collectionNotFound")
         }
         if (remote != null) {
             val workIdByTmdb = workIdsByTmdb(remote.parts.map { it.id.toString() })
@@ -271,7 +271,7 @@ open class LibraryQueryService(
                 val tmdbId = part.id.toString()
                 val title = part.title?.trim()?.takeIf { it.isNotEmpty() }
                     ?: part.originalTitle?.trim()?.takeIf { it.isNotEmpty() }
-                    ?: "未命名"
+                    ?: ui("common.untitled")
                 val workId = workIdByTmdb[tmdbId]
                 CollectionPartView(
                     tmdbId = tmdbId,
@@ -341,7 +341,7 @@ open class LibraryQueryService(
         return try {
             tmdb.collection(numeric)
         } catch (ex: ProviderException) {
-            if (ex.status == 404) null else throw ResponseStatusException(HttpStatus.BAD_GATEWAY, ex.message ?: "TMDB 请求失败")
+            if (ex.status == 404) null else throw ResponseStatusException(HttpStatus.BAD_GATEWAY, providerReason(ex))
         } catch (ex: RuntimeException) {
             log.warn("拉取系列详情失败 id={}: {}", id, ex.message)
             null
@@ -352,7 +352,7 @@ open class LibraryQueryService(
     open fun workByExternal(provider: String, externalId: String, kind: String): WorkView {
         val (externalProvider, tmdbId, workKind) = parseWorkExternalKey(provider, externalId, kind)
         if (externalProvider != ExternalProvider.tmdb) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "仅支持按 TMDB 打开作品")
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.tmdbWorkOnly")
         }
         val existingId = findWorkIdByTmdbAndKind(tmdbId, workKind)
         if (existingId != null) {
@@ -364,13 +364,13 @@ open class LibraryQueryService(
     @Transactional
     open fun refreshWork(id: Long): WorkView {
         libraryAccess.requireWorkWritable(id)
-        val work = works.findById(id).orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "作品不存在") }
+        val work = works.findById(id).orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "error.workNotFound") }
         val tmdbId = externalIds.findByOwnerTypeAndOwnerIdOrderByProviderAsc(OwnerType.work, id)
             .firstOrNull { it.provider == ExternalProvider.tmdb }
             ?.externalId
             ?.trim()
             ?.takeIf { it.isNotEmpty() }
-            ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "该作品没有 TMDB 编号，无法刷新")
+            ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.workMissingTmdbId")
         return hydrateWorkFromTmdb(tmdbId, work.kind)
     }
 
@@ -382,15 +382,15 @@ open class LibraryQueryService(
         val providerKey = provider.trim().lowercase()
         val id = externalId.trim()
         if (providerKey.isEmpty() || id.isEmpty()) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "作品参数无效")
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.workParamInvalid")
         }
         val externalProvider = try {
             ExternalProvider.valueOf(providerKey)
         } catch (_: IllegalArgumentException) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "作品来源无效")
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.workSourceInvalid")
         }
         val workKind = mediaTypeToWorkKind(kind)
-            ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "作品类型无效，请使用 movie 或 tv")
+            ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.workKindInvalid")
         return Triple(externalProvider, id, workKind)
     }
 
@@ -401,19 +401,16 @@ open class LibraryQueryService(
             ?: return null
         val work = works.findById(ext.ownerId).orElse(null) ?: return null
         if (work.kind != kind) {
-            throw ResponseStatusException(
-                HttpStatus.CONFLICT,
-                "TMDB $tmdbId 已对应${if (work.kind == WorkKind.movie) "电影" else "剧集"}，与请求类型冲突",
-            )
+            throw ResponseStatusException(HttpStatus.CONFLICT, "error.tmdbKindConflict")
         }
         return work.id
     }
 
     private fun hydrateWorkFromTmdb(tmdbId: String, kind: WorkKind): WorkView {
         val numeric = tmdbId.toLongOrNull()
-            ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "TMDB ID 无效")
+            ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.tmdbIdInvalid")
         if (!tmdb.configured()) {
-            throw ResponseStatusException(HttpStatus.BAD_GATEWAY, "TMDB 未配置")
+            throw ResponseStatusException(HttpStatus.BAD_GATEWAY, "error.tmdbNotConfigured")
         }
         val canonical = try {
             when (kind) {
@@ -421,18 +418,18 @@ open class LibraryQueryService(
                 WorkKind.series -> tmdb.series(numeric, null)
             }
         } catch (ex: ProviderException) {
-            if (ex.status == 404) throw ResponseStatusException(HttpStatus.NOT_FOUND, "作品不存在")
-            throw ResponseStatusException(HttpStatus.BAD_GATEWAY, ex.message ?: "TMDB 请求失败")
+            if (ex.status == 404) throw ResponseStatusException(HttpStatus.NOT_FOUND, "error.workNotFound")
+            throw ResponseStatusException(HttpStatus.BAD_GATEWAY, providerReason(ex))
         }
         val saved = try {
             catalog.save(canonical, null, null)
         } catch (ex: DataIntegrityViolationException) {
             val existingId = findWorkIdByTmdbAndKind(tmdbId, kind)
             if (existingId != null) return work(existingId)
-            throw ResponseStatusException(HttpStatus.CONFLICT, "作品写入冲突")
+            throw ResponseStatusException(HttpStatus.CONFLICT, "error.workWriteConflict")
         } catch (ex: RuntimeException) {
             log.warn("按 TMDB 入库失败 tmdbId={} kind={}: {}", tmdbId, kind, ex.message)
-            throw ResponseStatusException(HttpStatus.BAD_GATEWAY, ex.message ?: "作品入库失败")
+            throw ResponseStatusException(HttpStatus.BAD_GATEWAY, reasonOr(ex, "error.workSaveFailed"))
         }
         return work(saved.workId)
     }
@@ -456,7 +453,7 @@ open class LibraryQueryService(
     open fun refreshPerson(provider: String, externalId: String): PersonDetailView {
         val (externalProvider, personId) = parsePersonKey(provider, externalId)
         if (externalProvider != ExternalProvider.tmdb) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "仅支持刷新 TMDB 人物")
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.tmdbPersonOnly")
         }
         val existing = people.findByProviderAndProviderPersonId(ExternalProvider.tmdb, personId).orElse(null)
         return hydrateFromTmdb(personId, existing)
@@ -466,33 +463,33 @@ open class LibraryQueryService(
         val providerKey = provider.trim().lowercase()
         val personId = externalId.trim()
         if (providerKey.isEmpty() || personId.isEmpty()) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "人物 ID 无效")
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.personIdInvalid")
         }
         val externalProvider = try {
             ExternalProvider.valueOf(providerKey)
         } catch (_: IllegalArgumentException) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "人物来源无效")
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.personSourceInvalid")
         }
         return externalProvider to personId
     }
 
     private fun hydrateFromTmdb(personId: String, existing: Person?): PersonDetailView {
         val numeric = personId.toLongOrNull()
-            ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "人物 ID 无效")
+            ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.personIdInvalid")
         if (!tmdb.configured()) {
-            throw ResponseStatusException(HttpStatus.BAD_GATEWAY, "TMDB 未配置")
+            throw ResponseStatusException(HttpStatus.BAD_GATEWAY, "error.tmdbNotConfigured")
         }
         val remote = try {
             tmdb.person(numeric)
         } catch (ex: ProviderException) {
-            if (ex.status == 404) throw ResponseStatusException(HttpStatus.NOT_FOUND, "人物不存在")
-            throw ResponseStatusException(HttpStatus.BAD_GATEWAY, ex.message ?: "TMDB 请求失败")
+            if (ex.status == 404) throw ResponseStatusException(HttpStatus.NOT_FOUND, "error.personNotFound")
+            throw ResponseStatusException(HttpStatus.BAD_GATEWAY, providerReason(ex))
         }
         val remoteCredits = try {
             tmdb.personCombinedCredits(numeric)
         } catch (ex: ProviderException) {
             if (ex.status == 404) emptyList()
-            else throw ResponseStatusException(HttpStatus.BAD_GATEWAY, ex.message ?: "TMDB 请求失败")
+            else throw ResponseStatusException(HttpStatus.BAD_GATEWAY, providerReason(ex))
         } catch (ex: RuntimeException) {
             log.warn("拉取人物作品失败 personId={}: {}", personId, ex.message)
             emptyList()
@@ -519,7 +516,7 @@ open class LibraryQueryService(
                 )
             } catch (ex: DataIntegrityViolationException) {
                 people.findByProviderAndProviderPersonId(ExternalProvider.tmdb, personId)
-                    .orElseThrow { ResponseStatusException(HttpStatus.CONFLICT, "人物写入冲突") }
+                    .orElseThrow { ResponseStatusException(HttpStatus.CONFLICT, "error.personWriteConflict") }
             }
         person.name = remote.name.take(512)
         val profile = remote.profileUrl?.trim()?.takeIf { it.isNotEmpty() }
@@ -544,7 +541,7 @@ open class LibraryQueryService(
         }
         val title = credit.title?.trim()?.takeIf { it.isNotEmpty() }
             ?: credit.originalTitle?.trim()?.takeIf { it.isNotEmpty() }
-            ?: "未命名"
+            ?: ui("common.untitled")
         return PersonCredit().apply {
             this.person = person
             this.mediaType = mediaType
@@ -606,7 +603,7 @@ open class LibraryQueryService(
 
     private fun localPersonDetail(provider: ExternalProvider, personId: String): PersonDetailView {
         val person = people.findByProviderAndProviderPersonId(provider, personId)
-            .orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "人物不存在") }
+            .orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "error.personNotFound") }
         if (person.detailFetchedAt != null && provider == ExternalProvider.tmdb) {
             return personDetailFromDb(person)
         }
@@ -741,7 +738,7 @@ open class LibraryQueryService(
     @Transactional(readOnly = true)
     open fun workCard(id: Long): WorkCard {
         libraryAccess.requireWorkReadable(id)
-        val work = works.findById(id).orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "作品不存在") }
+        val work = works.findById(id).orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "error.workNotFound") }
         return toCards(listOf(work)).first()
     }
 
@@ -793,12 +790,12 @@ open class LibraryQueryService(
     @Transactional(readOnly = true)
     fun contentFile(id: Long): LibraryFile {
         libraryAccess.requireFileReadable(id)
-        return files.findById(id).orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "文件不存在") }
+        return files.findById(id).orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "error.fileNotFound") }
     }
 
     open fun file(id: Long): FileView {
         libraryAccess.requireFileReadable(id)
-        val file = files.findWithMatchById(id).orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "文件不存在") }
+        val file = files.findWithMatchById(id).orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "error.fileNotFound") }
         val work = file.work
         val summary = work?.let {
             WorkSummary(
@@ -831,7 +828,7 @@ open class LibraryQueryService(
     @Transactional(readOnly = true)
     open fun work(id: Long): WorkView {
         libraryAccess.requireWorkReadable(id)
-        val work = works.findById(id).orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "作品不存在") }
+        val work = works.findById(id).orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "error.workNotFound") }
         val libraryFileRows = files.findByWork_IdOrderByIdAsc(id)
         val localEpisodeIds = files.findEpisodeIdsByWorkId(id).toSet()
         val episodeRows = episodes.findByWorkIdOrderByEpisodeNumberAsc(id)
@@ -952,12 +949,12 @@ open class LibraryQueryService(
     @Transactional
     open fun season(workId: Long, seasonNumber: Int): SeasonDetailView {
         libraryAccess.requireWorkReadable(workId)
-        val work = works.findById(workId).orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "作品不存在") }
+        val work = works.findById(workId).orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "error.workNotFound") }
         var season = seasons.findByWorkIdAndSeasonNumber(workId, seasonNumber)
-            .orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "季不存在") }
+            .orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "error.seasonNotFound") }
         maybeHydrateSeasonEpisodes(workId, season)
         season = seasons.findByWorkIdAndSeasonNumber(workId, seasonNumber)
-            .orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "季不存在") }
+            .orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "error.seasonNotFound") }
         val seasonId = requireNotNull(season.id)
         val episodeRows = episodes.findBySeasonIdOrderByEpisodeNumberAsc(seasonId)
         val filesByEpisode = files.findByWork_IdOrderByIdAsc(workId)
@@ -1004,12 +1001,12 @@ open class LibraryQueryService(
     @Transactional(readOnly = true)
     open fun episode(workId: Long, seasonNumber: Int, episodeNumber: Int): EpisodeDetailView {
         libraryAccess.requireWorkReadable(workId)
-        val work = works.findById(workId).orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "作品不存在") }
+        val work = works.findById(workId).orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "error.workNotFound") }
         val season = seasons.findByWorkIdAndSeasonNumber(workId, seasonNumber)
-            .orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "季不存在") }
+            .orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "error.seasonNotFound") }
         val seasonId = requireNotNull(season.id)
         val episode = episodes.findBySeasonIdAndEpisodeNumber(seasonId, episodeNumber)
-            .orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "集不存在") }
+            .orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "error.episodeNotFound") }
         val episodeId = requireNotNull(episode.id)
         val episodeFiles = files.findByWork_IdOrderByIdAsc(workId)
             .filter { it.episode?.id == episodeId }
@@ -1117,7 +1114,7 @@ open class LibraryQueryService(
 
     @Transactional(readOnly = true)
     open fun reviewFile(id: Long): ReviewFileRow {
-        val file = files.findById(id).orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "文件不存在") }
+        val file = files.findById(id).orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "error.fileNotFound") }
         return reviewFileRow(file)
     }
 
@@ -1152,7 +1149,7 @@ open class LibraryQueryService(
     @Transactional(readOnly = true)
     open fun detail(id: Long): VideoDetail {
         libraryAccess.requireFileReadable(id)
-        val file = files.findWithMatchById(id).orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "文件不存在") }
+        val file = files.findWithMatchById(id).orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "error.fileNotFound") }
         val workId = file.work?.id
         return VideoDetail(
             requireNotNull(file.id),
@@ -1306,6 +1303,18 @@ open class LibraryQueryService(
         return ParsedSearch(raw, text, year)
     }
 
+    private fun providerReason(ex: ProviderException): String = reasonOr(ex, "error.tmdbRequestFailed")
+
+    private fun reasonOr(ex: RuntimeException, fallback: String): String =
+        ex.message?.trim()?.takeIf { com.scatl.folio.i18n.I18nMessages.isKey(it) } ?: fallback
+
+    private fun ui(key: String): String {
+        val request = (org.springframework.web.context.request.RequestContextHolder.getRequestAttributes()
+            as? org.springframework.web.context.request.ServletRequestAttributes)?.request
+        val locale = com.scatl.folio.i18n.RequestLocales.resolve(request?.getHeader("Accept-Language"))
+        return com.scatl.folio.i18n.I18nCatalog.t(locale, key)
+    }
+
     private fun tmdbMovieGenreNames(ids: List<Int>): List<String> {
         if (!appSettings.current().tmdbLanguage.equals("zh-CN", ignoreCase = true)) return emptyList()
         return ids.mapNotNull { TMDB_MOVIE_GENRES[it] }.distinct()
@@ -1318,25 +1327,25 @@ open class LibraryQueryService(
 
         // TMDB movie genre ids with zh-CN labels used by Folio.
         val TMDB_MOVIE_GENRES = mapOf(
-            28 to "动作",
-            12 to "冒险",
-            16 to "动画",
-            35 to "喜剧",
-            80 to "犯罪",
-            99 to "纪录片",
-            18 to "剧情",
-            10751 to "家庭",
-            14 to "奇幻",
-            36 to "历史",
-            27 to "恐怖",
-            10402 to "音乐",
-            9648 to "悬疑",
-            10749 to "爱情",
-            878 to "科幻",
-            10770 to "电视电影",
-            53 to "惊悚",
-            10752 to "战争",
-            37 to "西部",
+            28 to "meta.genre.action",
+            12 to "meta.genre.adventure",
+            16 to "meta.genre.animation",
+            35 to "meta.genre.comedy",
+            80 to "meta.genre.crime",
+            99 to "meta.genre.documentary",
+            18 to "meta.genre.drama",
+            10751 to "meta.genre.family",
+            14 to "meta.genre.fantasy",
+            36 to "meta.genre.history",
+            27 to "meta.genre.horror",
+            10402 to "meta.genre.music",
+            9648 to "meta.genre.mystery",
+            10749 to "meta.genre.romance",
+            878 to "meta.genre.scifi",
+            10770 to "meta.genre.tvMovie",
+            53 to "meta.genre.thriller",
+            10752 to "meta.genre.war",
+            37 to "meta.genre.western",
         )
     }
 

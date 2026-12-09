@@ -39,9 +39,9 @@ extension _PlayerRateSheet on _PlayerPageState {
         shrinkWrap: true,
         padding: EdgeInsets.zero,
         children: [
-          const Padding(
+          Padding(
             padding: EdgeInsets.fromLTRB(14, 12, 14, 4),
-            child: Text('倍速', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+            child: Text(folioTranslate('player.speed'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
           ),
           for (final rate in rates)
             _settingsTile(

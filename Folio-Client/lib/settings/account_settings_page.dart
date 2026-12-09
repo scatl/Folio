@@ -9,6 +9,7 @@ import 'package:folio/widget/dialog/blur_dialog_scaffold.dart';
 import 'package:folio/widget/dialog/confirm_dialog.dart';
 import 'package:folio/widget/folio_widgets.dart';
 import 'package:go_router/go_router.dart';
+import 'package:folio/i18n/folio_i18n.dart';
 
 final accountSettingsProvider = NotifierProvider.autoDispose<AccountSettingsViewModel, AccountSettingsState>(
   AccountSettingsViewModel.new,
@@ -94,7 +95,7 @@ class AccountSettingsViewModel extends Notifier<AccountSettingsState> {
       if (!ref.mounted) return null;
       state = state.copyWith(saving: false);
       await load();
-      return '已创建用户';
+      return 'account.userCreated';
     } on ApiFailure catch (failure) {
       if (!ref.mounted || await _unauthorized(failure)) return null;
       state = state.copyWith(saving: false);
@@ -143,7 +144,7 @@ class AccountSettingsViewModel extends Notifier<AccountSettingsState> {
       }
       state = state.copyWith(saving: false);
       await load();
-      return '已保存';
+      return 'common.saved';
     } on ApiFailure catch (failure) {
       if (!ref.mounted || await _unauthorized(failure)) return null;
       state = state.copyWith(saving: false);
@@ -162,7 +163,7 @@ class AccountSettingsViewModel extends Notifier<AccountSettingsState> {
       if (!ref.mounted) return null;
       state = state.copyWith(saving: false);
       await load();
-      return '已保存资料库权限';
+      return 'account.librariesSaved';
     } on ApiFailure catch (failure) {
       if (!ref.mounted || await _unauthorized(failure)) return null;
       state = state.copyWith(saving: false);
@@ -180,7 +181,7 @@ class AccountSettingsViewModel extends Notifier<AccountSettingsState> {
           );
       if (!ref.mounted) return null;
       await load();
-      return disabled ? '已禁用' : '已启用';
+      return disabled ? 'account.disabled' : 'account.enabled';
     } on ApiFailure catch (failure) {
       if (!ref.mounted || await _unauthorized(failure)) return null;
       return failure.message;
@@ -193,7 +194,7 @@ class AccountSettingsViewModel extends Notifier<AccountSettingsState> {
       await ref.read(apiClientProvider).delete<Object?>(ApiPath.users.one(user.id));
       if (!ref.mounted) return null;
       await load();
-      return '已删除';
+      return 'account.deleted';
     } on ApiFailure catch (failure) {
       if (!ref.mounted || await _unauthorized(failure)) return null;
       return failure.message;
@@ -212,6 +213,7 @@ class AccountSettingsPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(folioI18nProvider);
     final ui = ref.watch(accountSettingsProvider);
     final session = ref.watch(sessionProvider);
     final admins = ui.users.where((user) => user.isAdmin).toList();
@@ -220,11 +222,11 @@ class AccountSettingsPage extends ConsumerWidget {
     final rows = <_UserListRow>[
       if (session.isAdmin) ...[
         if (admins.isNotEmpty) ...[
-          const _UserListRow.header('管理员'),
+          _UserListRow.header(folioTranslate('account.admins')),
           for (final user in admins) _UserListRow.user(user),
         ],
         if (members.isNotEmpty) ...[
-          const _UserListRow.header('普通用户'),
+          _UserListRow.header(folioTranslate('account.members')),
           for (final user in members) _UserListRow.user(user),
         ],
       ] else
@@ -235,7 +237,7 @@ class AccountSettingsPage extends ConsumerWidget {
         backgroundColor: Colors.transparent,
         floatingActionButton: session.isAdmin
             ? FloatingActionButton(
-                tooltip: '新建用户',
+                tooltip: folioTranslate('account.newUser'),
                 onPressed: ui.saving ? null : () => _create(context, ref),
                 child: const Icon(Icons.add),
               )
@@ -249,7 +251,7 @@ class AccountSettingsPage extends ConsumerWidget {
                 child: Row(
                   children: [
                     IconButton(onPressed: () => context.pop(), icon: const Icon(Icons.arrow_back)),
-                    Expanded(child: Text('用户管理', style: folioDisplay(size: 22, weight: FontWeight.w400))),
+                    Expanded(child: Text(folioTranslate('account.users'), style: folioDisplay(size: 22, weight: FontWeight.w400))),
                   ],
                 ),
               ),
@@ -260,10 +262,10 @@ class AccountSettingsPage extends ConsumerWidget {
                 ),
               Expanded(
                 child: ui.loading && rows.isEmpty
-                    ? const Center(child: Text('加载中…', style: TextStyle(color: FolioColors.inkMuted)))
+                    ? Center(child: Text(folioTranslate('common.loading'), style: TextStyle(color: FolioColors.inkMuted)))
                     : rows.isEmpty
-                        ? const Center(
-                            child: Text('还没有用户。', style: TextStyle(color: FolioColors.inkMuted)),
+                        ? Center(
+                            child: Text(folioTranslate('account.noUsers'), style: const TextStyle(color: FolioColors.inkMuted)),
                           )
                         : ListView.builder(
                             padding: EdgeInsets.fromLTRB(16, 4, 16, session.isAdmin ? 88 : 24),
@@ -387,8 +389,8 @@ class AccountSettingsPage extends ConsumerWidget {
     final next = !user.disabled;
     final ok = await ConfirmDialog.show(
       context,
-      title: '${next ? '禁用' : '启用'}「${user.username}」',
-      confirmText: next ? '禁用' : '启用',
+      title: folioTranslate('account.toggleNamed', {'action': next ? folioTranslate('common.disable') : folioTranslate('common.enable'), 'name': user.username}),
+      confirmText: next ? folioTranslate('common.disable') : folioTranslate('common.enable'),
       destructive: next,
     );
     if (ok != true || !context.mounted) return;
@@ -399,9 +401,9 @@ class AccountSettingsPage extends ConsumerWidget {
   Future<void> _delete(BuildContext context, WidgetRef ref, AuthUser user) async {
     final ok = await ConfirmDialog.show(
       context,
-      title: '删除「${user.username}」',
-      message: '该用户的播放进度会一起删除。',
-      confirmText: '删除',
+      title: folioTranslate('account.deleteNamed', {'name': user.username}),
+      message: folioTranslate('account.deleteProgress'),
+      confirmText: folioTranslate('common.delete'),
       destructive: true,
     );
     if (ok != true || !context.mounted) return;
@@ -414,7 +416,7 @@ void _showMessage(BuildContext context, String? message) {
   if (message == null) return;
   final messenger = ScaffoldMessenger.of(context);
   messenger.hideCurrentSnackBar();
-  messenger.showSnackBar(SnackBar(content: Text(message)));
+  messenger.showSnackBar(SnackBar(content: Text(folioLocalizeMessage(message))));
 }
 
 class _UserListRow {
@@ -451,18 +453,18 @@ class _UserTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final initial = user.username.trim().isEmpty ? '?' : user.username.trim().characters.first.toUpperCase();
     final chips = <({String label, _ChipTone tone})>[
-      if (!user.isAdmin) (label: user.libraries.isEmpty ? '无资料库' : '${user.libraries.length} 个库', tone: _ChipTone.soft),
-      if (user.disabled) (label: '已禁用', tone: _ChipTone.danger),
-      if (isSelf) (label: '当前', tone: _ChipTone.accent),
+      if (!user.isAdmin) (label: user.libraries.isEmpty ? folioTranslate('account.noLibraries') : folioTranslate('account.libraryCount', {'n': user.libraries.length}), tone: _ChipTone.soft),
+      if (user.disabled) (label: folioTranslate('common.disabled'), tone: _ChipTone.danger),
+      if (isSelf) (label: folioTranslate('work.current'), tone: _ChipTone.accent),
     ];
     final menuItems = <PopupMenuEntry<_UserAction>>[
-      if (onEdit != null) const PopupMenuItem(value: _UserAction.edit, child: Text('修改密码')),
-      if (onLibraries != null) const PopupMenuItem(value: _UserAction.libraries, child: Text('资料库权限')),
-      if (onToggle != null) PopupMenuItem(value: _UserAction.toggle, child: Text(user.disabled ? '启用' : '禁用')),
+      if (onEdit != null) PopupMenuItem(value: _UserAction.edit, child: Text(folioTranslate('account.changePassword'))),
+      if (onLibraries != null) PopupMenuItem(value: _UserAction.libraries, child: Text(folioTranslate('account.libraryAccess'))),
+      if (onToggle != null) PopupMenuItem(value: _UserAction.toggle, child: Text(user.disabled ? folioTranslate('common.enable') : folioTranslate('common.disable'))),
       if (onDelete != null)
-        const PopupMenuItem(
+        PopupMenuItem(
           value: _UserAction.delete,
-          child: Text('删除', style: TextStyle(color: FolioColors.danger)),
+          child: Text(folioTranslate('common.delete'), style: TextStyle(color: FolioColors.danger)),
         ),
     ];
     return Opacity(
@@ -519,7 +521,7 @@ class _UserTile extends StatelessWidget {
               ),
               if (menuItems.isNotEmpty)
                 PopupMenuButton<_UserAction>(
-                  tooltip: '更多',
+                  tooltip: folioTranslate('player.more'),
                   enabled: !saving,
                   color: FolioColors.bgPanel,
                   onSelected: (action) {
@@ -637,23 +639,23 @@ class _AccountDialogState extends State<_AccountDialog> {
     final username = _username.text.trim();
     final password = _password.text;
     if (username.length < 2) {
-      setState(() => _error = '用户名至少 2 个字符');
+      setState(() => _error = folioTranslate('account.usernameMin'));
       return;
     }
     if (widget.creating && password.length < 4) {
-      setState(() => _error = '密码至少 4 个字符');
+      setState(() => _error = folioTranslate('account.passwordMin'));
       return;
     }
     if (password.isNotEmpty && password.length < 4) {
-      setState(() => _error = '密码至少 4 个字符');
+      setState(() => _error = folioTranslate('account.passwordMin'));
       return;
     }
     if (widget.requireCurrentPassword && _currentPassword.text.isEmpty) {
-      setState(() => _error = '请输入当前密码');
+      setState(() => _error = folioTranslate('account.currentPasswordRequired'));
       return;
     }
     if (!widget.creating && username == widget.user?.username && password.isEmpty) {
-      setState(() => _error = '没有要修改的内容');
+      setState(() => _error = folioTranslate('account.nothingToChange'));
       return;
     }
     Navigator.pop(
@@ -688,36 +690,36 @@ class _AccountDialogState extends State<_AccountDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(widget.creating ? '新建用户' : '修改账号', style: folioDisplay(size: 22)),
-            const SizedBox(height: 16),
+            Text(widget.creating ? folioTranslate('account.newUser') : folioTranslate('account.editUser'), style: folioDisplay(size: 22)),
+            SizedBox(height: 16),
             TextField(
               controller: _username,
-              decoration: const InputDecoration(labelText: '用户名'),
+              decoration: InputDecoration(labelText: folioTranslate('login.username')),
               autocorrect: false,
             ),
             if (widget.requireCurrentPassword) ...[
-              const SizedBox(height: 14),
+              SizedBox(height: 14),
               TextField(
                 controller: _currentPassword,
                 obscureText: true,
-                decoration: const InputDecoration(labelText: '当前密码'),
+                decoration: InputDecoration(labelText: folioTranslate('common.currentPassword')),
               ),
             ],
-            const SizedBox(height: 14),
+            SizedBox(height: 14),
             TextField(
               controller: _password,
               obscureText: true,
-              decoration: InputDecoration(labelText: widget.creating ? '密码' : '新密码（不改可留空）'),
+              decoration: InputDecoration(labelText: widget.creating ? folioTranslate('account.password') : folioTranslate('account.newPasswordOptional')),
             ),
             if (widget.creating) ...[
-              const SizedBox(height: 14),
+              SizedBox(height: 14),
               DropdownButtonFormField<String>(
                 initialValue: _role,
                 dropdownColor: FolioColors.bgSoft,
-                decoration: const InputDecoration(labelText: '角色'),
-                items: const [
-                  DropdownMenuItem(value: 'USER', child: Text('普通用户')),
-                  DropdownMenuItem(value: 'ADMIN', child: Text('管理员')),
+                decoration: InputDecoration(labelText: folioTranslate('common.role')),
+                items: [
+                  DropdownMenuItem(value: 'USER', child: Text(folioTranslate('common.member'))),
+                  DropdownMenuItem(value: 'ADMIN', child: Text(folioTranslate('settings.adminRole'))),
                 ],
                 onChanged: (value) {
                   if (value != null) setState(() => _role = value);
@@ -737,10 +739,10 @@ class _AccountDialogState extends State<_AccountDialog> {
                 padding: const EdgeInsets.only(top: 10),
                 child: Text(_error!, style: const TextStyle(color: FolioColors.danger, fontSize: 13)),
               ),
-            const SizedBox(height: 20),
+            SizedBox(height: 20),
             FolioDialogActions(
-              cancelText: '取消',
-              confirmText: '保存',
+              cancelText: folioTranslate('common.cancel'),
+              confirmText: folioTranslate('common.save'),
               onCancel: () => Navigator.pop(context),
               onConfirm: _submit,
             ),
@@ -793,7 +795,7 @@ class _LibraryPermissionDialogState extends State<_LibraryPermissionDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('资料库权限 · ${widget.username}', style: folioDisplay(size: 22)),
+          Text(folioTranslate('account.librariesFor', {'name': widget.username}), style: folioDisplay(size: 22)),
           const SizedBox(height: 16),
           SingleChildScrollView(
             child: _LibraryPermissionList(
@@ -802,10 +804,10 @@ class _LibraryPermissionDialogState extends State<_LibraryPermissionDialog> {
               onChanged: (libraryId, value) => setState(() => _access[libraryId] = value),
             ),
           ),
-          const SizedBox(height: 20),
+          SizedBox(height: 20),
           FolioDialogActions(
-            cancelText: '取消',
-            confirmText: '保存',
+            cancelText: folioTranslate('common.cancel'),
+            confirmText: folioTranslate('common.save'),
             onCancel: () => Navigator.pop(context),
             onConfirm: () {
               final selected = _access.entries
@@ -835,12 +837,12 @@ class _LibraryPermissionList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (libraries.isEmpty) {
-      return const Text('还没有资料库可分配。', style: TextStyle(color: FolioColors.inkMuted));
+      return Text(folioTranslate('account.noLibrariesToAssign'), style: TextStyle(color: FolioColors.inkMuted));
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text('资料库权限', style: TextStyle(color: FolioColors.inkMuted, fontSize: 13)),
+        Text(folioTranslate('account.libraryAccess'), style: TextStyle(color: FolioColors.inkMuted, fontSize: 13)),
         const SizedBox(height: 8),
         for (final library in libraries) ...[
           Row(
@@ -856,10 +858,10 @@ class _LibraryPermissionList extends StatelessWidget {
                   dropdownColor: FolioColors.bgSoft,
                   isExpanded: true,
                   decoration: const InputDecoration(isDense: true, contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8)),
-                  items: const [
-                    DropdownMenuItem(value: '', child: Text('无')),
-                    DropdownMenuItem(value: 'READ', child: Text('只读')),
-                    DropdownMenuItem(value: 'WRITE', child: Text('读写')),
+                  items: [
+                    DropdownMenuItem(value: '', child: Text(folioTranslate('common.none'))),
+                    DropdownMenuItem(value: 'READ', child: Text(folioTranslate('common.readOnly'))),
+                    DropdownMenuItem(value: 'WRITE', child: Text(folioTranslate('common.readWrite'))),
                   ],
                   onChanged: (value) {
                     if (value != null) onChanged(library.id, value);

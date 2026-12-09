@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 const STORAGE_KEY = 'folio.device_id'
 const DEVICE_NAME_HEADER = 'X-Folio-Device-Name'
 
@@ -76,7 +77,7 @@ function browserLabel(): string {
         ? 'Firefox'
         : /Safari\//.test(ua)
           ? 'Safari'
-          : '浏览器'
+          : t('common.browser')
   return `${browser} · ${osFamily(ua)}`
 }
 
@@ -86,5 +87,5 @@ function osFamily(ua: string): string {
   if (/Android/.test(ua)) return 'Android'
   if (/iPhone|iPad/.test(ua)) return 'iOS'
   if (/Linux/.test(ua)) return 'Linux'
-  return '未知系统'
+  return t('common.unknownOs')
 }

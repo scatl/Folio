@@ -12,17 +12,17 @@ class ServerConnection {
   factory ServerConnection.parse(String raw) {
     var text = raw.trim();
     if (text.isEmpty) {
-      throw InvalidServerUrlError('请填写服务端地址');
+      throw InvalidServerUrlError('error.serverUrlRequired');
     }
     if (!text.contains('://')) {
       text = 'http://$text';
     }
     final uri = Uri.tryParse(text);
     if (uri == null || !uri.hasScheme || uri.host.isEmpty) {
-      throw InvalidServerUrlError('服务端地址无效');
+      throw InvalidServerUrlError('error.serverUrlInvalid');
     }
     if (uri.scheme != 'http' && uri.scheme != 'https') {
-      throw InvalidServerUrlError('仅支持 http 或 https');
+      throw InvalidServerUrlError('error.serverSchemeOnly');
     }
     var path = uri.path;
     if (path.length > 1 && path.endsWith('/')) {

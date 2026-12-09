@@ -1,4 +1,5 @@
 import 'package:folio/api/entity/models.dart';
+import 'package:folio/i18n/folio_i18n.dart';
 
 /// 播放准备页展示用的标题与元数据。
 class PlaybackPrepareMeta {
@@ -36,9 +37,9 @@ class PlaybackPrepareMeta {
     return PlaybackPrepareMeta(
       title: work.displayTitle,
       playbackTitle: work.displayTitle,
-      kindLabel: work.isSeries ? '剧集' : '电影',
+      kindLabel: work.isSeries ? folioTranslate('common.series') : folioTranslate('common.movie'),
       year: work.year,
-      runtimeLabel: work.runtimeMinutes == null ? null : '${work.runtimeMinutes} 分钟',
+      runtimeLabel: work.runtimeMinutes == null ? null : folioTranslate('work.fact.runtimeValue', {'n': work.runtimeMinutes}),
       genres: work.genres.take(3).toList(),
       ratings: work.sortedRatings,
     );
@@ -61,9 +62,9 @@ class PlaybackPrepareMeta {
         episodeNumber: episode.number,
         episodeTitle: episode.title,
       ),
-      kindLabel: '剧集',
+      kindLabel: folioTranslate('common.series'),
       year: year,
-      runtimeLabel: episode.runtimeMinutes == null ? null : '${episode.runtimeMinutes} 分钟',
+      runtimeLabel: episode.runtimeMinutes == null ? null : folioTranslate('work.fact.runtimeValue', {'n': episode.runtimeMinutes}),
       ratings: score == null || score <= 0
           ? const []
           : [
@@ -103,8 +104,8 @@ String seriesPlaybackTitle({
 }) {
   final work = workTitle.trim();
   final base = work.isEmpty
-      ? '第${seasonNumber}季第${episodeNumber}集'
-      : '$work 第${seasonNumber}季第${episodeNumber}集';
+      ? folioTranslate('common.seasonEpisode', {'season': seasonNumber, 'episode': episodeNumber})
+      : folioTranslate('common.workSeasonEpisode', {'title': work, 'season': seasonNumber, 'episode': episodeNumber});
   final name = episodeTitle?.trim();
   if (name == null || name.isEmpty) return base;
   return '$base $name';

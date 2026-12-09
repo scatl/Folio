@@ -1,25 +1,26 @@
+import { t } from '../i18n'
 export type LogLevel = 'all' | 'debug' | 'info' | 'warn' | 'error'
 
 export type Severity = Exclude<LogLevel, 'all'>
 
 export const logLevels: { id: LogLevel; label: string }[] = [
-  { id: 'all', label: '全部' },
-  { id: 'debug', label: '调试' },
-  { id: 'info', label: '信息' },
-  { id: 'warn', label: '警告' },
-  { id: 'error', label: '错误' },
+  { id: 'all', get label() { return t('logs.level.all') } },
+  { id: 'debug', get label() { return t('logs.level.debug') } },
+  { id: 'info', get label() { return t('logs.level.info') } },
+  { id: 'warn', get label() { return t('logs.level.warn') } },
+  { id: 'error', get label() { return t('logs.level.error') } },
 ]
 
 const recordStart = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}/
 
-/** Spring Boot 文件日志：`时间 级别 进程 --- [应用名] [线程] logger : 正文` */
+/** Spring Boot file log: `time level pid --- [app] [thread] logger : message` */
 const serverLine =
   /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}:\d{2})(?:[.,]\d+)?(?:Z|[+-]\d{2}:?\d{2})?\s+(TRACE|DEBUG|INFO|WARN|WARNING|ERROR|FATAL)(?:\s+(\d+))?(?:\s+---)?((?:\s+\[[^\]]*\])*)\s+(\S+)\s+:\s?(.*)$/
 
 const levelHead =
   /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}:\d{2})(?:[.,]\d+)?(?:Z|[+-]\d{2}:?\d{2})?\s+(TRACE|DEBUG|INFO|WARN|WARNING|ERROR|FATAL)\b\s*(.*)$/
 
-/** 客户端诊断日志：`时间 [tag] 正文` */
+/** Client diagnostic log: `time [tag] message` */
 const clientLine =
   /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}:\d{2})(?:[.,]\d+)?(?:Z|[+-]\d{2}:?\d{2})?\s+\[([^\]]+)\]\s?(.*)$/
 
@@ -42,17 +43,17 @@ export interface LogEntry {
 export function levelName(level: Severity): string {
   switch (level) {
     case 'debug':
-      return '调试'
+      return t('logs.level.debug')
     case 'warn':
-      return '警告'
+      return t('logs.level.warn')
     case 'error':
-      return '错误'
+      return t('logs.level.error')
     default:
-      return '信息'
+      return t('logs.level.info')
   }
 }
 
-/** 把日志原文拆成记录。筛级别时堆栈跟所属记录走。 */
+/** Split raw log text into records. Stack traces stay with their record when filtering. */
 export function parseLog(text: string): LogEntry[] {
   if (!text) return []
   const records: LogEntry[] = []
@@ -187,9 +188,9 @@ function bracketsOf(raw: string | undefined): string[] {
 
 function detailOf(pid: string | undefined, context: string[], thread: string | null): string | null {
   const parts = [
-    ...(pid ? [`进程 ${pid}`] : []),
+    ...(pid ? [t('logs.process', { pid })] : []),
     ...context,
-    ...(thread ? [`线程 ${thread}`] : []),
+    ...(thread ? [t('logs.thread', { name: thread })] : []),
   ]
   return parts.length === 0 ? null : parts.join(' · ')
 }

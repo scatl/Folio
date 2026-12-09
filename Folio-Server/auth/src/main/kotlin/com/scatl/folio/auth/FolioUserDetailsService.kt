@@ -14,7 +14,7 @@ class FolioUserDetailsService(
 ) : UserDetailsService {
     override fun loadUserByUsername(username: String): UserDetails {
         val user = users.findByUsername(username.trim())
-            ?: throw UsernameNotFoundException("用户不存在")
+            ?: throw UsernameNotFoundException("error.userNotFound")
         val role = if (user.role == UserRole.ADMIN) "ADMIN" else "USER"
         return User.withUsername(user.username)
             .password(user.passwordHash)

@@ -1,21 +1,24 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
-import { completeSetup } from '../api/client'
+import { completeSetup, updateUiLocale } from '../api/client'
 import { currentUser } from '../auth/session'
 import FolioFlowLight from '../components/FolioFlowLight.vue'
 import FolioSelect from '../components/FolioSelect.vue'
+import { applyUiLocalePreference } from '../i18n'
 import { SCRAPE_LANGUAGES } from '../lib/scrapeLanguage'
+import { UI_LOCALES, browserUiLocale, resolveUiLocale, type UiLocaleCode } from '../lib/uiLocale'
 
-const STEPS = [
-  { id: 1, label: '影库语言' },
-  { id: 2, label: 'API Key' },
-] as const
+const FOLLOW_SYSTEM = ''
 
+const { t, locale } = useI18n()
 const router = useRouter()
 const isAdmin = computed(() => currentUser.value?.role === 'ADMIN')
 const step = ref(1)
-const language = ref('zh-CN')
+/** First-run wizard defaults to follow system. */
+const uiLanguage = ref(FOLLOW_SYSTEM)
+const language = ref(browserUiLocale())
 const tmdbApiKey = ref('')
 const omdbApiKey = ref('')
 const tvdbApiKey = ref('')
@@ -25,11 +28,15 @@ const error = ref<string | null>(null)
 const bodyEl = ref<HTMLElement | null>(null)
 const panel1 = ref<HTMLElement | null>(null)
 const panel2 = ref<HTMLElement | null>(null)
+const panel3 = ref<HTMLElement | null>(null)
 const flowActive = ref(true)
 
+const uiLanguageOptions = computed(() => [
+  { id: FOLLOW_SYSTEM, label: t('common.followSystem') },
+  ...UI_LOCALES.map((item) => ({ id: item.code, label: item.label })),
+])
 const languageOptions = SCRAPE_LANGUAGES.map((item) => ({ id: item.code, label: item.label }))
 const canFinish = computed(() => tmdbApiKey.value.trim().length > 0 && !submitting.value)
-const railDone = computed(() => step.value > 1)
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
 const HEIGHT_MS = 320
 
@@ -37,8 +44,12 @@ let heightAnimation: Animation | null = null
 let flowResumeTimer = 0
 
 onMounted(() => {
-  document.title = 'Folio · 初始设置'
+  document.title = String(t('setup.documentTitle'))
   nextTick(() => syncBodyHeight(false))
+  void applyUiLocalePreference(null).then(() => {
+    document.title = String(t('setup.documentTitle'))
+    nextTick(() => syncBodyHeight(true))
+  })
 })
 
 onUnmounted(() => {
@@ -47,12 +58,15 @@ onUnmounted(() => {
   heightAnimation = null
 })
 
-watch(error, () => {
+watch([error, locale], () => {
   nextTick(() => syncBodyHeight(true))
+  document.title = String(t('setup.documentTitle'))
 })
 
 function activePanel() {
-  return step.value === 1 ? panel1.value : panel2.value
+  if (step.value === 1) return panel1.value
+  if (step.value === 2) return panel2.value
+  return panel3.value
 }
 
 function pauseFlow() {
@@ -96,9 +110,63 @@ function setStep(next: number) {
   nextTick(() => syncBodyHeight(true))
 }
 
-function goNext() {
-  if (step.value >= STEPS.length) return
+let uiLanguageRequest = 0
+
+function uiLocalePreference(raw: string): UiLocaleCode | null {
+  const value = raw.trim()
+  return value ? resolveUiLocale(value) : null
+}
+
+/** Scrape language default: fixed UI locale, or system when UI follows system. */
+function defaultScrapeLanguage(uiPreference: UiLocaleCode | null): UiLocaleCode {
+  return uiPreference ?? browserUiLocale()
+}
+
+async function onUiLanguageChange(raw: string) {
+  const preference = uiLocalePreference(String(Array.isArray(raw) ? raw[0] : raw))
+  const requestId = ++uiLanguageRequest
+  uiLanguage.value = preference ?? FOLLOW_SYSTEM
+  language.value = defaultScrapeLanguage(preference)
   error.value = null
+  await applyUiLocalePreference(preference)
+  if (requestId !== uiLanguageRequest) return
+  try {
+    const user = await updateUiLocale(preference)
+    if (requestId !== uiLanguageRequest) return
+    if (currentUser.value) {
+      currentUser.value = { ...currentUser.value, uiLocale: user.uiLocale ?? preference }
+    }
+  } catch (e) {
+    if (requestId !== uiLanguageRequest) return
+    error.value = e instanceof Error ? e.message : t('settings.saveFailed')
+  }
+  if (requestId === uiLanguageRequest) {
+    nextTick(() => syncBodyHeight(true))
+  }
+}
+
+async function goNext() {
+  if (step.value >= 3) return
+  error.value = null
+  if (step.value === 1) {
+    // Persist preference even if the picker was never opened (default = follow system).
+    const preference = uiLocalePreference(uiLanguage.value)
+    // Keep scrape default aligned with UI follow-system / fixed choice.
+    language.value = defaultScrapeLanguage(preference)
+    const saved = currentUser.value?.uiLocale ?? null
+    if (saved !== preference) {
+      try {
+        await applyUiLocalePreference(preference)
+        const user = await updateUiLocale(preference)
+        if (currentUser.value) {
+          currentUser.value = { ...currentUser.value, uiLocale: user.uiLocale ?? preference }
+        }
+      } catch (e) {
+        error.value = e instanceof Error ? e.message : t('settings.saveFailed')
+        return
+      }
+    }
+  }
   setStep(step.value + 1)
 }
 
@@ -125,7 +193,7 @@ async function submit() {
     }
     await router.replace({ name: 'wall' })
   } catch (e) {
-    error.value = e instanceof Error ? e.message : '保存失败'
+    error.value = e instanceof Error ? e.message : t('settings.saveFailed')
   } finally {
     submitting.value = false
   }
@@ -140,20 +208,27 @@ async function submit() {
 
     <div class="shell">
       <header class="head">
-        <p class="mark">Folio</p>
-        <h1>初始设置</h1>
+        <p class="mark">{{ t('common.appName') }}</p>
+        <h1>{{ t('setup.title') }}</h1>
         <template v-if="isAdmin">
-          <ol class="steps" aria-label="设置进度">
+          <ol class="steps" aria-label="setup">
             <li :class="{ active: step === 1, done: step > 1 }">
               <span class="dot">1</span>
-              <span class="label">影库语言</span>
+              <span class="label">{{ t('setup.stepUiLanguage') }}</span>
             </li>
             <li class="rail" aria-hidden="true">
-              <span class="rail-fill" :class="{ done: railDone }" />
+              <span class="rail-fill" :class="{ done: step > 1 }" />
             </li>
             <li :class="{ active: step === 2, done: step > 2 }">
               <span class="dot">2</span>
-              <span class="label">API Key</span>
+              <span class="label">{{ t('setup.stepScrapeLanguage') }}</span>
+            </li>
+            <li class="rail" aria-hidden="true">
+              <span class="rail-fill" :class="{ done: step > 2 }" />
+            </li>
+            <li :class="{ active: step === 3, done: step > 3 }">
+              <span class="dot">3</span>
+              <span class="label">{{ t('setup.stepApiKeys') }}</span>
             </li>
           </ol>
         </template>
@@ -162,71 +237,91 @@ async function submit() {
       <section v-if="isAdmin" class="card">
         <div ref="bodyEl" class="body">
           <div ref="panel1" class="panel" :class="{ on: step === 1 }" :inert="step !== 1">
-            <p class="lede">先选择影库标题、简介使用的语言。选定后不能再改。</p>
+            <p class="lede">{{ t('setup.uiLanguageLede') }}</p>
             <label>
-              <span>影库语言</span>
+              <span>{{ t('setup.uiLanguageLabel') }}</span>
+              <FolioSelect
+                :model-value="uiLanguage"
+                :options="uiLanguageOptions"
+                @update:model-value="(value) => onUiLanguageChange(String(Array.isArray(value) ? (value[0] ?? '') : value))"
+              />
+              <small class="hint">{{ t('setup.uiLanguageHint') }}</small>
+            </label>
+            <p v-if="error && step === 1" class="error">{{ error }}</p>
+            <div class="actions">
+              <button class="play-primary" type="button" @click="goNext">{{ t('common.next') }}</button>
+            </div>
+          </div>
+
+          <div ref="panel2" class="panel" :class="{ on: step === 2 }" :inert="step !== 2">
+            <p class="lede">{{ t('setup.scrapeLanguageLede') }}</p>
+            <label>
+              <span>{{ t('setup.scrapeLanguageLabel') }}</span>
               <FolioSelect v-model="language" :options="languageOptions" />
-              <small class="hint">海报墙和详情页会按这个语言显示。</small>
+              <small class="hint">{{ t('setup.scrapeLanguageHint') }}</small>
             </label>
             <div class="actions">
-              <button class="play-primary" type="button" @click="goNext">下一步</button>
+              <button class="ghost" type="button" @click="goBack">{{ t('common.back') }}</button>
+              <button class="play-primary" type="button" @click="goNext">{{ t('common.next') }}</button>
             </div>
           </div>
 
           <form
-            ref="panel2"
+            ref="panel3"
             class="panel"
-            :class="{ on: step === 2 }"
-            :inert="step !== 2"
+            :class="{ on: step === 3 }"
+            :inert="step !== 3"
             @submit.prevent="submit"
           >
-            <p class="lede">填写接口密钥。TMDB 必填，其余可稍后在设置里补。</p>
+            <p class="lede">{{ t('setup.apiKeysLede') }}</p>
             <label>
-              <span>TMDB API Key</span>
+              <span>{{ t('setup.tmdbKey') }}</span>
               <input
                 v-model="tmdbApiKey"
                 type="text"
                 autocomplete="off"
                 spellcheck="false"
                 required
-                placeholder="可在 themoviedb.org 免费申请"
+                :placeholder="t('setup.tmdbKeyHint')"
               />
             </label>
             <label>
-              <span>OMDb API Key</span>
+              <span>{{ t('setup.omdbKey') }}</span>
               <input
                 v-model="omdbApiKey"
                 type="text"
                 autocomplete="off"
                 spellcheck="false"
-                placeholder="可选，只补充评分和奖项"
+                :placeholder="t('setup.omdbKeyHint')"
               />
             </label>
             <label>
-              <span>TVDB API Key</span>
+              <span>{{ t('setup.tvdbKey') }}</span>
               <input
                 v-model="tvdbApiKey"
                 type="text"
                 autocomplete="off"
                 spellcheck="false"
-                placeholder="可选，填写后补充资料，不参与匹配"
+                :placeholder="t('setup.tvdbKeyHint')"
               />
             </label>
             <label>
-              <span>TVDB PIN</span>
+              <span>{{ t('setup.tvdbPin') }}</span>
               <input
                 v-model="tvdbPin"
                 type="text"
                 autocomplete="off"
                 spellcheck="false"
-                placeholder="没有可留空"
+                :placeholder="t('setup.tvdbPinHint')"
               />
             </label>
-            <p v-if="error" class="error">{{ error }}</p>
+            <p v-if="error && step === 3" class="error">{{ error }}</p>
             <div class="actions">
-              <button class="ghost" type="button" :disabled="submitting" @click="goBack">上一步</button>
+              <button class="ghost" type="button" :disabled="submitting" @click="goBack">
+                {{ t('common.back') }}
+              </button>
               <button class="play-primary" type="submit" :disabled="!canFinish">
-                {{ submitting ? '正在校验…' : '完成' }}
+                {{ submitting ? t('setup.validating') : t('setup.finish') }}
               </button>
             </div>
           </form>
@@ -234,7 +329,7 @@ async function submit() {
       </section>
 
       <section v-else class="card">
-        <p class="lede wait">管理员还没有完成初始设置，请稍后再试。</p>
+        <p class="lede wait">{{ t('setup.waitingAdmin') }}</p>
       </section>
     </div>
   </main>
@@ -290,9 +385,9 @@ h1 {
 
 .steps {
   display: grid;
-  grid-template-columns: auto minmax(1.5rem, 1fr) auto;
+  grid-template-columns: auto minmax(1.2rem, 1fr) auto minmax(1.2rem, 1fr) auto;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.55rem;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -301,7 +396,7 @@ h1 {
 .steps > li:not(.rail) {
   display: flex;
   align-items: center;
-  gap: 0.55rem;
+  gap: 0.45rem;
   min-width: 0;
   color: var(--ink-faint);
   transition: color 0.28s ease;
@@ -366,7 +461,7 @@ h1 {
 }
 
 .label {
-  font-size: 0.86rem;
+  font-size: 0.78rem;
   font-weight: 650;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -486,6 +581,29 @@ button:disabled {
 
   .card {
     padding: 1.25rem 1.1rem 1.15rem;
+  }
+
+  .steps {
+    gap: 0.35rem;
+    align-items: start;
+  }
+
+  .steps > li:not(.rail) {
+    flex-direction: column;
+    gap: 0.35rem;
+    text-align: center;
+  }
+
+  .rail {
+    margin-top: 0.75rem;
+  }
+
+  .label {
+    display: block;
+    max-width: 4.8rem;
+    font-size: 0.7rem;
+    white-space: normal;
+    line-height: 1.25;
   }
 }
 

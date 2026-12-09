@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import FolioCheck from './FolioCheck.vue'
+
+const { t } = useI18n()
 
 const props = defineProps<{
   modelValue: string | string[]
@@ -16,16 +19,21 @@ const open = ref(false)
 const root = ref<HTMLElement | null>(null)
 const menuStyle = ref<Record<string, string>>({})
 
-const selectedIds = computed(() => (Array.isArray(props.modelValue) ? props.modelValue : props.modelValue ? [props.modelValue] : []))
+const selectedIds = computed(() => {
+  if (Array.isArray(props.modelValue)) return props.modelValue
+  // Allow '' as a real option id (e.g. follow system).
+  if (typeof props.modelValue === 'string') return [props.modelValue]
+  return []
+})
 
 const currentLabel = computed(() => {
   if (props.multiple) {
     const labels = selectedIds.value
       .map((id) => props.options.find((item) => item.id === id)?.label)
       .filter((label): label is string => Boolean(label))
-    return labels.length ? labels.join('、') : '不限'
+    return labels.length ? labels.join(t('common.listSep')) : t('common.unlimited')
   }
-  return props.options.find((item) => item.id === props.modelValue)?.label ?? '不限'
+  return props.options.find((item) => item.id === props.modelValue)?.label ?? t('common.unlimited')
 })
 
 function place() {

@@ -2,11 +2,15 @@ package com.scatl.folio.watchlist
 
 import com.scatl.folio.auth.LibraryAccessService
 import com.scatl.folio.dto.WorkCard
+import com.scatl.folio.i18n.I18nCatalog
+import com.scatl.folio.i18n.RequestLocales
 import com.scatl.folio.library.LibraryQueryService
 import com.scatl.folio.repository.AppUserRepository
 import com.scatl.folio.repository.WorkRepository
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
+import org.springframework.web.context.request.RequestContextHolder
+import org.springframework.web.context.request.ServletRequestAttributes
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.server.ResponseStatusException
 import java.time.Instant
@@ -45,7 +49,7 @@ class WatchlistService(
         val userId = requireUserId(username)
         libraryAccess.requireWorkReadable(workId)
         if (!works.existsById(workId)) {
-            throw ResponseStatusException(HttpStatus.NOT_FOUND, "作品不存在")
+            throw ResponseStatusException(HttpStatus.NOT_FOUND, "error.workNotFound")
         }
         val existing = entries.findByUserIdAndWorkId(userId, workId)
         if (wanted && existing == null) {
@@ -62,12 +66,17 @@ class WatchlistService(
         return WatchlistFlagView(workId, wanted)
     }
 
+    private fun ui(key: String, args: Map<String, Any?> = emptyMap()): String {
+        val request = (RequestContextHolder.getRequestAttributes() as? ServletRequestAttributes)?.request
+        return I18nCatalog.t(RequestLocales.resolve(request?.getHeader("Accept-Language")), key, args)
+    }
+
     private fun requireUserId(username: String): Long =
         users.findByUsername(username.trim())?.id
-            ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED, "未登录")
+            ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED, "error.unauthorized")
 
     private fun toItem(card: WorkCard): WatchlistItemView {
-        val kindLabel = if (card.kind == "series") "剧集" else "电影"
+        val kindLabel = ui(if (card.kind == "series") "common.seriesKind" else "common.movie")
         val year = card.year
         return WatchlistItemView(
             workId = card.id,
@@ -75,7 +84,7 @@ class WatchlistService(
             kind = card.kind,
             year = year,
             posterUrl = card.posterUrl,
-            subtitle = if (year != null) "$kindLabel · $year" else kindLabel,
+            subtitle = if (year != null) ui("common.kindYear", mapOf("kind" to kindLabel, "year" to year)) else kindLabel,
         )
     }
 }

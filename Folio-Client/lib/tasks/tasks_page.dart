@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:folio/api/entity/models.dart';
+import 'package:folio/i18n/folio_i18n.dart';
 import 'package:folio/router/router_path.dart';
 import 'package:folio/tasks/manual_match_page.dart';
 import 'package:folio/tasks/tasks_ui_state.dart';
@@ -18,13 +19,17 @@ class TasksPage extends ConsumerStatefulWidget {
 }
 
 class _TasksPageState extends ConsumerState<TasksPage> with SingleTickerProviderStateMixin {
-  static const _filters = [
-    (value: '', label: '全部'),
-    (value: 'queued', label: '排队中'),
-    (value: 'running', label: '执行中'),
-    (value: 'needs_review', label: '待人工确认'),
-    (value: 'failed', label: '失败'),
-  ];
+  String _t(String key, [Map<String, Object?> args = const {}]) => ref.read(folioI18nProvider).t(key, args);
+
+  static const _filterValues = ['', 'queued', 'running', 'needs_review', 'failed'];
+
+  List<String> get _filterLabels => [
+        _t('common.all'),
+        _t('tasks.status.queued'),
+        _t('tasks.status.running'),
+        _t('tasks.needsReview'),
+        _t('tasks.status.failed'),
+      ];
 
   late final TabController _tabs;
   late final List<ScrollController> _scrolls;
@@ -32,9 +37,9 @@ class _TasksPageState extends ConsumerState<TasksPage> with SingleTickerProvider
   @override
   void initState() {
     super.initState();
-    _tabs = TabController(length: _filters.length, vsync: this);
+    _tabs = TabController(length: _filterValues.length, vsync: this);
     _tabs.addListener(_onTab);
-    _scrolls = List.generate(_filters.length, (index) {
+    _scrolls = List.generate(_filterValues.length, (index) {
       final controller = ScrollController();
       controller.addListener(() => _onScroll(index, controller));
       return controller;
@@ -42,14 +47,14 @@ class _TasksPageState extends ConsumerState<TasksPage> with SingleTickerProvider
   }
 
   void _onTab() {
-    final value = _filters[_tabs.index].value;
+    final value = _filterValues[_tabs.index];
     if (ref.read(tasksProvider).status == value) return;
     ref.read(tasksProvider.notifier).setStatus(value);
   }
 
   void _onScroll(int index, ScrollController controller) {
     if (_tabs.index != index || !controller.hasClients) return;
-    final status = _filters[index].value;
+    final status = _filterValues[index];
     final slice = ref.read(tasksProvider).slice(status);
     if (!slice.hasMore || slice.loading || slice.loadingMore) return;
     if (controller.position.pixels > controller.position.maxScrollExtent - 320) {
@@ -70,9 +75,9 @@ class _TasksPageState extends ConsumerState<TasksPage> with SingleTickerProvider
   Future<void> _remove(ScrapeJobRow job) async {
     final ok = await ConfirmDialog.show(
       context,
-      title: '删除任务',
-      message: '确定删除任务「${job.fileName}」？将同时删除对应文件记录。',
-      confirmText: '删除',
+      title: _t('tasks.deleteTitle'),
+      message: _t('tasks.deleteBody', {'name': job.fileName}),
+      confirmText: _t('common.delete'),
       destructive: true,
     );
     if (ok == true) await ref.read(tasksProvider.notifier).remove(job);
@@ -98,6 +103,7 @@ class _TasksPageState extends ConsumerState<TasksPage> with SingleTickerProvider
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(folioI18nProvider);
     final ui = ref.watch(tasksProvider);
     final vm = ref.read(tasksProvider.notifier);
     return FolioBackdrop(
@@ -111,9 +117,9 @@ class _TasksPageState extends ConsumerState<TasksPage> with SingleTickerProvider
                 child: Row(
                   children: [
                     IconButton(onPressed: () => context.pop(), icon: const Icon(Icons.arrow_back)),
-                    Expanded(child: Text('刮削任务', style: folioDisplay(size: 22, weight: FontWeight.w400))),
+                    Expanded(child: Text(_t('tasks.title'), style: folioDisplay(size: 22, weight: FontWeight.w400))),
                     IconButton(
-                      tooltip: '刷新',
+                      tooltip: _t('common.refresh'),
                       onPressed: ui.loading ? null : () => vm.fetch(0, append: false),
                       icon: FolioRefreshIcon(spinning: ui.loading),
                     ),
@@ -143,18 +149,18 @@ class _TasksPageState extends ConsumerState<TasksPage> with SingleTickerProvider
                 labelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
                 unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
                 dividerColor: Colors.transparent,
-                tabs: [for (final item in _filters) Tab(text: item.label)],
+                tabs: [for (final label in _filterLabels) Tab(text: label)],
               ),
               if (ui.actionError != null)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(32, 8, 32, 8),
-                  child: Text(ui.actionError!, textAlign: TextAlign.center, style: const TextStyle(color: FolioColors.danger)),
+                  child: Text(ref.read(folioI18nProvider).localize(ui.actionError), textAlign: TextAlign.center, style: const TextStyle(color: FolioColors.danger)),
                 ),
               Expanded(
                 child: TabBarView(
                   controller: _tabs,
                   children: [
-                    for (var i = 0; i < _filters.length; i++) _list(ui, vm, status: _filters[i].value, scroll: _scrolls[i]),
+                    for (var i = 0; i < _filterValues.length; i++) _list(ui, vm, status: _filterValues[i], scroll: _scrolls[i]),
                   ],
                 ),
               ),
@@ -169,13 +175,13 @@ class _TasksPageState extends ConsumerState<TasksPage> with SingleTickerProvider
     final slice = ui.slice(status);
     if (!slice.loaded && slice.items.isEmpty) {
       if (slice.error != null) {
-        return Center(child: EmptyHint(title: '加载失败', body: slice.error!, error: true));
+        return Center(child: EmptyHint(title: _t('error.loadFailed'), body: ref.read(folioI18nProvider).localize(slice.error), error: true));
       }
       return const Center(child: FolioLoading());
     }
     if (slice.items.isEmpty) {
-      return const Center(
-        child: EmptyHint(title: '暂无刮削任务', body: '创建资料库后，文件会进入这里排队刮削。'),
+      return Center(
+        child: EmptyHint(title: _t('tasks.emptyTitle'), body: _t('tasks.emptyBody')),
       );
     }
     return ListView.builder(
@@ -253,15 +259,16 @@ class _JobCard extends StatelessWidget {
             runSpacing: 6,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              if (!_hidesCompleted(job)) _statusChip(job.status, _statusLabel(job.status)),
-              _matchChip(job.matchStatus, _matchLabel(job.matchStatus)),
-              if (_progressText(job).isNotEmpty) _progressLabel(job, _progressText(job)),
+              if (!_hidesCompleted(job)) _statusChip(job.status, _statusLabel(job.status, folioI18nOf(context))),
+              _matchChip(job.matchStatus, _matchLabel(job.matchStatus, folioI18nOf(context))),
+              if (_progressText(job, folioI18nOf(context)).isNotEmpty)
+                _progressLabel(job, _progressText(job, folioI18nOf(context))),
               if (job.mediaLibraryName != null && job.mediaLibraryName!.trim().isNotEmpty)
                 Text(job.mediaLibraryName!, style: const TextStyle(color: FolioColors.inkFaint, fontSize: 13)),
-              Text('尝试次数：${job.attempts}/${job.maxAttempts}', style: const TextStyle(color: FolioColors.inkFaint, fontSize: 13)),
+              Text(folioTranslate('tasks.attempts', {'done': job.attempts, 'max': job.maxAttempts}), style: const TextStyle(color: FolioColors.inkFaint, fontSize: 13)),
               if (_short(job.lastError ?? job.message).isNotEmpty)
                 Text(
-                  _short(job.lastError ?? job.message),
+                  folioLocalizeMessage(_short(job.lastError ?? job.message)),
                   style: const TextStyle(color: FolioColors.inkFaint, fontSize: 13, height: 1.4),
                 ),
             ],
@@ -272,9 +279,9 @@ class _JobCard extends StatelessWidget {
             runSpacing: 8,
             children: [
               if (job.canRetry)
-                _actionButton(retrying ? '重试中…' : '重试', retrying || deleting ? null : onRetry),
-              if (job.canManualMatch) _actionButton('人工匹配', onMatch),
-              _actionButton(deleting ? '删除中…' : '删除', !job.canDelete || deleting || retrying ? null : onDelete, danger: true),
+                _actionButton(retrying ? folioTranslate('tasks.retrying') : folioTranslate('common.retry'), retrying || deleting ? null : onRetry),
+              if (job.canManualMatch) _actionButton(folioTranslate('tasks.manualMatch'), onMatch),
+              _actionButton(deleting ? folioTranslate('common.deleting') : folioTranslate('common.delete'), !job.canDelete || deleting || retrying ? null : onDelete, danger: true),
             ],
           ),
         ],
@@ -406,52 +413,55 @@ bool _hidesCompleted(ScrapeJobRow job) {
   return job.status == 'succeeded' && (job.matchStatus == 'needs_review' || job.matchStatus == 'failed');
 }
 
-String _statusLabel(String status) {
+String _statusLabel(String status, FolioI18nState i18n) {
   switch (status) {
     case 'queued':
-      return '排队中';
+      return i18n.t('tasks.status.queued');
     case 'running':
-      return '执行中';
+      return i18n.t('tasks.status.running');
     case 'succeeded':
-      return '已完成';
+      return i18n.t('tasks.status.succeeded');
     case 'failed':
-      return '失败';
+      return i18n.t('tasks.status.failed');
     default:
-      return status;
+      return i18n.localize(status);
   }
 }
 
-String _matchLabel(String status) {
+String _matchLabel(String status, FolioI18nState i18n) {
   switch (status) {
     case 'pending':
-      return '待匹配';
+      return i18n.t('tasks.match.pending');
     case 'matched':
-      return '已匹配';
+      return i18n.t('tasks.match.matched');
     case 'needs_review':
-      return '待人工确认';
+      return i18n.t('tasks.match.needsReview');
     case 'failed':
-      return '匹配失败';
+      return i18n.t('tasks.match.failed');
     default:
-      return status;
+      return i18n.localize(status);
   }
 }
 
-String _progressText(ScrapeJobRow job) {
+String _progressText(ScrapeJobRow job, FolioI18nState i18n) {
   final progress = job.progress?.trim();
   if (progress != null && progress.isNotEmpty) {
-    if (progress == '待人工确认') return '';
-    if (_hidesCompleted(job) && progress == '已完成') return '';
-    return progress;
+    final shown = i18n.localize(progress);
+    if (shown == i18n.t('tasks.needsReview') || shown == i18n.t('scrape.needsReview')) return '';
+    if (_hidesCompleted(job) && (shown == i18n.t('tasks.status.succeeded') || shown == i18n.t('common.completed') || shown == i18n.t('scrape.completed'))) {
+      return '';
+    }
+    return shown;
   }
   switch (job.status) {
     case 'queued':
-      return '等待执行';
+      return i18n.t('tasks.status.waiting');
     case 'running':
-      return '执行中…';
+      return i18n.t('tasks.status.runningEllipsis');
     case 'succeeded':
-      return _hidesCompleted(job) ? '' : '已完成';
+      return _hidesCompleted(job) ? '' : i18n.t('tasks.status.succeeded');
     case 'failed':
-      return '失败';
+      return i18n.t('tasks.status.failed');
     default:
       return '';
   }

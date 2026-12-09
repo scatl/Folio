@@ -11,6 +11,7 @@ import 'package:folio/widget/sheet/blur_modal_bottom_sheet.dart';
 import 'package:folio/work/person_view_model.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:folio/i18n/folio_i18n.dart';
 
 class PersonPage extends ConsumerWidget {
   const PersonPage({
@@ -24,6 +25,7 @@ class PersonPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(folioI18nProvider);
     final key = (provider: provider, externalId: externalId);
     final ui = ref.watch(personProvider(key));
     final detail = ui.detail;
@@ -49,11 +51,11 @@ class PersonPage extends ConsumerWidget {
                           }
                         },
                         icon: const Icon(Icons.arrow_back, color: FolioColors.ink),
-                        tooltip: '返回',
+                        tooltip: folioTranslate('common.backNav'),
                       ),
                       Expanded(
                         child: Text(
-                          detail?.name ?? '人物',
+                          detail?.name ?? folioTranslate('work.person'),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: folioDisplay(size: 18).copyWith(fontFamily: folioSystemFont()),
@@ -62,7 +64,7 @@ class PersonPage extends ConsumerWidget {
                       if (detail?.canRefresh == true)
                         TextButton(
                           onPressed: ui.refreshing ? null : () => ref.read(personProvider(key).notifier).refresh(),
-                          child: Text(ui.refreshing ? '刷新中…' : '刷新'),
+                          child: Text(ui.refreshing ? folioTranslate('work.refreshing') : folioTranslate('logs.refresh')),
                         ),
                     ],
                   ),
@@ -73,11 +75,11 @@ class PersonPage extends ConsumerWidget {
                           child: ui.loading
                               ? const FolioLoading()
                               : EmptyHint(
-                                  title: '无法加载人物',
-                                  body: ui.error ?? '请稍后重试',
+                                  title: folioTranslate('work.personLoadTitle'),
+                                  body: ui.error ?? folioTranslate('common.tryLater'),
                                   error: true,
                                   action: EmptyHintAction(
-                                    label: '重试',
+                                    label: folioTranslate('common.retry'),
                                     onPressed: () => ref.read(personProvider(key).notifier).load(),
                                   ),
                                 ),
@@ -93,19 +95,19 @@ class PersonPage extends ConsumerWidget {
                             _Hero(detail: detail),
                             ..._section(
                               context: context,
-                              title: '本地',
+                              title: folioTranslate('work.local'),
                               credits: _sortedLocal(detail.credits),
                             ),
                             ..._section(
                               context: context,
-                              title: '未入库',
+                              title: folioTranslate('work.notInLibrary'),
                               credits: _sortedRemote(detail.credits),
                               locked: true,
                             ),
                             if (detail.credits.isEmpty)
                               Padding(
                                 padding: const EdgeInsets.only(top: 22),
-                                child: Text('暂无相关作品', style: _text(color: FolioColors.inkMuted)),
+                                child: Text(folioTranslate('work.personEmpty'), style: _text(color: FolioColors.inkMuted)),
                               ),
                           ],
                         ),
@@ -148,16 +150,16 @@ String _creditYear(PersonWorkCredit credit) => credit.year?.toString() ?? '';
 String _mediaTypeLabel(String mediaType) {
   switch (mediaType.trim().toLowerCase()) {
     case 'tv':
-      return '剧集';
+      return folioTranslate('meta.kind.series');
     case 'movie':
-      return '电影';
+      return folioTranslate('meta.kind.movie');
     case 'stage':
     case 'theatre':
     case 'theater':
-      return '话剧';
+      return folioTranslate('work.theatre');
     default:
       final value = mediaType.trim();
-      return value.isEmpty ? '作品' : value;
+      return value.isEmpty ? folioTranslate('work.works') : value;
   }
 }
 
@@ -288,7 +290,7 @@ void _openCredit(BuildContext context, PersonWorkCredit credit, {required bool l
                       shape: const StadiumBorder(),
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                     ),
-                    child: const Text('关闭'),
+                    child: Text(folioTranslate('skip.off')),
                   ),
                   if (_tmdbUrl(credit) != null) ...[
                     const SizedBox(width: 10),
@@ -351,8 +353,8 @@ class _Hero extends StatelessWidget {
             ? '${detail.birthday} – ${detail.deathday}'
             : detail.birthday!.trim(),
       if (detail.placeOfBirth != null && detail.placeOfBirth!.trim().isNotEmpty) detail.placeOfBirth!.trim(),
-      '${detail.credits.length} 部作品',
-      if (detail.localCount > 0) '${detail.localCount} 部本地',
+      folioTranslate('work.creditsCount', {'n': detail.credits.length}),
+      if (detail.localCount > 0) folioTranslate('work.localParts', {'n': detail.localCount}),
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

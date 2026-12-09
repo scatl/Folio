@@ -6,14 +6,14 @@ export function noteWatch(workId: number, watchState: string) {
   watchMarks[workId] = watchState
 }
 
-/** 想看有变动时递增，首页据此重拉清单。 */
+/** Bumped when the watchlist changes so home can reload. */
 export const watchlistTick = ref(0)
 
 export function noteWatchlist() {
   watchlistTick.value += 1
 }
 
-/** 播放列表有变动时递增，首页据此重拉。 */
+/** Bumped when playlists change so home can reload. */
 export const playlistTick = ref(0)
 
 export function notePlaylist() {

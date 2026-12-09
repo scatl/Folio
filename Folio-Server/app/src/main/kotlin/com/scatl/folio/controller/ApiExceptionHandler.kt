@@ -1,6 +1,9 @@
 package com.scatl.folio.controller
 
 import com.scatl.folio.dto.ApiResponse
+import com.scatl.folio.i18n.I18nMessages
+import com.scatl.folio.i18n.RequestLocales
+import jakarta.servlet.http.HttpServletRequest
 import org.apache.catalina.connector.ClientAbortException
 import org.slf4j.LoggerFactory
 import org.springframework.http.HttpStatus
@@ -29,46 +32,79 @@ class ApiExceptionHandler {
     }
 
     @ExceptionHandler(ResponseStatusException::class)
-    fun status(exception: ResponseStatusException): ResponseEntity<ApiResponse<Nothing>> {
+    fun status(
+        exception: ResponseStatusException,
+        request: HttpServletRequest,
+    ): ResponseEntity<ApiResponse<Nothing>> {
+        val locale = localeOf(request)
         val code = exception.statusCode.value()
+        val msg = I18nMessages.translate(locale, exception.reason, "error.requestFailed")
         return ResponseEntity.status(exception.statusCode)
-            .body(ApiResponse.fail(code, exception.reason ?: "请求失败"))
+            .body(ApiResponse.fail(code, msg))
     }
 
     @ExceptionHandler(MethodArgumentNotValidException::class)
-    fun invalid(exception: MethodArgumentNotValidException): ResponseEntity<ApiResponse<Nothing>> {
+    fun invalid(
+        exception: MethodArgumentNotValidException,
+        request: HttpServletRequest,
+    ): ResponseEntity<ApiResponse<Nothing>> {
+        val locale = localeOf(request)
         val message = exception.bindingResult.fieldErrors.firstOrNull()
-            ?.let { "${it.field} ${it.defaultMessage}" }
-            ?: "请求无效"
+            ?.let { err ->
+                val detail = I18nMessages.translate(locale, err.defaultMessage, "error.empty")
+                "${err.field} $detail"
+            }
+            ?: I18nMessages.translate(locale, "error.requestFailed")
         return ResponseEntity.badRequest().body(ApiResponse.fail(400, message))
     }
 
     @ExceptionHandler(HandlerMethodValidationException::class)
-    fun paramInvalid(exception: HandlerMethodValidationException): ResponseEntity<ApiResponse<Nothing>> {
+    fun paramInvalid(
+        exception: HandlerMethodValidationException,
+        request: HttpServletRequest,
+    ): ResponseEntity<ApiResponse<Nothing>> {
+        val locale = localeOf(request)
         val message = exception.parameterValidationResults
             .flatMap { it.resolvableErrors }
-            .firstNotNullOfOrNull { it.defaultMessage }
-            ?: "请求无效"
+            .firstNotNullOfOrNull { I18nMessages.translate(locale, it.defaultMessage, "error.requestFailed") }
+            ?: I18nMessages.translate(locale, "error.requestFailed")
         return ResponseEntity.badRequest().body(ApiResponse.fail(400, message))
     }
 
     @ExceptionHandler(MissingServletRequestParameterException::class)
-    fun missingParam(exception: MissingServletRequestParameterException): ResponseEntity<ApiResponse<Nothing>> =
-        ResponseEntity.badRequest().body(ApiResponse.fail(400, "${exception.parameterName} 不能为空"))
+    fun missingParam(
+        exception: MissingServletRequestParameterException,
+        request: HttpServletRequest,
+    ): ResponseEntity<ApiResponse<Nothing>> {
+        val locale = localeOf(request)
+        val detail = I18nMessages.translate(locale, "error.empty")
+        return ResponseEntity.badRequest().body(ApiResponse.fail(400, "${exception.parameterName} $detail"))
+    }
 
     @ExceptionHandler(NoResourceFoundException::class)
-    fun missing(): ResponseEntity<ApiResponse<Nothing>> =
-        ResponseEntity.status(HttpStatus.NOT_FOUND).body(ApiResponse.fail(404, "接口不存在"))
+    fun missing(request: HttpServletRequest): ResponseEntity<ApiResponse<Nothing>> {
+        val locale = localeOf(request)
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+            .body(ApiResponse.fail(404, I18nMessages.translate(locale, "error.notFound")))
+    }
 
     @ExceptionHandler(Exception::class)
-    fun unexpected(exception: Exception): ResponseEntity<ApiResponse<Nothing>>? {
+    fun unexpected(
+        exception: Exception,
+        request: HttpServletRequest,
+    ): ResponseEntity<ApiResponse<Nothing>>? {
         if (isClientDisconnect(exception)) {
             log.debug("客户端已断开: {}", exception.message)
             return null
         }
         log.error("接口处理失败", exception)
-        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(ApiResponse.fail(500, "服务器错误"))
+        val locale = localeOf(request)
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+            .body(ApiResponse.fail(500, I18nMessages.translate(locale, "error.serverError")))
     }
+
+    private fun localeOf(request: HttpServletRequest): String =
+        RequestLocales.resolve(request.getHeader("Accept-Language"))
 
     private fun isClientDisconnect(exception: Throwable): Boolean {
         var current: Throwable? = exception

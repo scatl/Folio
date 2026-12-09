@@ -53,11 +53,11 @@ class LibraryFileController(
     @PostMapping
     fun create(
         @RequestParam
-        @NotBlank(message = "不能为空")
-        @Size(max = 512, message = "最长 512 个字符")
+        @NotBlank(message = "error.empty")
+        @Size(max = 512, message = "error.max512Chars")
         fileName: String,
         @RequestParam(required = false)
-        @Size(max = 1024, message = "最长 1024 个字符")
+        @Size(max = 1024, message = "error.max1024Chars")
         locator: String?,
     ): ResponseEntity<FileAccepted> {
         val file = ingest.submit(fileName, locator)
@@ -72,7 +72,7 @@ class LibraryFileController(
         @RequestParam(defaultValue = "50") size: Int,
     ): PageResult<ReviewFileRow> {
         if (status != "needs_review") {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "目前仅支持 status=needs_review")
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.statusNeedsReviewOnly")
         }
         val result = manualMatch.listForReview(page, size)
         return PageResult(
@@ -97,8 +97,8 @@ class LibraryFileController(
     fun subtitleContent(
         @PathVariable id: Long,
         @RequestParam
-        @NotBlank(message = "不能为空")
-        @Size(max = 512, message = "最长 512 个字符")
+        @NotBlank(message = "error.empty")
+        @Size(max = 512, message = "error.max512Chars")
         name: String,
         response: HttpServletResponse,
     ) {
@@ -139,7 +139,7 @@ class LibraryFileController(
         val row = query.contentFile(id)
         val path = Path.of(row.locator)
         if (!Files.isRegularFile(path)) {
-            throw ResponseStatusException(HttpStatus.NOT_FOUND, "文件不存在")
+            throw ResponseStatusException(HttpStatus.NOT_FOUND, "error.fileNotFound")
         }
         val length = Files.size(path)
         val mediaType = contentType(row.fileName)

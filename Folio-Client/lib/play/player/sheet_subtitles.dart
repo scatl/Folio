@@ -25,7 +25,7 @@ extension _PlayerSubtitleSheet on _PlayerPageState {
     if (title != null && title.isNotEmpty) return title;
     final language = track.language?.trim();
     if (language != null && language.isNotEmpty) return language;
-    return '内嵌字幕 ${track.id}';
+    return folioTranslate('player.embeddedN', {'id': track.id});
   }
 
   bool _isExternalSubtitle(SubtitleTrack track) {
@@ -153,12 +153,12 @@ extension _PlayerSubtitleSheet on _PlayerPageState {
       padding: EdgeInsets.zero,
       children: [
         if (showTitle)
-          const Padding(
+          Padding(
             padding: EdgeInsets.fromLTRB(14, 12, 14, 4),
-            child: Text('字幕', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+            child: Text(folioTranslate('videoInfo.subtitles'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
           ),
         _settingsTile(
-          title: '关闭字幕',
+          title: folioTranslate('player.closeSubtitles'),
           leading: const Icon(Icons.subtitles_off_outlined),
           selected: subtitlesOff,
           onTap: () async {
@@ -168,7 +168,7 @@ extension _PlayerSubtitleSheet on _PlayerPageState {
           },
         ),
         _settingsTile(
-          title: '从手机选择字幕',
+          title: folioTranslate('player.pickSubtitle'),
           leading: const Icon(Icons.phone_android),
           selected: false,
           onTap: () async {
@@ -178,7 +178,7 @@ extension _PlayerSubtitleSheet on _PlayerPageState {
           },
         ),
         if (embedded.isNotEmpty) ...[
-          section('视频内嵌字幕'),
+          section(folioTranslate('player.embeddedSubs')),
           for (final track in embedded)
             _settingsTile(
               title: _subtitleLabel(track),
@@ -192,10 +192,10 @@ extension _PlayerSubtitleSheet on _PlayerPageState {
               },
             ),
         ],
-        section('当前文件夹'),
+        section(folioTranslate('player.folderSubs')),
         if (_subtitles.isEmpty)
           _settingsTile(
-            title: '没有找到字幕文件',
+            title: folioTranslate('player.noSubtitleFiles'),
             selected: false,
             onTap: () {},
           )
@@ -203,7 +203,7 @@ extension _PlayerSubtitleSheet on _PlayerPageState {
           for (final candidate in _subtitles)
             _settingsTile(
               title: candidate.name,
-              subtitle: candidate.recommended ? '文件名匹配' : null,
+              subtitle: candidate.recommended ? folioTranslate('player.nameMatched') : null,
               selected: candidate.name == selectedFile,
               wrapTitle: true,
               onTap: () async {

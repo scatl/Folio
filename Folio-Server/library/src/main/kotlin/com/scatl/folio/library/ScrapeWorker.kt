@@ -87,17 +87,22 @@ open class ScrapeWorker(
                     rateLimit.delaySeconds,
                     ex,
                 )
-                jobs.retryLater(jobId, rateLimit.delaySeconds, rateLimit.message ?: rateLimit.provider)
+                jobs.retryLater(jobId, rateLimit.delaySeconds, "scrape.rateLimited")
                 return
             }
             if (isDeadlock(ex)) {
                 log.warn("刮削遇数据库死锁，稍后重试 jobId={}", jobId, ex)
-                jobs.retryLater(jobId, 3, "数据库死锁，稍后重试")
+                jobs.retryLater(jobId, 3, "scrape.dbDeadlock")
                 return
             }
             log.error("刮削异常 jobId={} reason={}", jobId, ex.message, ex)
-            jobs.fail(jobId, ex.message ?: ex.javaClass.simpleName)
+            jobs.fail(jobId, visibleReason(ex))
         }
+    }
+
+    private fun visibleReason(ex: Throwable): String {
+        val raw = ex.message?.trim().orEmpty()
+        return if (com.scatl.folio.i18n.I18nMessages.isKey(raw)) raw else "scrape.failed"
     }
 
     private fun rateLimit(error: Throwable?): RateLimitException? {

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:folio/i18n/folio_i18n.dart';
 import 'package:folio/settings/settings_ui_state.dart';
 import 'package:folio/settings/settings_view_model.dart';
 import 'package:folio/theme/folio_theme.dart';
@@ -13,25 +14,29 @@ class SettingsSectionPage extends ConsumerWidget {
 
   final String section;
 
-  static const titles = {
-    'source': '元数据源',
-    'playback': '播放',
-    'match': '匹配与扫描',
-    'worker': '刮削任务',
-    'advanced': '高级',
-  };
+  static String _sectionTitle(BuildContext context, String section) {
+    return switch (section) {
+      'source' => folioT(context, 'settings.source'),
+      'playback' => folioT(context, 'settings.playback'),
+      'match' => folioT(context, 'settings.match'),
+      'worker' => folioT(context, 'settings.worker'),
+      'advanced' => folioT(context, 'settings.advanced'),
+      _ => folioT(context, 'settings.title'),
+    };
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(folioI18nProvider);
     final ui = ref.watch(settingsProvider);
     final vm = ref.read(settingsProvider.notifier);
     final fromLibrary = GoRouterState.of(context).uri.queryParameters['from'] == 'library';
-    final title = titles[section] ?? '设置';
+    final title = _sectionTitle(context, section);
     final fields = switch (section) {
       'source' => _source(context, ui, vm, fromLibrary),
-      'playback' => _playback(vm),
-      'match' => _match(ui, vm),
-      'worker' => _worker(vm),
+      'playback' => _playback(context, vm),
+      'match' => _match(context, ui, vm),
+      'worker' => _worker(context, vm),
       'advanced' => _advanced(context, ui, vm),
       _ => const <Widget>[],
     };
@@ -49,7 +54,7 @@ class SettingsSectionPage extends ConsumerWidget {
                     Expanded(child: Text(title, style: folioDisplay(size: 22, weight: FontWeight.w400))),
                     if (!ui.loading)
                       IconButton(
-                        tooltip: '保存',
+                        tooltip: folioT(context, 'common.save'),
                         onPressed: ui.saving ? null : () => _save(context, vm),
                         icon: ui.saving ? const FolioSpinner() : const Icon(Icons.save_outlined),
                       ),
@@ -63,16 +68,16 @@ class SettingsSectionPage extends ConsumerWidget {
                 ),
               Expanded(
                 child: ui.loading && ui.snapshot == null
-                    ? const Center(child: Text('加载中…', style: TextStyle(color: FolioColors.inkMuted)))
+                    ? Center(child: Text(folioT(context, 'common.loading'), style: const TextStyle(color: FolioColors.inkMuted)))
                     : ListView(
                         padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
                         children: [
                           if (section == 'source' && fromLibrary && ui.snapshot != null && !ui.snapshot!.tmdbApiKeyConfigured)
-                            const Padding(
-                              padding: EdgeInsets.only(bottom: 8),
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
                               child: Text(
-                                '创建资料库前需要先配置 TMDB API Key。填好并保存后，再回到首页创建。',
-                                style: TextStyle(color: FolioColors.copper, height: 1.4),
+                                folioT(context, 'settings.needTmdbFromLibrary'),
+                                style: const TextStyle(color: FolioColors.copper, height: 1.4),
                               ),
                             ),
                           ...fields,
@@ -91,15 +96,15 @@ class SettingsSectionPage extends ConsumerWidget {
     if (!context.mounted || message == null) return;
     final messenger = ScaffoldMessenger.of(context);
     messenger.hideCurrentSnackBar();
-    messenger.showSnackBar(SnackBar(content: Text(message)));
+    messenger.showSnackBar(SnackBar(content: Text(folioLocalize(context, message))));
   }
 
   Future<void> _pickLanguage(BuildContext context, SettingsUiState ui, SettingsViewModel vm) async {
     if (!ui.languageEditable || ui.saving) return;
     final selected = await FolioSelectDialog.show<String>(
       context,
-      title: '影库语言',
-      hint: '库里还没有作品时可修改。海报墙和详情页会按这个语言显示。',
+      title: folioT(context, 'settings.scrapeLanguage'),
+      hint: folioT(context, 'settings.scrapeLanguageEditableHint'),
       selected: ui.tmdbLanguage,
       options: [
         for (final item in scrapeLanguageChoices) FolioSelectOption(value: item.$1, label: item.$2),
@@ -113,26 +118,26 @@ class SettingsSectionPage extends ConsumerWidget {
         if (ui.snapshot != null && !ui.snapshot!.tmdbApiKeyConfigured) ...[
           Text(
             fromLibrary
-                ? '请先填写下面的 TMDB API Key 并保存。没有它时无法创建资料库。'
-                : '还没有 TMDB API Key。填在下面并保存后，才能刮削作品。',
+                ? folioT(context, 'settings.needTmdbFromLibrary')
+                : folioT(context, 'settings.needTmdb'),
             style: const TextStyle(color: FolioColors.copper, height: 1.4),
           ),
-          const SizedBox(height: 8),
+          SizedBox(height: 8),
         ],
-        const Text(
-          '只有 TMDB 用来搜索和建档。OMDb、TVDB 只在匹配成功后补充数据。',
-          style: TextStyle(color: FolioColors.inkMuted, height: 1.4),
+        Text(
+          folioT(context, 'settings.sourceLede'),
+          style: const TextStyle(color: FolioColors.inkMuted, height: 1.4),
         ),
-        const SizedBox(height: 12),
+        SizedBox(height: 12),
         _label('TMDB API Key'),
         TextField(
           controller: vm.tmdbKey,
           autofocus: ui.snapshot != null && !ui.snapshot!.tmdbApiKeyConfigured,
           autocorrect: false,
-          decoration: const InputDecoration(hintText: '必填，唯一匹配来源'),
+          decoration: InputDecoration(hintText: folioT(context, 'settings.tmdbKeyHint')),
           onTap: () => vm.selectMask(vm.tmdbKey),
         ),
-        _label('影库语言'),
+        _label(folioT(context, 'settings.scrapeLanguage')),
         if (ui.languageEditable)
           Material(
             color: Colors.transparent,
@@ -159,105 +164,105 @@ class SettingsSectionPage extends ConsumerWidget {
               style: const TextStyle(color: FolioColors.ink, fontSize: 16, height: 1.25),
             ),
           ),
-        const SizedBox(height: 4),
+        SizedBox(height: 4),
         Text(
           ui.languageEditable
-              ? '库里还没有作品时可修改。海报墙和详情页会按这个语言显示。'
-              : '库里已有作品或正在刮削时不能修改。海报墙和详情页会按这个语言显示。',
+              ? folioT(context, 'settings.scrapeLanguageEditableHint')
+              : folioT(context, 'settings.scrapeLanguageLockedHint'),
           style: const TextStyle(color: FolioColors.inkMuted, height: 1.4),
         ),
         _label('OMDb API Key'),
         TextField(
           controller: vm.omdbKey,
           autocorrect: false,
-          decoration: const InputDecoration(hintText: '可选，只补充评分和奖项'),
+          decoration: InputDecoration(hintText: folioT(context, 'settings.omdbKeyHint')),
           onTap: () => vm.selectMask(vm.omdbKey),
         ),
         _label('TVDB API Key'),
         TextField(
           controller: vm.tvdbKey,
           autocorrect: false,
-          decoration: const InputDecoration(hintText: '可选，填写后补充资料，不参与匹配'),
+          decoration: InputDecoration(hintText: folioT(context, 'settings.tvdbKeyHint')),
           onTap: () => vm.selectMask(vm.tvdbKey),
         ),
         _label('TVDB PIN'),
         TextField(
           controller: vm.tvdbPin,
           autocorrect: false,
-          decoration: const InputDecoration(hintText: '没有可留空'),
+          decoration: InputDecoration(hintText: folioT(context, 'settings.pinLeaveBlank')),
           onTap: () => vm.selectMask(vm.tvdbPin),
         ),
       ];
 
-  List<Widget> _playback(SettingsViewModel vm) => [
-        _label('片头不足多少秒不记进度'),
+  List<Widget> _playback(BuildContext context, SettingsViewModel vm) => [
+        _label(folioT(context, 'settings.introSkipSeconds')),
         TextField(
           controller: vm.fields['playbackIgnoreBelowSeconds'],
           keyboardType: TextInputType.number,
         ),
-        const Text(
-          '短于这个时间就当没看，下次仍从头播。0 表示一播放就记。',
-          style: TextStyle(color: FolioColors.inkFaint, fontSize: 12, height: 1.4),
+        Text(
+          folioT(context, 'settings.introSkipHint'),
+          style: const TextStyle(color: FolioColors.inkFaint, fontSize: 12, height: 1.4),
         ),
-        _label('片尾剩余多少秒视为看完'),
+        _label(folioT(context, 'settings.outroCompleteSeconds')),
         TextField(
           controller: vm.fields['playbackCompleteRemainingSeconds'],
           keyboardType: TextInputType.number,
         ),
-        const Text(
-          '播到离结尾不超过这个时间，就记为看完。电影会离开继续观看；剧集有下一集会跳到下一集。',
-          style: TextStyle(color: FolioColors.inkFaint, fontSize: 12, height: 1.4),
+        Text(
+          folioT(context, 'settings.outroCompleteHint'),
+          style: const TextStyle(color: FolioColors.inkFaint, fontSize: 12, height: 1.4),
         ),
       ];
 
-  List<Widget> _match(SettingsUiState ui, SettingsViewModel vm) => [
-        _label('自动匹配阈值（0.1–1）'),
+  List<Widget> _match(BuildContext context, SettingsUiState ui, SettingsViewModel vm) => [
+        _label(folioT(context, 'settings.matchThreshold')),
         TextField(controller: vm.fields['matchAutoThreshold'], keyboardType: const TextInputType.numberWithOptions(decimal: true)),
-        _label('定时扫描间隔（分钟）'),
+        _label(folioT(context, 'settings.scanInterval')),
         TextField(controller: vm.fields['scanIntervalMinutes'], keyboardType: TextInputType.number),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
-          title: const Text('监听资料库目录变化'),
-          subtitle: const Text('关闭后仍按间隔扫描', style: TextStyle(color: FolioColors.inkMuted)),
+          title: Text(folioT(context, 'settings.watchLibrariesShort')),
+          subtitle: Text(folioT(context, 'settings.watchLibrariesOffHint'), style: const TextStyle(color: FolioColors.inkMuted)),
           value: ui.watchEnabled,
           activeThumbColor: FolioColors.copper,
           onChanged: vm.setWatchEnabled,
         ),
       ];
 
-  List<Widget> _worker(SettingsViewModel vm) => [
-        _label('同时进行的任务数'),
+  List<Widget> _worker(BuildContext context, SettingsViewModel vm) => [
+        _label(folioT(context, 'settings.workerConcurrency')),
         TextField(controller: vm.fields['workerConcurrency'], keyboardType: TextInputType.number),
-        _label('领取任务间隔（毫秒）'),
+        _label(folioT(context, 'settings.pollIntervalMs')),
         TextField(controller: vm.fields['workerDelayMs'], keyboardType: TextInputType.number),
-        _label('单个任务最多尝试次数'),
+        _label(folioT(context, 'settings.maxAttempts')),
         TextField(controller: vm.fields['workerMaxAttempts'], keyboardType: TextInputType.number),
       ];
 
   List<Widget> _advanced(BuildContext context, SettingsUiState ui, SettingsViewModel vm) {
     return [
-      _label('TMDB API 地址'),
+      _label(folioT(context, 'settings.tmdbUrl')),
       TextField(controller: vm.fields['tmdbBaseUrl']),
-      _label('TMDB 每秒请求上限'),
+      _label(folioT(context, 'settings.tmdbRps')),
       TextField(
         controller: vm.fields['tmdbRequestsPerSecond'],
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
       ),
-      _label('OMDb 地址'),
+      _label(folioT(context, 'settings.omdbUrl')),
       TextField(controller: vm.fields['omdbBaseUrl']),
-      _label('OMDb 每秒请求上限'),
+      _label(folioT(context, 'settings.omdbRps')),
       TextField(
         controller: vm.fields['omdbRequestsPerSecond'],
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
       ),
-      _label('TVDB API 地址'),
+      _label(folioT(context, 'settings.tvdbUrl')),
       TextField(controller: vm.fields['tvdbBaseUrl']),
-      _label('TVDB 每秒请求上限'),
+      _label(folioT(context, 'settings.tvdbRps')),
       TextField(
         controller: vm.fields['tvdbRequestsPerSecond'],
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
       ),
-      _label('外部 API 超时（秒）'),
+      _label(folioT(context, 'settings.apiTimeout')),
       TextField(controller: vm.fields['httpTimeoutSeconds'], keyboardType: TextInputType.number),
     ];
   }

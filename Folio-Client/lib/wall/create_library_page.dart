@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:folio/api/api_path.dart';
 import 'package:folio/api/entity/models.dart';
 import 'package:folio/http/api_client.dart';
+import 'package:folio/i18n/folio_i18n.dart';
 import 'package:folio/theme/folio_theme.dart';
 import 'package:folio/widget/folio_widgets.dart';
 import 'package:go_router/go_router.dart';
@@ -15,6 +16,8 @@ class CreateLibraryPage extends ConsumerStatefulWidget {
 }
 
 class _CreateLibraryPageState extends ConsumerState<CreateLibraryPage> {
+  String _t(String key, [Map<String, Object?> args = const {}]) => ref.read(folioI18nProvider).t(key, args);
+
   final _name = TextEditingController();
   final _path = TextEditingController();
   String _kind = 'movie';
@@ -92,6 +95,7 @@ class _CreateLibraryPageState extends ConsumerState<CreateLibraryPage> {
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(folioI18nProvider);
     return FolioBackdrop(
       child: Scaffold(
         backgroundColor: Colors.transparent,
@@ -104,7 +108,7 @@ class _CreateLibraryPageState extends ConsumerState<CreateLibraryPage> {
                 child: Row(
                   children: [
                     IconButton(onPressed: () => context.pop(), icon: const Icon(Icons.arrow_back)),
-                    Expanded(child: Text('创建资料库', style: folioDisplay(size: 22, weight: FontWeight.w400))),
+                    Expanded(child: Text(_t('wall.createLibrary'), style: folioDisplay(size: 22, weight: FontWeight.w400))),
                   ],
                 ),
               ),
@@ -114,29 +118,29 @@ class _CreateLibraryPageState extends ConsumerState<CreateLibraryPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        '选择类型与服务器目录。创建后会在后台扫描视频并入队刮削。',
-                        style: TextStyle(color: FolioColors.inkMuted, height: 1.4),
+                      Text(
+                        _t('library.lede'),
+                        style: const TextStyle(color: FolioColors.inkMuted, height: 1.4),
                       ),
                       const SizedBox(height: 16),
-                      const Text('名称（可选）', style: TextStyle(color: FolioColors.inkMuted, fontSize: 13)),
+                      Text(_t('library.nameOptional'), style: const TextStyle(color: FolioColors.inkMuted, fontSize: 13)),
                       const SizedBox(height: 10),
-                      TextField(controller: _name, decoration: const InputDecoration(hintText: '例如：家庭电影')),
+                      TextField(controller: _name, decoration: InputDecoration(hintText: _t('library.nameHint'))),
                       const SizedBox(height: 18),
-                      const Text('类型', style: TextStyle(color: FolioColors.inkMuted, fontSize: 13)),
+                      Text(_t('common.genre'), style: const TextStyle(color: FolioColors.inkMuted, fontSize: 13)),
                       const SizedBox(height: 10),
                       _kindToggle(),
                       const SizedBox(height: 18),
-                      const Text('服务器目录', style: TextStyle(color: FolioColors.inkMuted, fontSize: 13)),
+                      Text(_t('library.serverDir'), style: const TextStyle(color: FolioColors.inkMuted, fontSize: 13)),
                       const SizedBox(height: 10),
-                      TextField(controller: _path, decoration: const InputDecoration(hintText: '从下方选择，或直接输入路径')),
+                      TextField(controller: _path, decoration: InputDecoration(hintText: _t('library.pathHint'))),
                       const SizedBox(height: 18),
                       Row(
                         children: [
-                          const Text('目录浏览', style: TextStyle(color: FolioColors.inkMuted, fontSize: 13)),
+                          Text(_t('library.browse'), style: const TextStyle(color: FolioColors.inkMuted, fontSize: 13)),
                           const Spacer(),
                           _ghostButton(
-                            label: '上级',
+                            label: _t('common.up'),
                             enabled: !_browseLoading && _browse?.parent != null && !_submitting,
                             onTap: () => _loadBrowse(_browse!.parent!.isEmpty ? null : _browse!.parent),
                           ),
@@ -146,7 +150,7 @@ class _CreateLibraryPageState extends ConsumerState<CreateLibraryPage> {
                       Expanded(child: _browserPanel()),
                       if (_error != null) ...[
                         const SizedBox(height: 10),
-                        Text(_error!, style: const TextStyle(color: FolioColors.danger)),
+                        Text(ref.read(folioI18nProvider).localize(_error), style: const TextStyle(color: FolioColors.danger)),
                       ],
                       const SizedBox(height: 12),
                       FilledButton(
@@ -156,7 +160,7 @@ class _CreateLibraryPageState extends ConsumerState<CreateLibraryPage> {
                           foregroundColor: const Color(0xFF1A1208),
                           minimumSize: const Size.fromHeight(48),
                         ),
-                        child: Text(_submitting ? '创建中…' : '创建并开始刮削'),
+                        child: Text(_submitting ? _t('library.creating') : _t('library.createAndScrape')),
                       ),
                     ],
                   ),
@@ -191,7 +195,7 @@ class _CreateLibraryPageState extends ConsumerState<CreateLibraryPage> {
   }
 
   Widget _browserPanel() {
-    final current = _browse?.path.isNotEmpty == true ? _browse!.path : '（根目录）';
+    final current = _browse?.path.isNotEmpty == true ? _browse!.path : _t('library.root');
     final selected = _path.text.trim();
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -232,7 +236,7 @@ class _CreateLibraryPageState extends ConsumerState<CreateLibraryPage> {
     if (_browseError != null) {
       return Padding(
         padding: const EdgeInsets.all(16),
-        child: Text(_browseError!, style: const TextStyle(color: FolioColors.danger, height: 1.4)),
+        child: Text(ref.read(folioI18nProvider).localize(_browseError), style: const TextStyle(color: FolioColors.danger, height: 1.4)),
       );
     }
     if (_browseLoading && _browse == null) {
@@ -240,11 +244,11 @@ class _CreateLibraryPageState extends ConsumerState<CreateLibraryPage> {
     }
     final dirs = _browse?.directories ?? const [];
     if (dirs.isEmpty) {
-      return const Padding(
-        padding: EdgeInsets.all(16),
+      return Padding(
+        padding: const EdgeInsets.all(16),
         child: Text(
-          '此目录下没有子目录，可直接用作资料库路径。',
-          style: TextStyle(color: FolioColors.inkMuted, height: 1.45),
+          _t('library.noSubdirs'),
+          style: const TextStyle(color: FolioColors.inkMuted, height: 1.45),
         ),
       );
     }
@@ -352,9 +356,9 @@ class _CreateLibraryPageState extends ConsumerState<CreateLibraryPage> {
                     ),
                     Row(
                       children: [
-                        _kindHit('电影', 'movie'),
+                        _kindHit(_t('common.movie'), 'movie'),
                         const SizedBox(width: gap),
-                        _kindHit('剧集', 'series'),
+                        _kindHit(_t('common.tvShow'), 'series'),
                       ],
                     ),
                   ],

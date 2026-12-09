@@ -171,7 +171,7 @@ open class CatalogService(
 
     private fun saveInTx(canonical: CanonicalWork, seasonNumber: Int?, episodeNumber: Int?): SavedRef {
         val source = canonical.externalIds.firstOrNull { it.provider == canonical.sourceProvider }
-            ?: throw IllegalStateException("外部编号缺失")
+            ?: throw IllegalStateException("error.externalIdMissing")
         val now = Instant.now()
         val existingId = externalIds.findByOwnerTypeAndProviderAndExternalId(OwnerType.work, source.provider, source.externalId)
             .orElse(null)?.ownerId
@@ -181,7 +181,7 @@ open class CatalogService(
             work.createdAt = now
         }
         work.kind = WorkKind.valueOf(canonical.kind)
-        work.originalTitle = limit(canonical.originalTitle?.takeIf { it.isNotBlank() } ?: "未命名", 512)!!
+        work.originalTitle = limit(canonical.originalTitle?.takeIf { it.isNotBlank() } ?: "Untitled", 512)!!
         work.originalLanguage = canonical.originalLanguage
         work.releaseYear = canonical.year
         work.premiereDate = canonical.premiereDate

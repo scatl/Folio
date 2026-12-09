@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:folio/router/app_router.dart';
 import 'package:folio/session/session_view_model.dart';
 import 'package:folio/theme/folio_theme.dart';
+import 'package:folio/i18n/folio_i18n.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -27,6 +28,7 @@ class _ScrapeNotice extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(folioI18nProvider);
     ref.listen(sessionProvider, (previous, next) {
       if (next.scrapeNoticeId == previous?.scrapeNoticeId) return;
       if (next.scrapeReview == 0 && next.scrapeFailed == 0) return;
@@ -42,12 +44,12 @@ class _ScrapeNotice extends ConsumerWidget {
             children: [
               if (next.scrapeReview > 0)
                 Text(
-                  '${next.scrapeReview} 项待人工确认',
+                  folioTranslate('scrape.reviewNotice', {'n': next.scrapeReview}),
                   style: const TextStyle(color: FolioColors.copper, fontWeight: FontWeight.w700),
                 ),
               if (next.scrapeFailed > 0)
                 Text(
-                  '${next.scrapeFailed} 项刮削失败',
+                  folioTranslate('scrape.failedNotice', {'n': next.scrapeFailed}),
                   style: const TextStyle(color: FolioColors.danger, fontWeight: FontWeight.w700),
                 ),
             ],
@@ -59,12 +61,36 @@ class _ScrapeNotice extends ConsumerWidget {
   }
 }
 
-class FolioApp extends ConsumerWidget {
+class FolioApp extends ConsumerStatefulWidget {
   const FolioApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<FolioApp> createState() => _FolioAppState();
+}
+
+class _FolioAppState extends ConsumerState<FolioApp> with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeLocales(List<Locale>? locales) {
+    ref.read(folioI18nProvider.notifier).onSystemLocalesChanged();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final router = ref.watch(appRouterProvider);
+    // Keep MaterialApp rebuilding when UI locale pack changes.
+    ref.watch(folioI18nProvider);
     return MaterialApp.router(
       title: 'Folio',
       debugShowCheckedModeBanner: false,

@@ -36,11 +36,11 @@ extension _PlayerCatalogSheet on _PlayerPageState {
                     padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
                     child: Row(
                       children: [
-                        const Expanded(
+                        Expanded(
                           child: Padding(
                             padding: EdgeInsets.only(left: 8),
                             child: Text(
-                              '选集',
+                              folioTranslate('player.episodes'),
                               style: TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w600,
@@ -50,7 +50,7 @@ extension _PlayerCatalogSheet on _PlayerPageState {
                         ),
                         if (_catalog?.isSeries == true)
                           IconButton(
-                            tooltip: _catalogGridMode ? '列表' : '宫格',
+                            tooltip: _catalogGridMode ? folioTranslate('player.listMode') : folioTranslate('player.gridMode'),
                             onPressed: () {
                               _catalogGridMode = !_catalogGridMode;
                               setSheetState(() {});
@@ -146,13 +146,13 @@ extension _PlayerCatalogSheet on _PlayerPageState {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(_catalogError!, textAlign: TextAlign.center),
-              const SizedBox(height: 12),
+              SizedBox(height: 12),
               TextButton(
                 onPressed: () {
                   _catalogLoaded = false;
                   _loadCatalogData();
                 },
-                child: const Text('重试'),
+                child: Text(folioTranslate('common.retry')),
               ),
             ],
           ),
@@ -161,7 +161,7 @@ extension _PlayerCatalogSheet on _PlayerPageState {
     }
     final catalog = _catalog;
     if (catalog == null) {
-      return const Center(child: Text('没有选集信息'));
+      return Center(child: Text(folioTranslate('player.noCatalog')));
     }
     if (catalog.isMovie) return _buildMovieCatalog();
     return _catalogGridMode ? _buildSeriesCatalogGrid() : _buildSeriesCatalogList();
@@ -169,7 +169,7 @@ extension _PlayerCatalogSheet on _PlayerPageState {
 
   Widget _buildMovieCatalog() {
     if (_catalogMates.isEmpty) {
-      return const Center(child: Text('没有系列作品', style: TextStyle(color: FolioColors.inkMuted)));
+      return Center(child: Text(folioTranslate('player.noCollectionWorks'), style: TextStyle(color: FolioColors.inkMuted)));
     }
     final currentId = _catalog?.workId;
     return ListView.builder(
@@ -234,7 +234,7 @@ extension _PlayerCatalogSheet on _PlayerPageState {
 
   Widget _buildSeriesCatalogGrid() {
     if (_catalogSeasons.isEmpty) {
-      return const Center(child: Text('没有剧集', style: TextStyle(color: FolioColors.inkMuted)));
+      return Center(child: Text(folioTranslate('player.noEpisodeList'), style: TextStyle(color: FolioColors.inkMuted)));
     }
     return ListView.builder(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
@@ -318,7 +318,7 @@ extension _PlayerCatalogSheet on _PlayerPageState {
 
   Widget _buildSeriesCatalogList() {
     if (_catalogSeasons.isEmpty) {
-      return const Center(child: Text('没有剧集', style: TextStyle(color: FolioColors.inkMuted)));
+      return Center(child: Text(folioTranslate('player.noEpisodeList'), style: TextStyle(color: FolioColors.inkMuted)));
     }
     return ListView.builder(
       padding: const EdgeInsets.fromLTRB(8, 4, 8, 16),
@@ -352,7 +352,7 @@ extension _PlayerCatalogSheet on _PlayerPageState {
     final selected = _catalog?.seasonNumber == seasonNumber &&
         _catalog?.episodeNumber == episode.number;
     final accent = Theme.of(context).colorScheme.primary;
-    final runtime = episode.runtimeMinutes == null ? null : '${episode.runtimeMinutes} 分钟';
+    final runtime = episode.runtimeMinutes == null ? null : folioTranslate('work.fact.runtimeValue', {'n': episode.runtimeMinutes});
     final title = episode.title?.trim();
     final subtitle = [
       if (title != null && title.isNotEmpty) title,
@@ -384,7 +384,7 @@ extension _PlayerCatalogSheet on _PlayerPageState {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    title == null || title.isEmpty ? '第 ${episode.number} 集' : title,
+                    title == null || title.isEmpty ? folioTranslate('common.episodeN', {'n': episode.number}) : title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -442,7 +442,7 @@ extension _PlayerCatalogSheet on _PlayerPageState {
       );
       if (!mounted) return false;
       if (work.files.isEmpty) {
-        if (!pickFirstFile) _toast('没有可播放的文件');
+        if (!pickFirstFile) _toast(folioTranslate('playlist.noPlayableToast'));
         return false;
       }
       final LibraryFileBrief? file;
@@ -467,7 +467,7 @@ extension _PlayerCatalogSheet on _PlayerPageState {
     } catch (error) {
       if (!mounted) return false;
       if (!pickFirstFile) {
-        _toast(error is ApiFailure ? error.message : '打开失败');
+        _toast(error is ApiFailure ? error.message : folioTranslate('player.openFailed'));
       }
       return false;
     }
@@ -509,12 +509,12 @@ extension _PlayerCatalogSheet on _PlayerPageState {
           episodeNumber: episode.number,
           episodeTitle: episode.title,
         ),
-        kindLabel: '剧集',
+        kindLabel: folioTranslate('common.series'),
         year: episode.airDate != null && episode.airDate!.length >= 4
             ? int.tryParse(episode.airDate!.substring(0, 4))
             : null,
         runtimeLabel:
-            episode.runtimeMinutes == null ? null : '${episode.runtimeMinutes} 分钟',
+            episode.runtimeMinutes == null ? null : folioTranslate('work.fact.runtimeValue', {'n': episode.runtimeMinutes}),
         ratings: episode.voteAverage == null || episode.voteAverage! <= 0
             ? const []
             : [
@@ -543,7 +543,7 @@ extension _PlayerCatalogSheet on _PlayerPageState {
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Text(
-            _playlistError ?? '这个播放列表没有可播放的视频',
+            _playlistError ?? folioTranslate('player.playlistEmpty'),
             textAlign: TextAlign.center,
             style: const TextStyle(color: FolioColors.inkMuted),
           ),
@@ -580,7 +580,7 @@ extension _PlayerCatalogSheet on _PlayerPageState {
               ),
               subtitle: entry.kind == 'series'
                   ? null
-                  : const Text('电影', style: TextStyle(color: FolioColors.inkMuted)),
+                  : Text(folioTranslate('meta.kind.movie'), style: TextStyle(color: FolioColors.inkMuted)),
               onTap: selected
                   ? null
                   : () {
@@ -604,10 +604,10 @@ extension _PlayerCatalogSheet on _PlayerPageState {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Padding(
+            Padding(
               padding: EdgeInsets.fromLTRB(20, 4, 20, 8),
               child: Text(
-                '播放列表',
+                folioTranslate('playlist.title'),
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: FolioColors.ink),
               ),
             ),

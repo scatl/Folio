@@ -12,6 +12,7 @@ import 'package:folio/widget/dialog/confirm_dialog.dart';
 import 'package:folio/widget/dialog/prompt_dialog.dart';
 import 'package:folio/widget/folio_widgets.dart';
 import 'package:go_router/go_router.dart';
+import 'package:folio/i18n/folio_i18n.dart';
 
 class PlaylistPage extends ConsumerStatefulWidget {
   const PlaylistPage({super.key, required this.id});
@@ -62,7 +63,7 @@ class _PlaylistPageState extends ConsumerState<PlaylistPage> {
     final fileId = item.playFileId;
     final detail = _detail;
     if (fileId == null || detail == null) {
-      _snack('没有可播放的文件');
+      _snack(folioTranslate('playlist.noPlayableToast'));
       return;
     }
     final series = item.kind == 'series' && item.seasonNumber != null && item.episodeNumber != null;
@@ -91,7 +92,7 @@ class _PlaylistPageState extends ConsumerState<PlaylistPage> {
                 episodeTitle: item.episodeTitle,
               )
             : item.workTitle,
-        kindLabel: item.kind == 'series' ? '剧集' : '电影',
+        kindLabel: item.kind == 'series' ? folioTranslate('meta.kind.series') : folioTranslate('meta.kind.movie'),
         year: item.year,
       ),
     );
@@ -156,7 +157,7 @@ class _PlaylistPageState extends ConsumerState<PlaylistPage> {
     if (detail == null || _saving) return;
     final name = await FolioPromptDialog.show(
       context,
-      title: '重命名',
+      title: folioTranslate('playlist.rename'),
       initialText: detail.name,
       maxLength: 40,
     );
@@ -187,9 +188,9 @@ class _PlaylistPageState extends ConsumerState<PlaylistPage> {
     if (detail == null || _saving) return;
     final ok = await ConfirmDialog.show(
       context,
-      title: '删除播放列表',
-      message: '删除「${detail.name}」？里面的作品不会从资料库移除。',
-      confirmText: '删除',
+      title: folioTranslate('playlist.deleteTitle'),
+      message: folioTranslate('playlist.deleteConfirm', {'name': detail.name}),
+      confirmText: folioTranslate('common.delete'),
       destructive: true,
     );
     if (ok != true || !mounted) return;
@@ -225,16 +226,16 @@ class _PlaylistPageState extends ConsumerState<PlaylistPage> {
         appBar: AppBar(
           backgroundColor: Colors.transparent,
           foregroundColor: FolioColors.ink,
-          title: Text(detail?.name ?? '播放列表', maxLines: 1, overflow: TextOverflow.ellipsis),
+          title: Text(detail?.name ?? folioTranslate('playlist.title'), maxLines: 1, overflow: TextOverflow.ellipsis),
           actions: [
             if (detail != null) ...[
               IconButton(
-                tooltip: '重命名',
+                tooltip: folioTranslate('playlist.rename'),
                 onPressed: _saving ? null : _rename,
                 icon: const Icon(Icons.edit_outlined),
               ),
               IconButton(
-                tooltip: '删除',
+                tooltip: folioTranslate('common.delete'),
                 onPressed: _saving ? null : _delete,
                 icon: const Icon(Icons.delete_outline),
               ),
@@ -246,19 +247,19 @@ class _PlaylistPageState extends ConsumerState<PlaylistPage> {
             : _error != null && detail == null
                 ? Center(
                     child: EmptyHint(
-                      title: '无法加载播放列表',
+                      title: folioTranslate('playlist.loadTitle'),
                       body: _error!,
                       error: true,
-                      action: EmptyHintAction(label: '重试', onPressed: _load),
+                      action: EmptyHintAction(label: folioTranslate('common.retry'), onPressed: _load),
                     ),
                   )
                 : detail == null
                     ? const SizedBox.shrink()
                     : detail.items.isEmpty
-                        ? const Center(
+                        ? Center(
                             child: EmptyHint(
-                              title: '这个播放列表还是空的',
-                              body: '把作品加进来之后会出现在这里。',
+                              title: folioTranslate('playlist.emptyTitle'),
+                              body: folioTranslate('playlist.emptyBody'),
                             ),
                           )
                         : ReorderableListView.builder(
@@ -341,11 +342,11 @@ class _PlaylistPageState extends ConsumerState<PlaylistPage> {
                                                                 color: FolioColors.ink,
                                                               ),
                                                             ),
-                                                            const SizedBox(height: 3),
+                                                            SizedBox(height: 3),
                                                             Text(
                                                               playable
                                                                   ? item.subtitle
-                                                                  : '${item.subtitle} · 没有可播放的文件',
+                                                                  : folioTranslate('playlist.noPlayableWithSub', {'subtitle': item.subtitle}),
                                                               maxLines: 1,
                                                               overflow: TextOverflow.ellipsis,
                                                               style: const TextStyle(
@@ -361,9 +362,9 @@ class _PlaylistPageState extends ConsumerState<PlaylistPage> {
                                                 ),
                                               ),
                                             ),
-                                            const SizedBox(width: 6),
+                                            SizedBox(width: 6),
                                             IconButton(
-                                              tooltip: '移除',
+                                              tooltip: folioTranslate('common.remove'),
                                               onPressed: _saving ? null : () => _remove(item),
                                               style: IconButton.styleFrom(
                                                 foregroundColor: FolioColors.ink,

@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:folio/api/api_path.dart';
 import 'package:folio/api/entity/models.dart';
 import 'package:folio/http/api_client.dart';
+import 'package:folio/i18n/folio_i18n.dart';
 import 'package:folio/theme/folio_theme.dart';
 import 'package:folio/widget/dialog/select_dialog.dart';
 import 'package:folio/widget/sheet/blur_modal_bottom_sheet.dart';
@@ -213,7 +215,7 @@ Future<WorkBrowseFilter?> showBrowseSheet(
   );
 }
 
-class _BrowseSheet extends StatefulWidget {
+class _BrowseSheet extends ConsumerStatefulWidget {
   const _BrowseSheet({required this.api, required this.initial, required this.libraryId});
 
   final ApiClient api;
@@ -221,10 +223,11 @@ class _BrowseSheet extends StatefulWidget {
   final int? libraryId;
 
   @override
-  State<_BrowseSheet> createState() => _BrowseSheetState();
+  ConsumerState<_BrowseSheet> createState() => _BrowseSheetState();
 }
 
-class _BrowseSheetState extends State<_BrowseSheet> {
+class _BrowseSheetState extends ConsumerState<_BrowseSheet> {
+  String _t(String key, [Map<String, Object?> args = const {}]) => ref.read(folioI18nProvider).t(key, args);
   late WorkBrowseFilter _filter = widget.initial;
   WorkFacets _facets = const WorkFacets();
   String? _error;
@@ -260,6 +263,7 @@ class _BrowseSheetState extends State<_BrowseSheet> {
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(folioI18nProvider);
     final filter = _filter;
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
@@ -269,59 +273,59 @@ class _BrowseSheetState extends State<_BrowseSheet> {
         children: [
           Row(
             children: [
-              Text('筛选', style: folioDisplay(size: 20)),
+              Text(_t('common.filter'), style: folioDisplay(size: 20)),
               const Spacer(),
               TextButton(
                 onPressed: () => Navigator.pop(context, const WorkBrowseFilter()),
-                child: const Text('清除'),
+                child: Text(_t('common.clear')),
               ),
               TextButton(
                 onPressed: () => Navigator.pop(context, filter),
-                child: const Text('完成'),
+                child: Text(_t('common.done')),
               ),
             ],
           ),
           if (_error != null)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
-              child: Text(_error!, style: const TextStyle(color: FolioColors.danger)),
+              child: Text(ref.read(folioI18nProvider).localize(_error), style: const TextStyle(color: FolioColors.danger)),
             ),
-          _menu('观看状态', filter.watch ?? '', const [
-            ('', '全部'),
-            ('unwatched', '未看'),
-            ('watching', '在看'),
-            ('watched', '已看'),
+          _menu(_t('wall.watchState'), filter.watch ?? '', [
+            ('', _t('common.all')),
+            ('unwatched', _t('wall.unwatched')),
+            ('watching', _t('wall.watching')),
+            ('watched', _t('wall.watched')),
           ], (value) => _copy(watch: value.isEmpty ? null : value)),
-          _menu('排序', filter.sort, const [
-            ('popularity', '热度'),
-            ('year', '年份'),
-            ('rating', '评分'),
-            ('added', '入库时间'),
+          _menu(_t('filter.sort'), filter.sort, [
+            ('popularity', _t('wall.popularity')),
+            ('year', _t('common.year')),
+            ('rating', _t('common.rating')),
+            ('added', _t('wall.addedAt')),
           ], (value) => _copy(sort: value)),
-          _options('类型', filter.genreIds, _facets.genres, (value) => _copy(genreIds: value)),
-          _field('年份从', filter.yearFrom, (value) => _copy(yearFrom: value)),
-          _field('年份到', filter.yearTo, (value) => _copy(yearTo: value)),
-          _menu('评分来源', filter.ratingProvider ?? '', const [
-            ('', '不限'),
+          _options(_t('common.genre'), filter.genreIds, _facets.genres, (value) => _copy(genreIds: value)),
+          _field(_t('filter.yearFrom'), filter.yearFrom, (value) => _copy(yearFrom: value)),
+          _field(_t('filter.yearTo'), filter.yearTo, (value) => _copy(yearTo: value)),
+          _menu(_t('filter.ratingSource'), filter.ratingProvider ?? '', [
+            ('', _t('common.unlimited')),
             ('tmdb', 'TMDB'),
             ('imdb', 'IMDb'),
-            ('rottentomatoes', '烂番茄'),
+            ('rottentomatoes', _t('common.rottenTomatoes')),
             ('metacritic', 'Metacritic'),
           ], (value) => _copy(ratingProvider: value.isEmpty ? null : value)),
-          _field('最低评分', filter.ratingMin, (value) => _copy(ratingMin: value)),
-          _options('地区', filter.countries, _facets.countries, (value) => _copy(countries: value)),
-          _options('语言', filter.languages, _facets.languages, (value) => _copy(languages: value)),
-          _many('片长', filter.runtimes, const [
-            ('lt90', '90 分钟内'),
-            ('m90', '90–120 分钟'),
-            ('m120', '120–150 分钟'),
-            ('m150', '150 分钟以上'),
+          _field(_t('filter.ratingMin'), filter.ratingMin, (value) => _copy(ratingMin: value)),
+          _options(_t('filter.region'), filter.countries, _facets.countries, (value) => _copy(countries: value)),
+          _options(_t('filter.language'), filter.languages, _facets.languages, (value) => _copy(languages: value)),
+          _many(_t('common.runtime'), filter.runtimes, [
+            ('lt90', _t('filter.runtimeLt90')),
+            ('m90', _t('filter.runtime90')),
+            ('m120', _t('filter.runtime120')),
+            ('m150', _t('filter.runtime150')),
           ], (value) => _copy(runtimes: value)),
-          _options('关键词', filter.keywordIds, _facets.keywords, (value) => _copy(keywordIds: value)),
+          _options(_t('filter.keywords'), filter.keywordIds, _facets.keywords, (value) => _copy(keywordIds: value)),
           _block(TextField(
             controller: _person,
             decoration: InputDecoration(
-              labelText: filter.personLabel == null ? '演职员' : '演职员：${filter.personLabel}',
+              labelText: filter.personLabel == null ? _t('filter.person') : _t('filter.personNamed', {'name': filter.personLabel}),
               suffixIcon: filter.personId == null
                   ? null
                   : IconButton(onPressed: () => _copy(personId: null, personLabel: null), icon: const Icon(Icons.close)),
@@ -344,41 +348,41 @@ class _BrowseSheetState extends State<_BrowseSheet> {
                 setState(() => _facets = _facets.copyPeople(const []));
               },
             ),
-          _options('出品公司', filter.companyIds, _facets.companies, (value) => _copy(companyIds: value)),
-          _options('系列', filter.collectionIds, _facets.collections, (value) => _copy(collectionIds: value)),
+          _options(_t('filter.company'), filter.companyIds, _facets.companies, (value) => _copy(companyIds: value)),
+          _options(_t('common.series'), filter.collectionIds, _facets.collections, (value) => _copy(collectionIds: value)),
           _block(SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('只看系列作品'),
+            title: Text(_t('filter.inCollectionOnly')),
             value: filter.inCollection,
             onChanged: (value) => _copy(inCollection: value),
           )),
-          _many('连载状态', filter.showStatuses, const [
-            ('airing', '连载中'),
-            ('ended', '已完结'),
-            ('canceled', '已取消'),
+          _many(_t('filter.showStatus'), filter.showStatuses, [
+            ('airing', _t('filter.airing')),
+            ('ended', _t('filter.ended')),
+            ('canceled', _t('filter.canceled')),
           ], (value) => _copy(showStatuses: value)),
-          _many('分辨率', filter.resolutions, const [
+          _many(_t('filter.resolution'), filter.resolutions, [
             ('2160', '4K'),
             ('1080', '1080p'),
             ('720', '720p'),
-            ('sd', '标清'),
+            ('sd', _t('filter.sd')),
           ], (value) => _copy(resolutions: value)),
-          _many('动态范围', filter.dynamicRanges, [
+          _many(_t('filter.dynamicRange'), filter.dynamicRanges, [
             for (final item in ['sdr', ..._facets.dynamicRanges])
               if (item.isNotEmpty) (item, item == 'sdr' ? 'SDR' : item),
           ], (value) => _copy(dynamicRanges: value)),
-          _many('视频编码', filter.videoCodecs, [
+          _many(_t('filter.videoCodec'), filter.videoCodecs, [
             for (final item in _facets.videoCodecs)
               if (item.isNotEmpty) (item, item),
           ], (value) => _copy(videoCodecs: value)),
-          _many('音轨编码', filter.audioCodecs, [
+          _many(_t('filter.audioCodec'), filter.audioCodecs, [
             for (final item in _facets.audioCodecs)
               if (item.isNotEmpty) (item, item),
           ], (value) => _copy(audioCodecs: value)),
-          _menu('字幕', filter.subtitle ?? '', const [
-            ('', '不限'),
-            ('embedded', '有内嵌字幕'),
-            ('none', '无内嵌字幕'),
+          _menu(_t('player.subtitles'), filter.subtitle ?? '', [
+            ('', _t('common.unlimited')),
+            ('embedded', _t('filter.embeddedSubs')),
+            ('none', _t('filter.noEmbeddedSubs')),
           ], (value) => _copy(subtitle: value.isEmpty ? null : value)),
         ],
       ),
@@ -453,7 +457,7 @@ class _BrowseSheetState extends State<_BrowseSheet> {
   Widget _options(String label, List<String> selected, List<FacetOption> options, ValueChanged<List<String>> onChanged) {
     final items = <(String, String)>[
       for (final item in options)
-        if (item.id.isNotEmpty) (item.id, item.label),
+        if (item.id.isNotEmpty) (item.id, folioLocalizeMessage(item.label)),
     ];
     for (final id in selected) {
       if (id.isNotEmpty && items.every((item) => item.$1 != id)) items.add((id, id));
@@ -468,8 +472,8 @@ class _BrowseSheetState extends State<_BrowseSheet> {
         if (item.$1.isNotEmpty && seen.add(item.$1)) item,
     ];
     final display = selected.isEmpty
-        ? '不限'
-        : selected.map((id) => rows.where((item) => item.$1 == id).map((item) => item.$2).firstOrNull ?? id).join('、');
+        ? _t('common.unlimited')
+        : selected.map((id) => rows.where((item) => item.$1 == id).map((item) => item.$2).firstOrNull ?? id).join(_t('common.listSep'));
     return _block(
       Material(
         color: Colors.transparent,
@@ -496,7 +500,7 @@ class _BrowseSheetState extends State<_BrowseSheet> {
       context,
       title: title,
       selected: current,
-      clearLabel: '不限',
+      clearLabel: _t('common.unlimited'),
       options: [
         for (final item in items) FolioSelectOption(value: item.$1, label: item.$2),
       ],

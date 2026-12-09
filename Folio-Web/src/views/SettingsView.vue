@@ -14,14 +14,18 @@ import {
   listUsers,
   revokeMyDevice,
   updateSettings,
+  updateUiLocale,
   updateUser,
 } from '../api/client'
 import type { AppSettings, AuthDevice, AuthLoginLog, AuthUser, MediaLibrary, TmdbImageSizes, UserImageSizes } from '../api/types'
 import { changeAccount, currentUser, loadSession, refreshUserImageSizes, signOut } from '../auth/session'
 import FolioCheck from '../components/FolioCheck.vue'
 import FolioRadio from '../components/FolioRadio.vue'
+import { applyUiLocalePreference } from '../i18n'
 import { confirmDialog } from '../lib/confirm'
 import { SCRAPE_LANGUAGES, scrapeLanguageLabel } from '../lib/scrapeLanguage'
+import { UI_LOCALES, uiLocaleLabel } from '../lib/uiLocale'
+import { useI18n } from 'vue-i18n'
 import {
   DEFAULT_CUSTOM_IMAGE_BASE,
   getImageCustomBase,
@@ -34,6 +38,7 @@ import {
 } from '../lib/imageSource'
 
 const MASK = '********'
+const { t } = useI18n()
 const router = useRouter()
 const route = useRoute()
 const fromLibrary = computed(() => route.query.from === 'library')
@@ -54,8 +59,8 @@ function showToast(message: string) {
 }
 const snapshot = ref<AppSettings | null>(null)
 const isAdmin = computed(() => currentUser.value?.role === 'ADMIN')
-const section = ref<'account' | 'images' | 'source' | 'playback' | 'match' | 'worker' | 'advanced'>(
-  isAdmin.value ? 'source' : 'account',
+const section = ref<'appearance' | 'account' | 'images' | 'source' | 'playback' | 'match' | 'worker' | 'advanced'>(
+  isAdmin.value ? 'source' : 'appearance',
 )
 
 const imageSourceMode = ref<ImageSourceMode>(getImageSourceMode())
@@ -63,7 +68,7 @@ const imageCustomBase = ref(getImageCustomBase())
 
 function persistImageSource() {
   setImageSourcePreference(imageSourceMode.value, imageCustomBase.value)
-  showToast('图片源已更新')
+  showToast(t('settings.imageSourceUpdated'))
 }
 
 function onImageSourceMode(mode: ImageSourceMode) {
@@ -113,11 +118,19 @@ const form = reactive({
 })
 
 const languageDialogOpen = ref(false)
+const uiLocaleDialogOpen = ref(false)
+const uiLocaleSaving = ref(false)
 const languageEditable = computed(() => !!snapshot.value?.tmdbLanguageEditable)
 const languageHint = computed(() =>
   languageEditable.value
-    ? '库里还没有作品时可修改。海报墙和详情页会按这个语言显示。'
-    : '库里已有作品或正在刮削时不能修改。海报墙和详情页会按这个语言显示。',
+    ? t('settings.scrapeLanguageEditableHint')
+    : t('settings.scrapeLanguageLockedHint'),
+)
+const uiLocalePreference = computed(() => currentUser.value?.uiLocale ?? null)
+const uiLocaleDisplay = computed(() =>
+  uiLocalePreference.value
+    ? uiLocaleLabel(uiLocalePreference.value)
+    : t('common.followSystem'),
 )
 
 function openLanguageDialog() {
@@ -130,12 +143,34 @@ function pickLanguage(code: string) {
   languageDialogOpen.value = false
 }
 
+function openUiLocaleDialog() {
+  uiLocaleDialogOpen.value = true
+}
+
+async function pickUiLocale(code: string | null) {
+  if (uiLocaleSaving.value) return
+  uiLocaleSaving.value = true
+  try {
+    const user = await updateUiLocale(code)
+    if (currentUser.value) {
+      currentUser.value = { ...currentUser.value, uiLocale: user.uiLocale ?? null }
+    }
+    await applyUiLocalePreference(user.uiLocale ?? null)
+    uiLocaleDialogOpen.value = false
+    showToast(t('settings.saved'))
+  } catch (e) {
+    showToast(e instanceof Error ? e.message : t('settings.saveFailed'))
+  } finally {
+    uiLocaleSaving.value = false
+  }
+}
+
 const imageSizeFields: { kind: ImageSizeKind; label: string }[] = [
-  { kind: 'poster', label: '海报尺寸' },
-  { kind: 'backdrop', label: '背景尺寸' },
-  { kind: 'still', label: '剧照尺寸' },
-  { kind: 'profile', label: '头像尺寸' },
-  { kind: 'logo', label: 'Logo 尺寸' },
+  { kind: 'poster', label: t('settings.posterSize') },
+  { kind: 'backdrop', label: t('settings.backdropSize') },
+  { kind: 'still', label: t('settings.stillSize') },
+  { kind: 'profile', label: t('settings.profileSize') },
+  { kind: 'logo', label: t('settings.logoSize') },
 ]
 const imageSizeOptions = ref<TmdbImageSizes | null>(null)
 const imageSizeLoading = ref(false)
@@ -185,9 +220,9 @@ async function pickImageSize(size: string) {
   try {
     applyUserImageSizes(await updateUserImageSizes(next))
     sizeDialog.value = null
-    showToast('图片尺寸已更新')
+    showToast(t('settings.imageSizesUpdated'))
   } catch (e) {
-    showToast(e instanceof Error ? e.message : '保存失败')
+    showToast(e instanceof Error ? e.message : t('settings.saveFailed'))
   }
 }
 
@@ -204,18 +239,21 @@ watch(section, (value) => {
   }
 })
 
-const allNav = [
-  { id: 'account' as const, label: '账号与安全' },
-  { id: 'images' as const, label: '图片源' },
-  { id: 'source' as const, label: '元数据源' },
-  { id: 'playback' as const, label: '播放' },
-  { id: 'match' as const, label: '匹配与扫描' },
-  { id: 'worker' as const, label: '刮削任务' },
-  { id: 'advanced' as const, label: '高级' },
-]
-const nav = computed(() =>
-  isAdmin.value ? allNav : allNav.filter((item) => item.id === 'account' || item.id === 'images'),
-)
+const nav = computed(() => {
+  const all = [
+    { id: 'appearance' as const, label: t('settings.appearance') },
+    { id: 'account' as const, label: t('account.security') },
+    { id: 'images' as const, label: t('settings.images') },
+    { id: 'source' as const, label: t('settings.source') },
+    { id: 'playback' as const, label: t('settings.playback') },
+    { id: 'match' as const, label: t('settings.match') },
+    { id: 'worker' as const, label: t('settings.worker') },
+    { id: 'advanced' as const, label: t('settings.advanced') },
+  ]
+  return isAdmin.value
+    ? all
+    : all.filter((item) => item.id === 'appearance' || item.id === 'account' || item.id === 'images')
+})
 const accountPanel = ref<'users' | 'devices' | 'login-logs'>('users')
 const devices = ref<AuthDevice[]>([])
 const devicesLoading = ref(false)
@@ -241,9 +279,9 @@ function loginLogsSuccessParam(): boolean | undefined {
 const loginLogsFilterActive = computed(() => loginLogsSuccess.value !== '')
 
 function loginLogsSuccessLabel() {
-  if (loginLogsSuccess.value === 'true') return '成功'
-  if (loginLogsSuccess.value === 'false') return '失败'
-  return '全部'
+  if (loginLogsSuccess.value === 'true') return t('common.success')
+  if (loginLogsSuccess.value === 'false') return t('common.failure')
+  return t('common.all')
 }
 
 function applyLoginLogsSuccess(value: '' | 'true' | 'false') {
@@ -283,20 +321,20 @@ function platformLabel(platform: string) {
     const version = value.slice('ios'.length).trim()
     return version ? `iOS ${version}` : 'iOS'
   }
-  return '未知平台'
+  return t('account.unknownPlatform')
 }
 
 function formatLastSeen(raw: string) {
   const time = new Date(raw)
-  if (Number.isNaN(time.getTime())) return '未知'
+  if (Number.isNaN(time.getTime())) return t('account.unknown')
   const delta = Date.now() - time.getTime()
   const minutes = Math.floor(delta / 60_000)
-  if (minutes < 1) return '刚刚活跃'
-  if (minutes < 60) return `${minutes} 分钟前活跃`
+  if (minutes < 1) return t('account.activeJustNow')
+  if (minutes < 60) return t('account.activeMinutes', { n: minutes })
   const hours = Math.floor(minutes / 60)
-  if (hours < 24) return `${hours} 小时前活跃`
+  if (hours < 24) return t('account.activeHours', { n: hours })
   const days = Math.floor(hours / 24)
-  if (days < 7) return `${days} 天前活跃`
+  if (days < 7) return t('account.activeDays', { n: days })
   const two = (n: number) => String(n).padStart(2, '0')
   return `${time.getFullYear()}-${two(time.getMonth() + 1)}-${two(time.getDate())} ${two(time.getHours())}:${two(time.getMinutes())}`
 }
@@ -314,7 +352,7 @@ async function loadDevices() {
   try {
     devices.value = (await listMyDevices()).filter((item) => !item.revoked)
   } catch (e) {
-    devicesError.value = e instanceof Error ? e.message : '加载设备失败'
+    devicesError.value = e instanceof Error ? e.message : t('account.devicesLoadFailed')
   } finally {
     devicesLoading.value = false
   }
@@ -322,9 +360,9 @@ async function loadDevices() {
 
 async function revokeDevice(device: AuthDevice) {
   const ok = await confirmDialog({
-    title: device.current ? '注销当前设备？' : `注销「${device.name}」？`,
-    message: device.current ? '注销后需要重新登录。' : '该设备上的登录会话会立即失效。',
-    confirmLabel: '注销',
+    title: device.current ? t('account.revokeCurrentTitle') : t('account.revokeNamedTitle', { name: device.name }),
+    message: device.current ? t('account.revokeCurrentMessage') : t('account.revokeOtherMessage'),
+    confirmLabel: t('account.revoke'),
     danger: true,
   })
   if (!ok) return
@@ -335,10 +373,10 @@ async function revokeDevice(device: AuthDevice) {
       await router.push({ name: 'login' })
       return
     }
-    showToast('已注销该设备')
+    showToast(t('account.deviceRevoked'))
     await loadDevices()
   } catch (e) {
-    showToast(e instanceof Error ? e.message : '注销失败')
+    showToast(e instanceof Error ? e.message : t('account.revokeFailed'))
   }
 }
 
@@ -358,7 +396,7 @@ async function loadLoginLogs(page = 0, append = false) {
     loginLogsTotalPages.value = result.totalPages
   } catch (e) {
     if (gen !== loginLogsFetchGen) return
-    loginLogsError.value = e instanceof Error ? e.message : '加载登录记录失败'
+    loginLogsError.value = e instanceof Error ? e.message : t('account.loginLogsLoadFailed')
   } finally {
     if (gen === loginLogsFetchGen) loginLogsLoading.value = false
   }
@@ -371,7 +409,7 @@ async function openAccountPanel(panel: 'users' | 'devices' | 'login-logs') {
 }
 
 const statusText = computed(() => {
-  if (loading.value) return '正在加载设置'
+  if (loading.value) return t('settings.loading')
   if (error.value) return error.value
   return null
 })
@@ -423,7 +461,7 @@ async function load() {
       tmdbInput.value?.focus()
     }
   } catch (e) {
-    error.value = e instanceof Error ? e.message : '加载失败'
+    error.value = e instanceof Error ? e.message : t('settings.loadFailed')
   } finally {
     loading.value = false
   }
@@ -442,12 +480,12 @@ function userMeta(user: AuthUser): { label: string; tone: string }[] {
   const flags: { label: string; tone: string }[] = []
   if (user.role !== 'ADMIN') {
     flags.push({
-      label: user.libraries?.length ? `${user.libraries.length} 个库` : '无资料库',
+      label: user.libraries?.length ? t('account.libraryCount', { n: user.libraries.length }) : t('account.noLibraries'),
       tone: 'soft',
     })
   }
-  if (user.disabled) flags.push({ label: '已禁用', tone: 'danger' })
-  if (user.id === currentUser.value?.id) flags.push({ label: '当前', tone: 'accent' })
+  if (user.disabled) flags.push({ label: t('common.disabled'), tone: 'danger' })
+  if (user.id === currentUser.value?.id) flags.push({ label: t('common.current'), tone: 'accent' })
   return flags
 }
 
@@ -468,7 +506,7 @@ async function loadUsers() {
       users.value = [currentUser.value]
     }
   } catch (e) {
-    error.value = e instanceof Error ? e.message : '用户加载失败'
+    error.value = e instanceof Error ? e.message : t('account.usersLoadFailed')
   } finally {
     usersLoading.value = false
   }
@@ -546,10 +584,10 @@ async function submitEditor() {
     try {
       await updateUser(editing.id, { libraries: selectedLibraries() })
       editorOpen.value = false
-      showToast('已保存资料库权限')
+      showToast(t('account.librariesSaved'))
       await loadUsers()
     } catch (e) {
-      editorError.value = e instanceof Error ? e.message : '保存失败'
+      editorError.value = e instanceof Error ? e.message : t('settings.saveFailed')
     } finally {
       saving.value = false
     }
@@ -558,25 +596,25 @@ async function submitEditor() {
   const username = editorUsername.value.trim()
   const password = editorPassword.value
   if (username.length < 2) {
-    editorError.value = '用户名至少 2 个字符'
+    editorError.value = t('account.usernameMin')
     return
   }
   if (editorMode.value === 'create' && password.length < 4) {
-    editorError.value = '密码至少 4 个字符'
+    editorError.value = t('account.passwordMin')
     return
   }
   if (password && password.length < 4) {
-    editorError.value = '密码至少 4 个字符'
+    editorError.value = t('account.passwordMin')
     return
   }
   const editing = editorUser.value
   const self = editing != null && editing.id === currentUser.value?.id
   if (editorMode.value === 'edit' && !isAdmin.value && !editorCurrentPassword.value) {
-    editorError.value = '请输入当前密码'
+    editorError.value = t('account.currentPasswordRequired')
     return
   }
   if (editorMode.value === 'edit' && editing && username === editing.username && !password) {
-    editorError.value = '没有要修改的内容'
+    editorError.value = t('account.nothingToChange')
     return
   }
   saving.value = true
@@ -591,7 +629,7 @@ async function submitEditor() {
         libraries: editorRole.value === 'USER' ? selectedLibraries() : [],
       })
       editorOpen.value = false
-      showToast('已创建用户')
+      showToast(t('account.userCreated'))
       await loadUsers()
       return
     }
@@ -618,10 +656,10 @@ async function submitEditor() {
       return
     }
     if (self) currentUser.value = next
-    showToast('已保存')
+    showToast(t('settings.saved'))
     await loadUsers()
   } catch (e) {
-    editorError.value = e instanceof Error ? e.message : '保存失败'
+    editorError.value = e instanceof Error ? e.message : t('settings.saveFailed')
   } finally {
     saving.value = false
   }
@@ -630,37 +668,37 @@ async function submitEditor() {
 async function toggleDisabled(user: AuthUser) {
   const next = !user.disabled
   const ok = await confirmDialog({
-    title: next ? '禁用用户' : '启用用户',
-    message: `${next ? '禁用' : '启用'}「${user.username}」？`,
-    confirmLabel: next ? '禁用' : '启用',
+    title: next ? t('account.disableUser') : t('account.enableUser'),
+    message: next ? t('account.disableConfirm', { name: user.username }) : t('account.enableConfirm', { name: user.username }),
+    confirmLabel: next ? t('common.disable') : t('common.enable'),
     danger: next,
   })
   if (!ok) return
   error.value = null
   try {
     await updateUser(user.id, { disabled: next })
-    showToast(next ? '已禁用' : '已启用')
+    showToast(next ? t('common.disabled') : t('common.enable'))
     await loadUsers()
   } catch (e) {
-    showToast(e instanceof Error ? e.message : '操作失败')
+    showToast(e instanceof Error ? e.message : t('error.requestFailed'))
   }
 }
 
 async function removeUser(user: AuthUser) {
   const ok = await confirmDialog({
-    title: '删除用户',
-    message: `删除用户「${user.username}」？该用户的播放进度会一起删除。`,
-    confirmLabel: '删除',
+    title: t('account.deleteUser'),
+    message: t('account.deleteConfirm', { name: user.username }),
+    confirmLabel: t('common.delete'),
     danger: true,
   })
   if (!ok) return
   error.value = null
   try {
     await deleteUser(user.id)
-    showToast('已删除')
+    showToast(t('common.delete'))
     await loadUsers()
   } catch (e) {
-    showToast(e instanceof Error ? e.message : '删除失败')
+    showToast(e instanceof Error ? e.message : t('error.deleteFailed'))
   }
 }
 
@@ -696,9 +734,9 @@ async function save() {
     if (currentUser.value && updated.tmdbLanguage) {
       currentUser.value = { ...currentUser.value, scrapeLanguage: updated.tmdbLanguage }
     }
-    showToast('已保存')
+    showToast(t('settings.saved'))
   } catch (e) {
-    showToast(e instanceof Error ? e.message : '保存失败')
+    showToast(e instanceof Error ? e.message : t('settings.saveFailed'))
   } finally {
     saving.value = false
   }
@@ -718,7 +756,7 @@ onMounted(async () => {
   window.addEventListener('keydown', onSizeDialogKey)
   await loadSession()
   if (!isAdmin.value) {
-    section.value = 'account'
+    section.value = 'appearance'
     loading.value = false
   } else if (fromLibrary.value) {
     section.value = 'source'
@@ -739,14 +777,14 @@ onMounted(async () => {
           <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
             <path d="M15 6l-6 6 6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
           </svg>
-          返回
+          {{ t('common.back') }}
         </button>
-        <h1>设置</h1>
+        <h1>{{ t('settings.title') }}</h1>
         <p v-if="fromLibrary && snapshot && !snapshot.tmdbApiKeyConfigured" class="lede">
-          创建资料库前需要先配置 TMDB API Key。填好并保存后，再回到首页创建。
+          {{ t('settings.needTmdbFromLibrary') }}
         </p>
         <p v-else-if="snapshot && !snapshot.tmdbApiKeyConfigured" class="lede">
-          还没有 TMDB API Key。填好并保存后才能刮削。
+          {{ t('settings.needTmdb') }}
         </p>
       </div>
       <div class="mast-actions">
@@ -758,13 +796,13 @@ onMounted(async () => {
           class="primary"
           :disabled="saving || loading"
         >
-          {{ saving ? '保存中…' : '保存' }}
+          {{ saving ? t('common.saving') : t('common.save') }}
         </button>
       </div>
     </header>
 
     <form id="settings-form" class="shell" @submit.prevent="save">
-      <nav class="nav" aria-label="设置分类">
+      <nav class="nav" :aria-label="t('settings.navAria')">
         <button
           v-for="item in nav"
           :key="item.id"
@@ -777,8 +815,18 @@ onMounted(async () => {
       </nav>
 
       <div class="pane">
+        <section v-show="section === 'appearance'">
+          <label class="size-field">
+            <span>{{ t('settings.uiLanguage') }}</span>
+            <button type="button" class="size-input" @click="openUiLocaleDialog">
+              <span class="size-input-value language-value">{{ uiLocaleDisplay }}</span>
+              <span class="size-input-chevron" aria-hidden="true">›</span>
+            </button>
+          </label>
+        </section>
+
         <section v-show="section === 'account'">
-          <div class="tabs" role="tablist" aria-label="账号与安全">
+          <div class="tabs" role="tablist" :aria-label="t('account.securityAria')">
             <button
               type="button"
               role="tab"
@@ -786,7 +834,7 @@ onMounted(async () => {
               :class="{ active: accountPanel === 'users' }"
               @click="openAccountPanel('users')"
             >
-              用户管理
+              {{ t('account.users') }}
             </button>
             <button
               type="button"
@@ -795,7 +843,7 @@ onMounted(async () => {
               :class="{ active: accountPanel === 'devices' }"
               @click="openAccountPanel('devices')"
             >
-              设备管理
+              {{ t('account.devices') }}
             </button>
             <button
               type="button"
@@ -804,19 +852,19 @@ onMounted(async () => {
               :class="{ active: accountPanel === 'login-logs' }"
               @click="openAccountPanel('login-logs')"
             >
-              登录记录
+              {{ t('account.loginLogs') }}
             </button>
           </div>
 
           <div v-show="accountPanel === 'users'">
             <div v-if="isAdmin" class="section-head">
-              <button type="button" class="primary" @click="openCreate">新建用户</button>
+              <button type="button" class="primary" @click="openCreate">{{ t('account.newUser') }}</button>
             </div>
-            <p v-if="usersLoading" class="lede">正在加载用户…</p>
-            <p v-else-if="!users.length" class="lede">还没有用户。</p>
+            <p v-if="usersLoading" class="lede">{{ t('account.loadingUsers') }}</p>
+            <p v-else-if="!users.length" class="lede">{{ t('account.noUsers') }}</p>
             <template v-else>
               <template v-if="isAdmin">
-                <h3 v-if="adminUsers.length" class="user-group-title">管理员</h3>
+                <h3 v-if="adminUsers.length" class="user-group-title">{{ t('account.admins') }}</h3>
                 <ul v-if="adminUsers.length" class="user-list">
                   <li
                     v-for="user in adminUsers"
@@ -839,15 +887,15 @@ onMounted(async () => {
                       </div>
                     </div>
                     <div class="user-actions">
-                      <button v-if="user.id === currentUser?.id" type="button" class="ghost" @click="openEdit(user)">修改密码</button>
+                      <button v-if="user.id === currentUser?.id" type="button" class="ghost" @click="openEdit(user)">{{ t('account.changePassword') }}</button>
                       <button v-if="canDisable(user)" type="button" class="ghost" @click="toggleDisabled(user)">
-                        {{ user.disabled ? '启用' : '禁用' }}
+                        {{ user.disabled ? t('common.enable') : t('common.disable') }}
                       </button>
-                      <button v-if="canDelete(user)" type="button" class="ghost danger" @click="removeUser(user)">删除</button>
+                      <button v-if="canDelete(user)" type="button" class="ghost danger" @click="removeUser(user)">{{ t('common.delete') }}</button>
                     </div>
                   </li>
                 </ul>
-                <h3 v-if="memberUsers.length" class="user-group-title">普通用户</h3>
+                <h3 v-if="memberUsers.length" class="user-group-title">{{ t('account.members') }}</h3>
                 <ul v-if="memberUsers.length" class="user-list">
                   <li
                     v-for="user in memberUsers"
@@ -870,12 +918,12 @@ onMounted(async () => {
                       </div>
                     </div>
                     <div class="user-actions">
-                      <button v-if="user.id === currentUser?.id" type="button" class="ghost" @click="openEdit(user)">修改密码</button>
-                      <button type="button" class="ghost" @click="openLibraries(user)">资料库权限</button>
+                      <button v-if="user.id === currentUser?.id" type="button" class="ghost" @click="openEdit(user)">{{ t('account.changePassword') }}</button>
+                      <button type="button" class="ghost" @click="openLibraries(user)">{{ t('account.librariesTitle') }}</button>
                       <button v-if="canDisable(user)" type="button" class="ghost" @click="toggleDisabled(user)">
-                        {{ user.disabled ? '启用' : '禁用' }}
+                        {{ user.disabled ? t('common.enable') : t('common.disable') }}
                       </button>
-                      <button v-if="canDelete(user)" type="button" class="ghost danger" @click="removeUser(user)">删除</button>
+                      <button v-if="canDelete(user)" type="button" class="ghost danger" @click="removeUser(user)">{{ t('common.delete') }}</button>
                     </div>
                   </li>
                 </ul>
@@ -902,7 +950,7 @@ onMounted(async () => {
                     </div>
                   </div>
                   <div class="user-actions">
-                    <button v-if="user.id === currentUser?.id" type="button" class="ghost" @click="openEdit(user)">修改密码</button>
+                    <button v-if="user.id === currentUser?.id" type="button" class="ghost" @click="openEdit(user)">{{ t('account.changePassword') }}</button>
                   </div>
                 </li>
               </ul>
@@ -910,16 +958,16 @@ onMounted(async () => {
           </div>
 
           <div v-show="accountPanel === 'devices'">
-            <p v-if="devicesLoading" class="lede">正在加载设备…</p>
+            <p v-if="devicesLoading" class="lede">{{ t('account.loadingDevices') }}</p>
             <p v-else-if="devicesError" class="lede err">{{ devicesError }}</p>
-            <p v-else-if="!devices.length" class="lede">还没有设备。登录成功后，当前设备会出现在这里。</p>
+            <p v-else-if="!devices.length" class="lede">{{ t('account.noDevices') }}</p>
             <ul v-else class="user-list">
               <li v-for="device in devices" :key="device.id" :class="{ self: device.current }">
                 <div class="user-identity">
                   <div class="user-copy">
                     <strong>{{ device.name }}</strong>
                     <div class="user-meta">
-                      <span v-if="device.current" class="user-flag accent">当前设备</span>
+                      <span v-if="device.current" class="user-flag accent">{{ t('account.currentDevice') }}</span>
                       <span class="user-flag">{{ platformLabel(device.platform) }}</span>
                       <span class="user-flag">{{ formatLastSeen(device.lastSeenAt) }}</span>
                       <span v-if="device.deviceId" class="user-flag">ID {{ device.deviceId }}</span>
@@ -928,7 +976,7 @@ onMounted(async () => {
                   </div>
                 </div>
                 <div class="user-actions">
-                  <button type="button" class="ghost danger" @click="revokeDevice(device)">注销</button>
+                  <button type="button" class="ghost danger" @click="revokeDevice(device)">{{ t('account.revoke') }}</button>
                 </div>
               </li>
             </ul>
@@ -937,11 +985,11 @@ onMounted(async () => {
           <div v-show="accountPanel === 'login-logs'">
             <div class="log-toolbar">
               <label class="log-search">
-                <span class="sr-only">搜索登录记录</span>
+                <span class="sr-only">{{ t('account.searchLoginLogs') }}</span>
                 <input
                   v-model="loginLogsQuery"
                   type="search"
-                  placeholder="搜索用户名、IP、设备 ID、机型"
+                  :placeholder="t('account.searchLoginLogsPlaceholder')"
                   @keydown.enter.prevent="flushLoginLogsQuery"
                 />
               </label>
@@ -954,24 +1002,24 @@ onMounted(async () => {
                   aria-haspopup="listbox"
                   @click="loginLogsFilterOpen = !loginLogsFilterOpen"
                 >
-                  筛选{{ loginLogsFilterActive ? ` · ${loginLogsSuccessLabel()}` : '' }}
+                  {{ t('account.filter') }}{{ loginLogsFilterActive ? ` · ${loginLogsSuccessLabel()}` : '' }}
                 </button>
-                <div v-if="loginLogsFilterOpen" class="log-filter-menu" role="listbox" aria-label="登录状态">
-                  <button type="button" role="option" :aria-selected="loginLogsSuccess === ''" @click="applyLoginLogsSuccess('')">全部</button>
-                  <button type="button" role="option" :aria-selected="loginLogsSuccess === 'true'" @click="applyLoginLogsSuccess('true')">成功</button>
-                  <button type="button" role="option" :aria-selected="loginLogsSuccess === 'false'" @click="applyLoginLogsSuccess('false')">失败</button>
+                <div v-if="loginLogsFilterOpen" class="log-filter-menu" role="listbox" :aria-label="t('account.loginStatus')">
+                  <button type="button" role="option" :aria-selected="loginLogsSuccess === ''" @click="applyLoginLogsSuccess('')">{{ t('common.all') }}</button>
+                  <button type="button" role="option" :aria-selected="loginLogsSuccess === 'true'" @click="applyLoginLogsSuccess('true')">{{ t('common.success') }}</button>
+                  <button type="button" role="option" :aria-selected="loginLogsSuccess === 'false'" @click="applyLoginLogsSuccess('false')">{{ t('common.failure') }}</button>
                 </div>
               </div>
             </div>
-            <p v-if="loginLogsLoading && !loginLogs.length" class="lede">正在加载登录记录…</p>
+            <p v-if="loginLogsLoading && !loginLogs.length" class="lede">{{ t('account.loadingLoginLogs') }}</p>
             <p v-else-if="loginLogsError && !loginLogs.length" class="lede err">{{ loginLogsError }}</p>
-            <p v-else-if="!loginLogs.length" class="lede">还没有登录记录。</p>
+            <p v-else-if="!loginLogs.length" class="lede">{{ t('account.noLoginLogs') }}</p>
             <ul v-else class="user-list">
               <li v-for="log in loginLogs" :key="log.id">
                 <div class="user-identity">
                   <div class="user-copy">
                     <strong :class="log.success ? 'ok' : 'bad'">
-                      {{ log.success ? '成功' : '失败' }}<template v-if="!log.success && log.failureReason"> · {{ log.failureReason }}</template>
+                      {{ log.success ? t('common.success') : t('common.failure') }}<template v-if="!log.success && log.failureReason"> · {{ log.failureReason }}</template>
                     </strong>
                     <div class="user-meta">
                       <span class="user-flag">{{ formatLogTime(log.createdAt) }}</span>
@@ -985,19 +1033,19 @@ onMounted(async () => {
             </ul>
             <div v-if="loginLogsPage + 1 < loginLogsTotalPages" class="actions">
               <button type="button" class="ghost" :disabled="loginLogsLoading" @click="loadLoginLogs(loginLogsPage + 1, true)">
-                {{ loginLogsLoading ? '加载中…' : '加载更多' }}
+                {{ loginLogsLoading ? t('common.loading') : t('settings.loadMore') }}
               </button>
             </div>
           </div>
         </section>
 
         <section v-show="section === 'images'">
-          <h2>图片源</h2>
+          <h2>{{ t('settings.imageSourceLegend') }}</h2>
           <p class="lede">
-            由本机/浏览器直连图片源。官方使用 images.tmdb.org；自定义填你自己的前缀。
+            {{ t('settings.imageSourceLede') }}
           </p>
           <fieldset class="image-source">
-            <legend class="sr-only">图片源</legend>
+            <legend class="sr-only">{{ t('settings.imageSourceLegend') }}</legend>
             <label class="choice">
               <FolioRadio
                 name="image-source"
@@ -1005,7 +1053,7 @@ onMounted(async () => {
                 :model-value="imageSourceMode"
                 @update:model-value="onImageSourceMode($event as ImageSourceMode)"
               />
-              <span>官方（images.tmdb.org）</span>
+              <span>{{ t('settings.imageOfficial') }}</span>
             </label>
             <label class="choice">
               <FolioRadio
@@ -1014,22 +1062,22 @@ onMounted(async () => {
                 :model-value="imageSourceMode"
                 @update:model-value="onImageSourceMode($event as ImageSourceMode)"
               />
-              <span>自定义</span>
+              <span>{{ t('settings.imageCustom') }}</span>
             </label>
           </fieldset>
           <label v-show="imageSourceMode === 'custom'">
-            <span>自定义图片前缀</span>
+            <span>{{ t('settings.customImagePrefix') }}</span>
             <input
               v-model="imageCustomBase"
               spellcheck="false"
               :placeholder="DEFAULT_CUSTOM_IMAGE_BASE"
               @change="persistImageSource"
             />
-            <small class="hint">形如 https://cdn.example.com/t/p/original，改前缀后无需重刮。</small>
+            <small class="hint">{{ t('settings.customImageHint') }}</small>
           </label>
 
-          <h3 class="image-sizes-title">图片尺寸</h3>
-          <p class="lede image-sizes-lede">保存在当前账号，换设备也会用同一套尺寸。</p>
+          <h3 class="image-sizes-title">{{ t('settings.imageSizesTitle') }}</h3>
+          <p class="lede image-sizes-lede">{{ t('settings.imageSizesHint') }}</p>
           <label v-for="field in imageSizeFields" :key="field.kind" class="size-field">
             <span>{{ field.label }}</span>
             <button type="button" class="size-input" @click="openSizeDialog(field)">
@@ -1037,31 +1085,31 @@ onMounted(async () => {
               <span class="size-input-chevron" aria-hidden="true">›</span>
             </button>
             <small v-if="isOrphanSize(field.kind, localImageSizes[field.kind])" class="hint warn">
-              当前尺寸已不在 TMDB 最新列表中，建议改选
+              {{ t('settings.staleSizeHint') }}
             </small>
           </label>
         </section>
 
         <section v-show="section === 'source'">
-          <h2>元数据源</h2>
+          <h2>{{ t('settings.source') }}</h2>
           <p v-if="fromLibrary && snapshot && !snapshot.tmdbApiKeyConfigured" class="lede">
-            请先填写下面的 TMDB API Key 并保存。没有它时无法创建资料库。
+            {{ t('settings.needTmdbFromLibrary') }}
           </p>
-          <p v-else class="lede">只有 TMDB 用来搜索和建档。OMDb、TVDB 只在匹配成功后补充数据，TMDB 没有结果时不会改用它们。</p>
+          <p v-else class="lede">{{ t('settings.sourceLedeFull') }}</p>
           <label>
-            <span>TMDB API Key</span>
+            <span>{{ t('settings.tmdbKey') }}</span>
             <input
               ref="tmdbInput"
               v-model="tmdbApiKey"
               type="text"
               autocomplete="off"
               spellcheck="false"
-              :placeholder="snapshot?.tmdbApiKeyConfigured ? '' : '必填，唯一匹配来源'"
+              :placeholder="snapshot?.tmdbApiKeyConfigured ? '' : t('settings.tmdbKeyHint')"
               @focus="selectMask"
             />
           </label>
           <label class="size-field">
-            <span>影库语言</span>
+            <span>{{ t('settings.scrapeLanguage') }}</span>
             <button
               v-if="languageEditable"
               type="button"
@@ -1075,114 +1123,114 @@ onMounted(async () => {
             <small class="hint">{{ languageHint }}</small>
           </label>
           <label>
-            <span>OMDb API Key</span>
+            <span>{{ t('settings.omdbKey') }}</span>
             <input
               v-model="omdbApiKey"
               type="text"
               autocomplete="off"
               spellcheck="false"
-              :placeholder="snapshot?.omdbApiKeyConfigured ? '' : '可选，只补充评分和奖项'"
+              :placeholder="snapshot?.omdbApiKeyConfigured ? '' : t('settings.omdbKeyHint')"
               @focus="selectMask"
             />
           </label>
           <label>
-            <span>TVDB API Key</span>
+            <span>{{ t('settings.tvdbKey') }}</span>
             <input
               v-model="tvdbApiKey"
               type="text"
               autocomplete="off"
               spellcheck="false"
-              :placeholder="snapshot?.tvdbApiKeyConfigured ? '' : '可选，填写后补充资料，不参与匹配'"
+              :placeholder="snapshot?.tvdbApiKeyConfigured ? '' : t('settings.tvdbKeyHint')"
               @focus="selectMask"
             />
           </label>
           <label>
-            <span>TVDB PIN</span>
+            <span>{{ t('settings.tvdbPin') }}</span>
             <input
               v-model="tvdbPin"
               type="text"
               autocomplete="off"
               spellcheck="false"
-              :placeholder="snapshot?.tvdbPinConfigured ? '' : '没有可留空'"
+              :placeholder="snapshot?.tvdbPinConfigured ? '' : t('settings.tvdbPinHint')"
               @focus="selectMask"
             />
           </label>
         </section>
 
         <section v-show="section === 'playback'">
-          <h2>播放</h2>
+          <h2>{{ t('settings.playback') }}</h2>
           <label>
-            <span>片头不足多少秒不记进度</span>
+            <span>{{ t('settings.introSkipSeconds') }}</span>
             <input v-model.number="form.playbackIgnoreBelowSeconds" type="number" min="0" max="3600" step="1" />
-            <small class="hint">短于这个时间就当没看，下次仍从头播。0 表示一播放就记。</small>
+            <small class="hint">{{ t('settings.introSkipHint') }}</small>
           </label>
           <label>
-            <span>片尾剩余多少秒视为看完</span>
+            <span>{{ t('settings.outroCompleteSeconds') }}</span>
             <input v-model.number="form.playbackCompleteRemainingSeconds" type="number" min="0" max="3600" step="1" />
-            <small class="hint">播到离结尾不超过这个时间，就记为看完。电影会离开继续观看；剧集有下一集会跳到下一集。</small>
+            <small class="hint">{{ t('settings.outroCompleteHint') }}</small>
           </label>
         </section>
 
         <section v-show="section === 'match'">
-          <h2>匹配与扫描</h2>
+          <h2>{{ t('settings.match') }}</h2>
           <label>
-            <span>自动匹配阈值（0.1–1）</span>
+            <span>{{ t('settings.matchThreshold') }}</span>
             <input v-model.number="form.matchAutoThreshold" type="number" min="0.1" max="1" step="0.01" />
           </label>
           <label>
-            <span>定时扫描间隔（分钟）</span>
+            <span>{{ t('settings.scanInterval') }}</span>
             <input v-model.number="form.scanIntervalMinutes" type="number" min="1" max="1440" step="1" />
           </label>
           <label class="check">
             <FolioCheck v-model="form.watchEnabled" />
-            监听资料库目录变化（关闭后仍按间隔扫描）
+            {{ t('settings.watchLibraries') }}
           </label>
         </section>
 
         <section v-show="section === 'worker'">
-          <h2>刮削任务</h2>
+          <h2>{{ t('settings.worker') }}</h2>
           <label>
-            <span>同时进行的任务数</span>
+            <span>{{ t('settings.workerConcurrency') }}</span>
             <input v-model.number="form.workerConcurrency" type="number" min="1" max="64" step="1" />
           </label>
           <label>
-            <span>领取任务间隔（毫秒）</span>
+            <span>{{ t('settings.pollIntervalMs') }}</span>
             <input v-model.number="form.workerDelayMs" type="number" min="200" max="60000" step="100" />
           </label>
           <label>
-            <span>单个任务最多尝试次数</span>
+            <span>{{ t('settings.maxAttempts') }}</span>
             <input v-model.number="form.workerMaxAttempts" type="number" min="1" max="10" step="1" />
           </label>
         </section>
 
         <section v-show="section === 'advanced'">
-          <h2>高级</h2>
+          <h2>{{ t('settings.advanced') }}</h2>
           <label>
-            <span>TMDB API 地址</span>
+            <span>{{ t('settings.tmdbUrl') }}</span>
             <input v-model="form.tmdbBaseUrl" spellcheck="false" />
           </label>
           <label>
-            <span>TMDB 每秒请求上限</span>
+            <span>{{ t('settings.tmdbRps') }}</span>
             <input v-model.number="form.tmdbRequestsPerSecond" type="number" min="0.1" step="0.1" />
           </label>
           <label>
-            <span>OMDb 地址</span>
+            <span>{{ t('settings.omdbUrl') }}</span>
             <input v-model="form.omdbBaseUrl" spellcheck="false" />
           </label>
           <label>
-            <span>OMDb 每秒请求上限</span>
+            <span>{{ t('settings.omdbRps') }}</span>
             <input v-model.number="form.omdbRequestsPerSecond" type="number" min="0.1" step="0.1" />
           </label>
           <label>
-            <span>TVDB API 地址</span>
+            <span>{{ t('settings.tvdbUrl') }}</span>
             <input v-model="form.tvdbBaseUrl" spellcheck="false" />
           </label>
           <label>
-            <span>TVDB 每秒请求上限</span>
+            <span>{{ t('settings.tvdbRps') }}</span>
             <input v-model.number="form.tvdbRequestsPerSecond" type="number" min="0.1" step="0.1" />
           </label>
           <label>
-            <span>外部 API 超时（秒）</span>
+            <span>{{ t('settings.apiTimeout') }}</span>
             <input v-model.number="form.httpTimeoutSeconds" type="number" min="1" max="120" step="1" />
           </label>
         </section>
@@ -1193,30 +1241,30 @@ onMounted(async () => {
         <h2>
           {{
             editorMode === 'create'
-              ? '新建用户'
+              ? t('account.newUser')
               : editorMode === 'libraries'
-                ? `资料库权限 · ${editorUser?.username ?? ''}`
-                : '修改账号'
+                ? t('account.librariesFor', { name: editorUser?.username ?? '' })
+                : t('account.changeAccount')
           }}
         </h2>
         <template v-if="editorMode !== 'libraries'">
           <label>
-            <span>用户名</span>
+            <span>{{ t('account.username') }}</span>
             <input v-model="editorUsername" autocomplete="username" spellcheck="false" />
           </label>
           <label v-if="editorMode === 'edit' && !isAdmin">
-            <span>当前密码</span>
+            <span>{{ t('account.currentPassword') }}</span>
             <input v-model="editorCurrentPassword" type="password" autocomplete="current-password" />
           </label>
           <label>
-            <span>{{ editorMode === 'create' ? '密码' : '新密码（不改可留空）' }}</span>
+            <span>{{ editorMode === 'create' ? t('account.password') : t('account.newPasswordOptional') }}</span>
             <input v-model="editorPassword" type="password" autocomplete="new-password" />
           </label>
           <label v-if="editorMode === 'create'">
-            <span>角色</span>
+            <span>{{ t('account.role') }}</span>
             <select v-model="editorRole">
-              <option value="USER">普通用户</option>
-              <option value="ADMIN">管理员</option>
+              <option value="USER">{{ t('account.members') }}</option>
+              <option value="ADMIN">{{ t('account.admins') }}</option>
             </select>
           </label>
         </template>
@@ -1224,23 +1272,23 @@ onMounted(async () => {
           v-if="(editorMode === 'create' && editorRole === 'USER') || editorMode === 'libraries'"
           class="library-perms"
         >
-          <p class="library-perms-title">资料库权限</p>
-          <p v-if="allLibraries.length === 0" class="lede">还没有资料库可分配。</p>
+          <p class="library-perms-title">{{ t('account.librariesTitle') }}</p>
+          <p v-if="allLibraries.length === 0" class="lede">{{ t('account.noLibrariesAssign') }}</p>
           <ul v-else class="library-perm-list">
             <li v-for="library in allLibraries" :key="library.id">
               <span class="library-perm-name">{{ library.name }}</span>
               <select v-model="editorLibraryAccess[library.id]">
-                <option value="">无</option>
-                <option value="READ">只读</option>
-                <option value="WRITE">读写</option>
+                <option value="">{{ t('account.permissionNone') }}</option>
+                <option value="READ">{{ t('account.permissionRead') }}</option>
+                <option value="WRITE">{{ t('account.permissionWrite') }}</option>
               </select>
             </li>
           </ul>
         </div>
         <p v-if="editorError" class="editor-error">{{ editorError }}</p>
         <div class="editor-actions">
-          <button type="button" class="ghost" @click="editorOpen = false">取消</button>
-          <button type="submit" class="primary" :disabled="saving">{{ saving ? '保存中…' : '保存' }}</button>
+          <button type="button" class="ghost" @click="editorOpen = false">{{ t('common.cancel') }}</button>
+          <button type="submit" class="primary" :disabled="saving">{{ saving ? t('common.saving') : t('common.save') }}</button>
         </div>
       </form>
     </div>
@@ -1254,10 +1302,10 @@ onMounted(async () => {
           <div class="size-dialog-titles">
             <h2>{{ sizeDialog.label }}</h2>
             <p class="size-dialog-hint">
-              {{ imageSizeLoading ? '正在拉取 TMDB 尺寸列表…' : '只影响访问时展示；入库仍用官方 original，改后无需重刮。' }}
+              {{ imageSizeLoading ? t('settings.loadingImageSizes') : t('settings.imageSizesDisplayOnly') }}
             </p>
           </div>
-          <button type="button" class="ghost" @click="sizeDialog = null">关闭</button>
+          <button type="button" class="ghost" @click="sizeDialog = null">{{ t('common.close') }}</button>
         </header>
         <div class="size-dialog-rule" />
         <ul class="size-options">
@@ -1280,13 +1328,13 @@ onMounted(async () => {
       class="size-overlay"
       @click.self="languageDialogOpen = false"
     >
-      <div class="size-dialog" role="dialog" aria-modal="true" aria-label="影库语言">
+      <div class="size-dialog" role="dialog" aria-modal="true" :aria-label="t('settings.scrapeLanguage')">
         <header class="size-dialog-head">
           <div class="size-dialog-titles">
-            <h2>影库语言</h2>
-            <p class="size-dialog-hint">库里还没有作品时可修改。海报墙和详情页会按这个语言显示。</p>
+            <h2>{{ t('settings.scrapeLanguage') }}</h2>
+            <p class="size-dialog-hint">{{ languageHint }}</p>
           </div>
-          <button type="button" class="ghost" @click="languageDialogOpen = false">关闭</button>
+          <button type="button" class="ghost" @click="languageDialogOpen = false">{{ t('common.close') }}</button>
         </header>
         <div class="size-dialog-rule" />
         <ul class="size-options">
@@ -1299,6 +1347,47 @@ onMounted(async () => {
             >
               <span>{{ item.label }}</span>
               <span v-if="form.tmdbLanguage === item.code" class="size-check">✓</span>
+            </button>
+          </li>
+        </ul>
+      </div>
+    </div>
+    <div
+      v-if="uiLocaleDialogOpen"
+      class="size-overlay"
+      @click.self="uiLocaleDialogOpen = false"
+    >
+      <div class="size-dialog" role="dialog" aria-modal="true" :aria-label="t('settings.uiLanguage')">
+        <header class="size-dialog-head">
+          <div class="size-dialog-titles">
+            <h2>{{ t('settings.uiLanguage') }}</h2>
+          </div>
+          <button type="button" class="ghost" @click="uiLocaleDialogOpen = false">{{ t('common.close') }}</button>
+        </header>
+        <div class="size-dialog-rule" />
+        <ul class="size-options">
+          <li>
+            <button
+              type="button"
+              class="size-option language-option"
+              :class="{ active: !uiLocalePreference }"
+              :disabled="uiLocaleSaving"
+              @click="pickUiLocale(null)"
+            >
+              <span>{{ t('common.followSystem') }}</span>
+              <span v-if="!uiLocalePreference" class="size-check">✓</span>
+            </button>
+          </li>
+          <li v-for="item in UI_LOCALES" :key="item.code">
+            <button
+              type="button"
+              class="size-option language-option"
+              :class="{ active: uiLocalePreference === item.code }"
+              :disabled="uiLocaleSaving"
+              @click="pickUiLocale(item.code)"
+            >
+              <span>{{ item.label }}</span>
+              <span v-if="uiLocalePreference === item.code" class="size-check">✓</span>
             </button>
           </li>
         </ul>

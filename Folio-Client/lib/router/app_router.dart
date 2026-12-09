@@ -6,6 +6,7 @@ import 'package:folio/session/session_view_model.dart';
 import 'package:folio/setup/setup_page.dart';
 import 'package:folio/settings/account_security_hub_page.dart';
 import 'package:folio/settings/account_settings_page.dart';
+import 'package:folio/settings/appearance_page.dart';
 import 'package:folio/settings/devices_page.dart';
 import 'package:folio/settings/login_logs_page.dart';
 import 'package:folio/settings/image_source_page.dart';
@@ -59,6 +60,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           return RouterPath.home;
         }
         if (location.startsWith('/settings/') &&
+            location != '/settings/appearance' &&
             location != '/settings/account' &&
             location != '/settings/images' &&
             !location.startsWith('/settings/account/')) {
@@ -96,6 +98,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: RouterPath.settings,
         builder: (context, state) => const SettingsHubPage(),
         routes: [
+          GoRoute(
+            path: 'appearance',
+            builder: (context, state) => const AppearancePage(),
+          ),
           GoRoute(
             path: 'account',
             builder: (context, state) => const AccountSecurityHubPage(),
@@ -163,7 +169,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                   parsedSeason: int.tryParse(state.uri.queryParameters['parsedSeason'] ?? ''),
                   parsedEpisode: int.tryParse(state.uri.queryParameters['parsedEpisode'] ?? ''),
                   initialKind: state.uri.queryParameters['kind'],
-                  title: state.uri.queryParameters['title'] ?? '人工匹配',
+                  title: state.uri.queryParameters['title'] ?? 'match.title',
                 );
           return ManualMatchPage(args: args);
         },

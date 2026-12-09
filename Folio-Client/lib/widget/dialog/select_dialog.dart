@@ -1,3 +1,4 @@
+import 'package:folio/i18n/folio_i18n.dart';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -59,7 +60,7 @@ abstract final class FolioSelectDialog {
     required List<FolioSelectOption<T>> options,
     List<T> selected = const [],
     String? clearLabel,
-    String doneText = '完成',
+    String? doneText,
     bool Function(T a, T b)? equals,
   }) {
     final eq = equals ?? ((a, b) => a == b);
@@ -101,7 +102,7 @@ abstract final class FolioSelectDialog {
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     visualDensity: VisualDensity.compact,
                   ),
-                  child: Text(doneText, style: const TextStyle(fontSize: 15, height: 1.2)),
+                  child: Text(doneText ?? folioTranslate('common.done'), style: const TextStyle(fontSize: 15, height: 1.2)),
                 ),
               ),
             );

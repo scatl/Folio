@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { refreshFileMedia } from '../api/client'
 import type { ReviewFileRow } from '../api/types'
 import { currentUser } from '../auth/session'
 
+const { t } = useI18n()
 const props = defineProps<{
   files: ReviewFileRow[]
 }>()
@@ -37,7 +39,7 @@ async function refresh() {
     items.value = next
     emit('updated', next)
   } catch (e) {
-    refreshError.value = e instanceof Error ? e.message : '刷新失败'
+    refreshError.value = e instanceof Error ? e.message : t('error.refreshFailed')
   } finally {
     refreshing.value = false
   }
@@ -117,12 +119,12 @@ function formatSampleRate(hz: number | null | undefined) {
 function formatChannelLayout(raw: string | null | undefined, channels: number | null | undefined) {
   if (raw) {
     const map: Record<string, string> = {
-      mono: '单声道',
-      stereo: '立体声',
+      mono: t('common.mono'),
+      stereo: t('common.stereo'),
     }
     return map[raw.toLowerCase()] ?? raw
   }
-  if (channels) return `${channels} 声道`
+  if (channels) return t('common.channels', { n: channels })
   return null
 }
 
@@ -142,7 +144,7 @@ function videoLine(file: ReviewFileRow) {
 }
 
 function audioLine(track: NonNullable<ReviewFileRow['audioTracks']>[number], index: number) {
-  const parts = [`音轨 ${index + 1}`]
+  const parts = [t('common.audioN', { n: index + 1 })]
   const codec = formatCodec(track.codec)
   if (codec) parts.push(codec)
   if (track.profile) parts.push(track.profile)
@@ -157,7 +159,7 @@ function audioLine(track: NonNullable<ReviewFileRow['audioTracks']>[number], ind
 }
 
 function subtitleLine(track: NonNullable<ReviewFileRow['subtitleTracks']>[number], index: number) {
-  const parts = [`字幕 ${index + 1}`]
+  const parts = [t('common.subtitleN', { n: index + 1 })]
   const codec = formatCodec(track.codec)
   if (codec) parts.push(codec)
   if (track.language) parts.push(track.language)
@@ -177,7 +179,7 @@ onUnmounted(() => {
   <div class="overlay" @click="onOverlayClick">
     <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="video-info-title">
       <header class="dialog-head">
-        <h2 id="video-info-title">视频信息</h2>
+        <h2 id="video-info-title">{{ t('videoInfo.title') }}</h2>
         <div class="head-actions">
           <button
             v-if="canRefresh"
@@ -186,47 +188,47 @@ onUnmounted(() => {
             :disabled="refreshing || !items.length"
             @click="refresh"
           >
-            {{ refreshing ? '刷新中…' : '刷新视频元数据' }}
+            {{ refreshing ? t('common.refreshing') : t('common.refreshVideo') }}
           </button>
-          <button type="button" class="close" @click="emit('close')">关闭</button>
+          <button type="button" class="close" @click="emit('close')">{{ t('common.close') }}</button>
         </div>
       </header>
 
       <p v-if="refreshError" class="err">{{ refreshError }}</p>
-      <p v-if="!items.length" class="empty">没有关联的视频文件</p>
+      <p v-if="!items.length" class="empty">{{ t('common.noLinkedFiles') }}</p>
       <article v-for="file in items" :key="file.id" class="file">
         <dl>
           <div>
-            <dt>路径</dt>
+            <dt>{{ t('common.path') }}</dt>
             <dd>{{ file.locator }}</dd>
           </div>
           <div v-if="formatSize(file.fileSize)">
-            <dt>大小</dt>
+            <dt>{{ t('common.fileSize') }}</dt>
             <dd>{{ formatSize(file.fileSize) }}</dd>
           </div>
           <div v-if="file.container">
-            <dt>容器</dt>
+            <dt>{{ t('common.container') }}</dt>
             <dd>{{ file.container }}</dd>
           </div>
           <div v-if="formatDuration(file.durationMs)">
-            <dt>时长</dt>
+            <dt>{{ t('common.duration') }}</dt>
             <dd>{{ formatDuration(file.durationMs) }}</dd>
           </div>
           <div v-if="formatTime(file.sourceModifiedAt)">
-            <dt>修改时间</dt>
+            <dt>{{ t('common.modified') }}</dt>
             <dd>{{ formatTime(file.sourceModifiedAt) }}</dd>
           </div>
           <div v-if="videoLine(file)">
-            <dt>视频</dt>
+            <dt>{{ t('common.video') }}</dt>
             <dd>{{ videoLine(file) }}</dd>
           </div>
           <div v-for="(track, index) in file.audioTracks" :key="`a-${index}`">
-            <dt v-if="index === 0">音频</dt>
+            <dt v-if="index === 0">{{ t('player.audio') }}</dt>
             <dt v-else></dt>
             <dd>{{ audioLine(track, index) }}</dd>
           </div>
           <div v-for="(track, index) in file.subtitleTracks" :key="`s-${index}`">
-            <dt v-if="index === 0">字幕</dt>
+            <dt v-if="index === 0">{{ t('player.subtitles') }}</dt>
             <dt v-else></dt>
             <dd>{{ subtitleLine(track, index) }}</dd>
           </div>

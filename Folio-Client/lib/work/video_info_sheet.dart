@@ -5,6 +5,7 @@ import 'package:folio/api/entity/models.dart';
 import 'package:folio/http/api_client.dart';
 import 'package:folio/session/session_view_model.dart';
 import 'package:folio/theme/folio_theme.dart';
+import 'package:folio/i18n/folio_i18n.dart';
 
 class VideoInfoSheet extends ConsumerStatefulWidget {
   const VideoInfoSheet({super.key, required this.files});
@@ -60,12 +61,12 @@ class _VideoInfoSheetState extends ConsumerState<VideoInfoSheet> {
         children: [
           Row(
             children: [
-              Text('视频信息', style: folioDisplay(size: 18)),
-              const Spacer(),
+              Text(folioTranslate('videoInfo.title'), style: folioDisplay(size: 18)),
+              Spacer(),
               if (ref.watch(sessionProvider.select((session) => session.isAdmin || session.hasWriteLibrary)))
                 TextButton(
                   onPressed: _refreshing || _files.isEmpty ? null : _refresh,
-                  child: Text(_refreshing ? '刷新中…' : '刷新视频元数据'),
+                  child: Text(_refreshing ? folioTranslate('work.refreshing') : folioTranslate('work.refreshVideoMeta')),
                 ),
             ],
           ),
@@ -75,9 +76,9 @@ class _VideoInfoSheetState extends ConsumerState<VideoInfoSheet> {
               child: Text(_error!, style: const TextStyle(color: FolioColors.danger)),
             ),
           if (_files.isEmpty)
-            const Padding(
+            Padding(
               padding: EdgeInsets.symmetric(vertical: 24),
-              child: Text('没有关联的视频文件', style: TextStyle(color: FolioColors.inkMuted)),
+              child: Text(folioTranslate('work.noLinkedVideo'), style: TextStyle(color: FolioColors.inkMuted)),
             )
           else
             for (var i = 0; i < _files.length; i++) ...[
@@ -91,26 +92,26 @@ class _VideoInfoSheetState extends ConsumerState<VideoInfoSheet> {
 }
 
 class _FileBlock extends StatelessWidget {
-  const _FileBlock({required this.file});
+  _FileBlock({required this.file});
 
   final LibraryFileBrief file;
 
   @override
   Widget build(BuildContext context) {
     final rows = <(String, String)>[
-      ('路径', file.locator),
-      if (_size(file.fileSize) != null) ('大小', _size(file.fileSize)!),
-      if (file.container != null && file.container!.isNotEmpty) ('容器', file.container!),
-      if (_duration(file.durationMs) != null) ('时长', _duration(file.durationMs)!),
-      if (_time(file.sourceModifiedAt) != null) ('修改时间', _time(file.sourceModifiedAt)!),
-      if (_videoLine(file) != null) ('视频', _videoLine(file)!),
+      (folioTranslate('videoInfo.path'), file.locator),
+      if (_size(file.fileSize) != null) (folioTranslate('videoInfo.size'), _size(file.fileSize)!),
+      if (file.container != null && file.container!.isNotEmpty) (folioTranslate('videoInfo.container'), file.container!),
+      if (_duration(file.durationMs) != null) (folioTranslate('videoInfo.duration'), _duration(file.durationMs)!),
+      if (_time(file.sourceModifiedAt) != null) (folioTranslate('videoInfo.modified'), _time(file.sourceModifiedAt)!),
+      if (_videoLine(file) != null) (folioTranslate('videoInfo.video'), _videoLine(file)!),
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         for (final row in rows) _Fact(label: row.$1, value: row.$2),
-        for (var i = 0; i < file.audioTracks.length; i++) _Fact(label: i == 0 ? '音频' : '', value: _audioLine(file.audioTracks[i], i)),
-        for (var i = 0; i < file.subtitleTracks.length; i++) _Fact(label: i == 0 ? '字幕' : '', value: _subtitleLine(file.subtitleTracks[i], i)),
+        for (var i = 0; i < file.audioTracks.length; i++) _Fact(label: i == 0 ? folioTranslate('videoInfo.audio') : '', value: _audioLine(file.audioTracks[i], i)),
+        for (var i = 0; i < file.subtitleTracks.length; i++) _Fact(label: i == 0 ? folioTranslate('videoInfo.subtitles') : '', value: _subtitleLine(file.subtitleTracks[i], i)),
       ],
     );
   }
@@ -217,14 +218,14 @@ String? _channelLayout(String? raw, int? channels) {
   if (raw != null && raw.isNotEmpty) {
     switch (raw.toLowerCase()) {
       case 'mono':
-        return '单声道';
+        return folioTranslate('videoInfo.mono');
       case 'stereo':
-        return '立体声';
+        return folioTranslate('videoInfo.stereo');
       default:
         return raw;
     }
   }
-  if (channels != null) return '$channels 声道';
+  if (channels != null) return folioTranslate('player.channelsN', {'n': channels});
   return null;
 }
 
@@ -247,7 +248,7 @@ String? _videoLine(LibraryFileBrief file) {
 String _audioLine(MediaTrack track, int index) {
   final layout = _channelLayout(track.channelLayout, track.channels);
   return [
-    '音轨 ${index + 1}',
+    folioTranslate('player.audioN', {'n': index + 1}),
     if (_codec(track.codec).isNotEmpty) _codec(track.codec),
     if (track.profile != null && track.profile!.isNotEmpty) track.profile!,
     if (layout != null) layout,
@@ -259,7 +260,7 @@ String _audioLine(MediaTrack track, int index) {
 
 String _subtitleLine(MediaTrack track, int index) {
   return [
-    '字幕 ${index + 1}',
+    folioTranslate('player.info.subtitleN', {'n': index + 1}),
     if (_codec(track.codec).isNotEmpty) _codec(track.codec),
     if (track.language != null && track.language!.isNotEmpty) track.language!,
   ].join(' · ');

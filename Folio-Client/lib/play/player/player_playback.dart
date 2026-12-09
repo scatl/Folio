@@ -206,7 +206,7 @@ extension _PlayerPlayback on _PlayerPageState {
     } catch (error) {
       if (!_openIsCurrent(generation)) return;
       _holdProgress = false;
-      _update(() => _error = '无法播放：$error');
+      _update(() => _error = folioTranslate('player.cannotPlay', {'error': error}));
     }
   }
 
@@ -352,7 +352,7 @@ extension _PlayerPlayback on _PlayerPageState {
                 episodeTitle: entry.episodeTitle,
               )
             : entry.workTitle,
-        kindLabel: entry.kind == 'series' ? '剧集' : '电影',
+        kindLabel: entry.kind == 'series' ? folioTranslate('common.series') : folioTranslate('common.movie'),
       ),
     );
   }
@@ -361,17 +361,17 @@ extension _PlayerPlayback on _PlayerPageState {
     if (_playlistQueue.isEmpty) await _loadPlaylistQueue();
     if (!mounted) return;
     if (_playlistQueue.isEmpty) {
-      _toast(_playlistError ?? '这个播放列表没有可播放的视频');
+      _toast(_playlistError ?? folioTranslate('player.playlistEmpty'));
       return;
     }
     final index = _playlistIndex();
     if (index < 0) {
-      _toast('找不到当前视频在播放列表中的位置');
+      _toast(folioTranslate('player.notInPlaylist'));
       return;
     }
     final next = index + delta;
     if (next < 0 || next >= _playlistQueue.length) {
-      _toast(delta > 0 ? '已经是最后一个视频' : '已经是第一个视频');
+      _toast(delta > 0 ? folioTranslate('player.lastVideo') : folioTranslate('player.firstVideo'));
       return;
     }
     await _playPlaylistEntry(_playlistQueue[next]);
@@ -387,18 +387,18 @@ extension _PlayerPlayback on _PlayerPageState {
       return;
     }
     if (!_showCatalog) {
-      _toast(delta > 0 ? '已经是最后一个视频' : '已经是第一个视频');
+      _toast(delta > 0 ? folioTranslate('player.lastVideo') : folioTranslate('player.firstVideo'));
       return;
     }
     final ready = await _ensureCatalogReady();
     if (!mounted) return;
     if (!ready) {
-      _toast(_catalogError ?? '选集加载失败');
+      _toast(_catalogError ?? folioTranslate('player.catalogLoadFailed'));
       return;
     }
     final catalog = _catalog;
     if (catalog == null) {
-      _toast(delta > 0 ? '已经是最后一个视频' : '已经是第一个视频');
+      _toast(delta > 0 ? folioTranslate('player.lastVideo') : folioTranslate('player.firstVideo'));
       return;
     }
     if (catalog.isMovie) {
@@ -414,7 +414,7 @@ extension _PlayerPlayback on _PlayerPageState {
     final mates = _catalogMates;
     final idx = mates.indexWhere((mate) => mate.id == catalog.workId);
     if (idx < 0) {
-      _toast('找不到当前影片在系列中的位置');
+      _toast(folioTranslate('player.notInCollection'));
       return;
     }
     var cursor = idx + delta;
@@ -424,7 +424,7 @@ extension _PlayerPlayback on _PlayerPageState {
       if (ok) return;
       cursor += delta;
     }
-    _toast(delta > 0 ? '已经是最后一个视频' : '已经是第一个视频');
+    _toast(delta > 0 ? folioTranslate('player.lastVideo') : folioTranslate('player.firstVideo'));
   }
 
   Future<void> _playAdjacentEpisode(int delta) async {
@@ -439,7 +439,7 @@ extension _PlayerPlayback on _PlayerPageState {
       }
     }
     if (queue.isEmpty) {
-      _toast('没有可播放的剧集');
+      _toast(folioTranslate('player.noEpisodes'));
       return;
     }
     final idx = queue.indexWhere(
@@ -448,12 +448,12 @@ extension _PlayerPlayback on _PlayerPageState {
           item.$2.number == catalog.episodeNumber,
     );
     if (idx < 0) {
-      _toast('找不到当前集在列表中的位置');
+      _toast(folioTranslate('player.notInEpisodes'));
       return;
     }
     final next = idx + delta;
     if (next < 0 || next >= queue.length) {
-      _toast(delta > 0 ? '已经是最后一个视频' : '已经是第一个视频');
+      _toast(delta > 0 ? folioTranslate('player.lastVideo') : folioTranslate('player.firstVideo'));
       return;
     }
     final (seasonNumber, episode) = queue[next];
@@ -586,17 +586,17 @@ extension _PlayerPlayback on _PlayerPageState {
       );
       final raw = response.data;
       if (raw == null || raw.isEmpty) {
-        if (!quiet) _toast('没有读到字幕内容');
+        if (!quiet) _toast(folioTranslate('player.noSubtitleContent'));
         return;
       }
       final bytes = Uint8List.fromList(raw);
       if (looksBinary(bytes)) {
-        if (!quiet) _toast('这个字幕不是文本格式，播放器无法加载');
+        if (!quiet) _toast(folioTranslate('player.subtitleNotText'));
         return;
       }
       await _useSubtitleData(candidate.name, decodeSubtitleBytes(bytes));
     } catch (_) {
-      if (!quiet) _toast('加载字幕失败');
+      if (!quiet) _toast(folioTranslate('player.subtitleLoadFailed'));
     } finally {
       dio.close(force: true);
     }
@@ -612,11 +612,11 @@ extension _PlayerPlayback on _PlayerPageState {
     try {
       bytes = await file.readAsBytes();
     } catch (_) {
-      _toast('没有读到字幕内容');
+      _toast(folioTranslate('player.noSubtitleContent'));
       return;
     }
     if (looksBinary(bytes)) {
-      _toast('这个字幕不是文本格式，播放器无法加载');
+      _toast(folioTranslate('player.subtitleNotText'));
       return;
     }
     await _useSubtitleData(file.name, decodeSubtitleBytes(bytes));

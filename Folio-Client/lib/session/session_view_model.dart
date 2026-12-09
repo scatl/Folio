@@ -5,6 +5,7 @@ import 'package:folio/api/api_path.dart';
 import 'package:folio/api/entity/models.dart';
 import 'package:folio/http/api_client.dart';
 import 'package:folio/http/scrape_events.dart';
+import 'package:folio/i18n/folio_i18n.dart';
 import 'package:folio/session/device_identity.dart';
 import 'package:folio/session/session_ui_state.dart';
 import 'package:folio/util/image_source.dart';
@@ -89,6 +90,9 @@ class SessionViewModel extends Notifier<SessionUiState> {
       await _syncImageSizes();
       if (!ref.mounted || !state.signedIn) return;
       activeScrapeLanguage = user.scrapeLanguage;
+      final needsSetup = user.scrapeLanguage == null || user.scrapeLanguage!.isEmpty;
+      await ref.read(folioI18nProvider.notifier).applyPreference(needsSetup ? null : user.uiLocale);
+      if (!ref.mounted || !state.signedIn) return;
       state = state.copyWith(
         profileReady: true,
         username: user.username,
@@ -96,7 +100,8 @@ class SessionViewModel extends Notifier<SessionUiState> {
         role: user.role,
         libraries: user.libraries,
         scrapeLanguage: user.scrapeLanguage ?? '',
-        setupComplete: user.scrapeLanguage != null && user.scrapeLanguage!.isNotEmpty,
+        uiLocale: needsSetup ? '' : (user.uiLocale ?? ''),
+        setupComplete: !needsSetup,
       );
       if (state.isAdmin) unawaited(refreshTaskBadge());
     } on ApiFailure catch (failure) {
@@ -113,7 +118,7 @@ class SessionViewModel extends Notifier<SessionUiState> {
   }) async {
     final prefs = _prefs;
     if (prefs == null) {
-      throw const ApiFailure(message: '客户端尚未就绪');
+      throw const ApiFailure(message: 'error.clientNotReady');
     }
     final connection = ServerConnection.parse(server);
     if (_api.baseUrl != connection.baseUrl) {
@@ -136,6 +141,9 @@ class SessionViewModel extends Notifier<SessionUiState> {
     await prefs.setString(_usernameKey, user.username);
     _startEvents();
     activeScrapeLanguage = user.scrapeLanguage;
+    final needsSetup = user.scrapeLanguage == null || user.scrapeLanguage!.isEmpty;
+    // First-run setup: follow system language even if a stale uiLocale was saved.
+    await ref.read(folioI18nProvider.notifier).applyPreference(needsSetup ? null : user.uiLocale);
     state = state.copyWith(
       signedIn: true,
       profileReady: true,
@@ -145,7 +153,8 @@ class SessionViewModel extends Notifier<SessionUiState> {
       role: user.role,
       libraries: user.libraries,
       scrapeLanguage: user.scrapeLanguage ?? '',
-      setupComplete: user.scrapeLanguage != null && user.scrapeLanguage!.isNotEmpty,
+      uiLocale: needsSetup ? '' : (user.uiLocale ?? ''),
+      setupComplete: !needsSetup,
       bootstrapping: false,
     );
     if (state.isAdmin) unawaited(refreshTaskBadge());
@@ -154,6 +163,10 @@ class SessionViewModel extends Notifier<SessionUiState> {
   void finishSetup(String language) {
     activeScrapeLanguage = language;
     state = state.copyWith(scrapeLanguage: language, setupComplete: true);
+  }
+
+  void setUiLocale(String? locale) {
+    state = state.copyWith(uiLocale: locale ?? '');
   }
 
   Future<void> signOut() async {
@@ -167,6 +180,7 @@ class SessionViewModel extends Notifier<SessionUiState> {
     resetUserImageSizes();
     await _api.clearCookies();
     _profileLoad = null;
+    await ref.read(folioI18nProvider.notifier).applyPreference(null);
     state = state.copyWith(
       signedIn: false,
       profileReady: false,
@@ -174,6 +188,7 @@ class SessionViewModel extends Notifier<SessionUiState> {
       role: 'USER',
       libraries: const [],
       scrapeLanguage: '',
+      uiLocale: '',
       setupComplete: false,
       taskBadge: 0,
       reviewTotal: 0,

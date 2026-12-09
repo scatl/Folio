@@ -38,7 +38,7 @@ open class ScrapeJobService(
                 """
                 UPDATE scrape_jobs
                 SET status = 'running',
-                    progress = '开始执行',
+                    progress = 'scrape.started',
                     updated_at = CURRENT_TIMESTAMP(6)
                 WHERE id = :id
                 """.trimIndent(),
@@ -57,7 +57,7 @@ open class ScrapeJobService(
                 """
                 UPDATE scrape_jobs
                 SET status = 'queued',
-                    progress = '等待执行',
+                    progress = 'scrape.waiting',
                     updated_at = CURRENT_TIMESTAMP(6)
                 WHERE status = 'running'
                 """.trimIndent(),
@@ -86,8 +86,10 @@ open class ScrapeJobService(
         if (job.status != JobStatus.running) return
         job.status = JobStatus.succeeded
         // 保留「待人工确认 / 无匹配结果」等终态文案，避免被笼统的「已完成」覆盖
-        if (job.progress != "待人工确认" && job.progress != "无匹配结果") {
-            job.progress = "已完成"
+        if (job.progress != "scrape.needsReview" && job.progress != "待人工确认" &&
+            job.progress != "scrape.noMatch" && job.progress != "无匹配结果"
+        ) {
+            job.progress = "scrape.completed"
         }
         job.lastError = null
         job.updatedAt = Instant.now()
@@ -102,7 +104,7 @@ open class ScrapeJobService(
         val now = Instant.now()
         val delay = delaySeconds.coerceAtLeast(1)
         job.status = JobStatus.queued
-        job.progress = "等待重试"
+        job.progress = "scrape.retryWait"
         job.nextRunAt = now.plusSeconds(delay)
         job.lastError = FileMatchService.limit(message)
         job.updatedAt = now
@@ -127,7 +129,7 @@ open class ScrapeJobService(
         job.updatedAt = now
         if (job.attempts >= job.maxAttempts) {
             job.status = JobStatus.failed
-            job.progress = "失败"
+            job.progress = "scrape.failed"
             files.markFailed(fileId, message)
             events.notifyJobAfterCommit(jobId)
             log.error(
@@ -141,7 +143,7 @@ open class ScrapeJobService(
             return
         }
         job.status = JobStatus.queued
-        job.progress = "等待重试"
+        job.progress = "scrape.retryWait"
         job.nextRunAt = now.plusSeconds(30L * job.attempts)
         files.note(fileId, message)
         events.notifyJobAfterCommit(jobId)
@@ -162,7 +164,7 @@ open class ScrapeJobService(
         val fileId = job.libraryFile?.id ?: return
         job.attempts = job.maxAttempts
         job.status = JobStatus.failed
-        job.progress = "失败"
+        job.progress = "scrape.failed"
         job.lastError = FileMatchService.limit(message)
         job.updatedAt = Instant.now()
         files.markFailed(fileId, message)

@@ -1,3 +1,4 @@
+import 'package:folio/i18n/folio_i18n.dart';
 class AuthDevice {
   const AuthDevice({
     required this.id,
@@ -16,7 +17,7 @@ class AuthDevice {
     return AuthDevice(
       id: (json['id'] as num).toInt(),
       deviceId: json['deviceId']?.toString() ?? '',
-      name: json['name']?.toString() ?? '未知设备',
+      name: json['name']?.toString() ?? folioTranslate('devices.unknown'),
       platform: json['platform']?.toString() ?? 'unknown',
       lastIp: json['lastIp']?.toString(),
       lastUserAgent: json['lastUserAgent']?.toString(),
@@ -116,10 +117,10 @@ class AuthLoginLogPage {
 String formatLastSeen(DateTime time) {
   final now = DateTime.now();
   final delta = now.difference(time);
-  if (delta.inSeconds < 60) return '刚刚活跃';
-  if (delta.inMinutes < 60) return '${delta.inMinutes} 分钟前活跃';
-  if (delta.inHours < 24) return '${delta.inHours} 小时前活跃';
-  if (delta.inDays < 7) return '${delta.inDays} 天前活跃';
+  if (delta.inSeconds < 60) return folioTranslate('account.activeJustNow');
+  if (delta.inMinutes < 60) return folioTranslate('account.activeMinutes', {'n': delta.inMinutes});
+  if (delta.inHours < 24) return folioTranslate('account.activeHours', {'n': delta.inHours});
+  if (delta.inDays < 7) return folioTranslate('account.activeDays', {'n': delta.inDays});
   String two(int n) => n.toString().padLeft(2, '0');
   return '${time.year}-${two(time.month)}-${two(time.day)} ${two(time.hour)}:${two(time.minute)}';
 }
@@ -140,6 +141,6 @@ String platformLabel(String platform) {
     final version = value.length > 4 ? value.substring(4).trim() : '';
     return version.isEmpty ? 'iOS' : 'iOS $version';
   }
-  return '未知平台';
+  return folioTranslate('devices.unknownPlatform');
 }
 

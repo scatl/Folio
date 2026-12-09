@@ -16,15 +16,15 @@ extension _PlayerHardwareSheet on _PlayerPageState {
       padding: EdgeInsets.zero,
       children: [
         _settingsTile(
-          title: '硬解',
-          subtitle: '省电，高码率更流畅',
+          title: folioTranslate('player.hwDecode'),
+          subtitle: folioTranslate('player.hwHint'),
           leading: const Icon(Icons.memory),
           selected: hw,
           onTap: () => _applyHardwareDecode(true),
         ),
         _settingsTile(
-          title: '软解',
-          subtitle: '兼容性更好，更吃性能',
+          title: folioTranslate('player.swDecode'),
+          subtitle: folioTranslate('player.swHint'),
           leading: const Icon(Icons.memory_outlined),
           selected: !hw,
           onTap: () => _applyHardwareDecode(false),
@@ -45,20 +45,20 @@ extension _PlayerHardwareSheet on _PlayerPageState {
           shrinkWrap: true,
           padding: EdgeInsets.zero,
           children: [
-            const Padding(
+            Padding(
               padding: EdgeInsets.fromLTRB(14, 12, 14, 4),
-              child: Text('解码', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+              child: Text(folioTranslate('player.info.decode'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
             ),
             _settingsTile(
-              title: '硬解',
-              subtitle: '省电，高码率更流畅',
+              title: folioTranslate('player.hwDecode'),
+              subtitle: folioTranslate('player.hwHint'),
               leading: const Icon(Icons.memory),
               selected: hw,
               onTap: () => Navigator.pop(context, true),
             ),
             _settingsTile(
-              title: '软解',
-              subtitle: '兼容性更好，更吃性能',
+              title: folioTranslate('player.swDecode'),
+              subtitle: folioTranslate('player.swHint'),
               leading: const Icon(Icons.memory_outlined),
               selected: !hw,
               onTap: () => Navigator.pop(context, false),

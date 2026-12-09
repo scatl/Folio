@@ -27,32 +27,32 @@ class ExternalSubtitleService(
 
     fun resolve(fileId: Long, name: String): Path {
         if (!LibraryPaths.isSafeSiblingSubtitleName(name)) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "无效的字幕文件名")
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.subtitleNameInvalid")
         }
         val video = videoPath(fileId)
         val parent = video.parent
-            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "字幕不存在")
+            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "error.subtitleNotFound")
         val parentNorm = parent.toAbsolutePath().normalize()
         val target = parentNorm.resolve(name).normalize()
         if (target.parent != parentNorm) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "无效的字幕文件名")
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.subtitleNameInvalid")
         }
         if (!Files.isRegularFile(target)) {
-            throw ResponseStatusException(HttpStatus.NOT_FOUND, "字幕不存在")
+            throw ResponseStatusException(HttpStatus.NOT_FOUND, "error.subtitleNotFound")
         }
         val size = Files.size(target)
         if (size > MAX_BYTES) {
-            throw ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE, "字幕文件过大")
+            throw ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE, "error.subtitleTooLarge")
         }
         return target
     }
 
     private fun videoPath(fileId: Long): Path {
         val row = files.findById(fileId)
-            .orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "文件不存在") }
+            .orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "error.fileNotFound") }
         val path = Path.of(row.locator).toAbsolutePath().normalize()
         if (!Files.isRegularFile(path)) {
-            throw ResponseStatusException(HttpStatus.NOT_FOUND, "文件不存在")
+            throw ResponseStatusException(HttpStatus.NOT_FOUND, "error.fileNotFound")
         }
         return path
     }

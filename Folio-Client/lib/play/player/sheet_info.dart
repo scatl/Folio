@@ -168,8 +168,10 @@ extension _PlayerInfoSheet on _PlayerPageState {
     final videoDecoder = hwdec == null
         ? decoder
         : hwdec == 'no'
-        ? '软解${decoder.isEmpty ? '' : ' · $decoder'}'
-        : '硬解 · $hwdec${decoder.isEmpty ? '' : ' · $decoder'}';
+        ? (decoder.isEmpty ? _t('player.swDecode') : _t('player.swDecodeWith', {'decoder': decoder}))
+        : (decoder.isEmpty
+            ? _t('player.hwDecodeOnly', {'hwdec': hwdec})
+            : _t('player.hwDecodeWith', {'hwdec': hwdec, 'decoder': decoder}));
     final containerFps = _fpsProp(props['container-fps']);
     final estimatedFps = _fpsProp(props['estimated-vf-fps']);
     final demuxFps = _fpsProp(props['current-tracks/video/demux-fps']);
@@ -216,31 +218,31 @@ extension _PlayerInfoSheet on _PlayerPageState {
       rows.add((label, text));
     }
 
-    add('文件', '文件名', _fileName);
-    add('文件', '标题', props['metadata/title']);
-    add('文件', '格式', props['file-format']);
-    add('文件', '大小', fileSize == null ? '' : formatBytes(fileSize));
-    add('文件', '时长', _duration > Duration.zero ? formatDuration(_duration) : '');
-    add('文件', '进度', formatDuration(_scrubbing ? _seekPreview : _position));
-    add('文件', '倍速', state.rate == 1 ? '' : '${state.rate}×');
+    add(_t('player.info.file'), _t('player.info.fileName'), _fileName);
+    add(_t('player.info.file'), _t('player.info.title'), props['metadata/title']);
+    add(_t('player.info.file'), _t('player.info.format'), props['file-format']);
+    add(_t('player.info.file'), _t('player.info.size'), fileSize == null ? '' : formatBytes(fileSize));
+    add(_t('player.info.file'), _t('player.info.duration'), _duration > Duration.zero ? formatDuration(_duration) : '');
+    add(_t('player.info.file'), _t('player.info.position'), formatDuration(_scrubbing ? _seekPreview : _position));
+    add(_t('player.info.file'), _t('player.info.rate'), state.rate == 1 ? '' : '${state.rate}×');
     add(
-      '文件',
-      '缓冲',
+      _t('player.info.file'),
+      _t('player.info.buffer'),
       state.buffer > Duration.zero ? formatDuration(state.buffer) : '',
     );
 
-    add('视频', '分辨率', sourceSize.isNotEmpty ? sourceSize : frameSize);
+    add(_t('player.info.video'), _t('player.info.resolution'), sourceSize.isNotEmpty ? sourceSize : frameSize);
     if (displaySize.isNotEmpty && displaySize != sourceSize && displaySize != frameSize) {
-      add('视频', '显示尺寸', displaySize);
+      add(_t('player.info.video'), _t('player.info.displaySize'), displaySize);
     }
-    add('视频', '编码', props['video-codec'] ?? video.codec);
-    add('视频', '帧率', fps);
+    add(_t('player.info.video'), _t('player.info.codec'), props['video-codec'] ?? video.codec);
+    add(_t('player.info.video'), _t('player.info.fps'), fps);
     if (estimatedFps.isNotEmpty && estimatedFps != fps) {
-      add('视频', '实际帧率', estimatedFps);
+      add(_t('player.info.video'), _t('player.info.estimatedFps'), estimatedFps);
     }
     add(
-      '视频',
-      '码率',
+      _t('player.info.video'),
+      _t('player.info.bitrate'),
       _bitrateProp(
         props['current-tracks/video/demux-bitrate'] ?? props['video-bitrate'],
       ).isNotEmpty
@@ -250,55 +252,57 @@ extension _PlayerInfoSheet on _PlayerPageState {
           : _bitrateText(video.bitrate?.toDouble()),
     );
     add(
-      '视频',
-      '像素格式',
+      _t('player.info.video'),
+      _t('player.info.pixelFormat'),
       props['video-params/pixelformat'] ?? videoParams.pixelformat,
     );
     add(
-      '视频',
-      '硬件格式',
+      _t('player.info.video'),
+      _t('player.info.hwPixelFormat'),
       props['video-params/hw-pixelformat'] ?? videoParams.hwPixelformat,
     );
-    add('视频', '宽高比', _aspectText(props['video-params/aspect']));
+    add(_t('player.info.video'), _t('player.info.aspect'), _aspectText(props['video-params/aspect']));
     final par = props['video-params/par'];
-    if (par != null && par != '1' && par != '1.000000') add('视频', '像素比', par);
+    if (par != null && par != '1' && par != '1.000000') add(_t('player.info.video'), _t('player.info.par'), par);
     final rotate = props['video-params/rotate'];
-    if (rotate != null && rotate != '0') add('视频', '旋转', '$rotate°');
-    add('视频', '色彩矩阵', props['video-params/colormatrix']);
-    add('视频', '色域', props['video-params/primaries']);
-    add('视频', '传输', props['video-params/gamma']);
-    add('视频', '色阶', props['video-params/colorlevels']);
-    add('视频', '色度', props['video-params/chroma-location']);
-    add('视频', '峰值亮度', props['video-params/sig-peak']);
-    add('视频', '光源', props['video-params/light']);
-    add('视频', '位深', props['video-params/average-bpp']);
-    add('视频', '透明', props['video-params/alpha']);
-    add('视频', '解码', videoDecoder);
-    add('视频', '标题', props['current-tracks/video/title'] ?? video.title);
-    add('视频', '语言', props['current-tracks/video/lang'] ?? video.language);
-    if (videos.length > 1) add('视频', '轨道数', '${videos.length}');
+    if (rotate != null && rotate != '0') add(_t('player.info.video'), _t('player.info.rotate'), '$rotate°');
+    add(_t('player.info.video'), _t('player.info.colormatrix'), props['video-params/colormatrix']);
+    add(_t('player.info.video'), _t('player.info.primaries'), props['video-params/primaries']);
+    add(_t('player.info.video'), _t('player.info.gamma'), props['video-params/gamma']);
+    add(_t('player.info.video'), _t('player.info.colorlevels'), props['video-params/colorlevels']);
+    add(_t('player.info.video'), _t('player.info.chroma'), props['video-params/chroma-location']);
+    add(_t('player.info.video'), _t('player.info.sigPeak'), props['video-params/sig-peak']);
+    add(_t('player.info.video'), _t('player.info.light'), props['video-params/light']);
+    add(_t('player.info.video'), _t('player.info.bpp'), props['video-params/average-bpp']);
+    add(_t('player.info.video'), _t('player.info.alpha'), props['video-params/alpha']);
+    add(_t('player.info.video'), _t('player.info.decode'), videoDecoder);
+    add(_t('player.info.video'), _t('player.info.title'), props['current-tracks/video/title'] ?? video.title);
+    add(_t('player.info.video'), _t('player.info.language'), props['current-tracks/video/lang'] ?? video.language);
+    if (videos.length > 1) add(_t('player.info.video'), _t('player.info.trackCount'), '${videos.length}');
 
-    add('音频', '输出声道', props['audio-out-params/hr-channels']);
+    add(_t('player.info.audio'), _t('player.info.outChannels'), props['audio-out-params/hr-channels']);
     final outRate = props['audio-out-params/samplerate'];
-    add('音频', '输出采样率', outRate == null ? '' : '$outRate Hz');
-    add('音频', '输出格式', props['audio-out-params/format']);
-    add('音频', '输出设备', props['current-ao']);
+    add(_t('player.info.audio'), _t('player.info.outSampleRate'), outRate == null ? '' : '$outRate Hz');
+    add(_t('player.info.audio'), _t('player.info.outFormat'), props['audio-out-params/format']);
+    add(_t('player.info.audio'), _t('player.info.outDevice'), props['current-ao']);
     if (audios.isEmpty) {
-      add('音频', '音轨', '没有音轨');
+      add(_t('player.info.audio'), _t('player.audioTrack'), _t('player.info.noAudio'));
     } else {
       for (var i = 0; i < audios.length; i++) {
         final track = audios[i];
         final current = track.id == audioId;
         add(
-          '音频',
-          '音轨#${i + 1}${current ? ' 当前' : ''}',
+          _t('player.info.audio'),
+          current
+              ? _t('player.info.audioTrackCurrent', {'n': i + 1})
+              : _t('player.info.audioTrackN', {'n': i + 1}),
           _audioSummary(track),
         );
       }
     }
 
     if (subtitles.isEmpty && _externalSubtitles.isEmpty && subtitle == null) {
-      add('字幕', '当前', '关闭');
+      add(_t('player.info.subtitles'), _t('player.info.current'), _t('player.info.off'));
     } else {
       for (var i = 0; i < subtitles.length; i++) {
         final track = subtitles[i];
@@ -307,8 +311,10 @@ extension _PlayerInfoSheet on _PlayerPageState {
                 _subtitleLabel(track) == _activeSubtitle
             : _subtitleLabel(track) == subtitle || track.id == subtitle;
         add(
-          '字幕',
-          '字幕#${i + 1}${current ? ' 当前' : ''}',
+          _t('player.info.subtitles'),
+          current
+              ? _t('player.info.subtitleCurrent', {'n': i + 1})
+              : _t('player.info.subtitleN', {'n': i + 1}),
           _subtitleSummary(track),
         );
       }
@@ -316,8 +322,10 @@ extension _PlayerInfoSheet on _PlayerPageState {
       for (final name in _externalSubtitles) {
         externalIndex++;
         add(
-          '字幕',
-          '外挂#$externalIndex${name == _activeSubtitle ? ' 当前' : ''}',
+          _t('player.info.subtitles'),
+          name == _activeSubtitle
+              ? _t('player.info.externalCurrent', {'n': externalIndex})
+              : _t('player.info.externalN', {'n': externalIndex}),
           name,
         );
       }
@@ -380,7 +388,7 @@ extension _PlayerInfoSheet on _PlayerPageState {
           return Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: Text(
-              '媒体信息',
+              _t('player.mediaInfo'),
               style: TextStyle(
                 fontSize: 14,
                 height: 1.2,

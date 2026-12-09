@@ -57,8 +57,8 @@ class AuthController(
                 UsernamePasswordAuthenticationToken(username, body.password),
             )
             val user = users.findByUsername(authentication.name)
-                ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED, "用户名或密码错误")
-            val userId = user.id ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED, "用户名或密码错误")
+                ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED, "error.badCredentials")
+            val userId = user.id ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED, "error.badCredentials")
             val device =
                 devices.touchOnLogin(userId, deviceId, body.deviceName, body.platform, ip, ua)
             loginLogs.record(
@@ -87,17 +87,23 @@ class AuthController(
             return authService.viewByUsername(authentication.name)
         } catch (error: DisabledException) {
             val userId = users.findByUsername(username)?.id
-            loginLogs.record(userId, username, false, "账号已停用", deviceId, body.deviceName, ip, ua)
-            throw ResponseStatusException(HttpStatus.FORBIDDEN, "账号已停用")
+            loginLogs.record(userId, username, false, "error.accountDisabled", deviceId, body.deviceName, ip, ua)
+            throw ResponseStatusException(HttpStatus.FORBIDDEN, "error.accountDisabled")
         } catch (error: AuthenticationException) {
             val userId = users.findByUsername(username)?.id
-            loginLogs.record(userId, username, false, "用户名或密码错误", deviceId, body.deviceName, ip, ua)
-            throw ResponseStatusException(HttpStatus.UNAUTHORIZED, "用户名或密码错误")
+            loginLogs.record(userId, username, false, "error.badCredentials", deviceId, body.deviceName, ip, ua)
+            throw ResponseStatusException(HttpStatus.UNAUTHORIZED, "error.badCredentials")
         }
     }
 
     @GetMapping("/me")
     fun me(authentication: Authentication): AuthUserView = authService.viewByUsername(authentication.name)
+
+    @PutMapping("/ui-locale")
+    fun updateUiLocale(
+        authentication: Authentication,
+        @RequestBody body: UiLocaleUpdate,
+    ): AuthUserView = authService.updateUiLocale(authentication.name, body)
 
     @GetMapping("/image-sizes")
     fun imageSizes(authentication: Authentication): ResponseEntity<UserImageSizesView> =

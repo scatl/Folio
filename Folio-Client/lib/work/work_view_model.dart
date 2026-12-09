@@ -85,7 +85,7 @@ class WorkViewModel extends Notifier<WorkUiState> {
 
   Future<void> load() async {
     if (workId <= 0) {
-      state = const WorkUiState(loading: false, error: '作品不存在');
+      state = const WorkUiState(loading: false, error: 'work.workMissing');
       return;
     }
     state = state.copyWith(loading: state.work == null, clearError: true, notice: null);
@@ -106,7 +106,7 @@ class WorkViewModel extends Notifier<WorkUiState> {
         progress: progress,
         watchState: watchState,
         wanted: wanted,
-        notice: announce ? '数据已更新' : null,
+        notice: announce ? 'work.updated' : null,
       );
     } on ApiFailure catch (failure) {
       if (!ref.mounted) return;

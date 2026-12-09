@@ -1,5 +1,7 @@
 package com.scatl.folio.auth
 
+import com.scatl.folio.i18n.I18nMessages
+import com.scatl.folio.i18n.RequestLocales
 import jakarta.servlet.http.HttpServletResponse
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -58,11 +60,15 @@ class SecurityConfig {
 
     @Bean
     fun authenticationEntryPoint(): AuthenticationEntryPoint =
-        AuthenticationEntryPoint { _, response, _ ->
+        AuthenticationEntryPoint { request, response, _ ->
+            val locale = RequestLocales.resolve(request.getHeader("Accept-Language"))
+            val msg = I18nMessages.translate(locale, "error.unauthorized")
+                .replace("\\", "\\\\")
+                .replace("\"", "\\\"")
             response.status = HttpServletResponse.SC_UNAUTHORIZED
             response.contentType = MediaType.APPLICATION_JSON_VALUE
             response.characterEncoding = Charsets.UTF_8.name()
-            response.writer.write("""{"code":401,"data":null,"msg":"未登录"}""")
+            response.writer.write("""{"code":401,"data":null,"msg":"$msg"}""")
         }
 
     @Bean
@@ -86,10 +92,14 @@ class SecurityConfig {
                     concurrency.sessionRegistry(sessionRegistry)
                     concurrency.expiredSessionStrategy { event ->
                         val response = event.response
+                        val locale = RequestLocales.resolve(event.request.getHeader("Accept-Language"))
+                        val msg = I18nMessages.translate(locale, "error.unauthorized")
+                            .replace("\\", "\\\\")
+                            .replace("\"", "\\\"")
                         response.status = HttpServletResponse.SC_UNAUTHORIZED
                         response.contentType = MediaType.APPLICATION_JSON_VALUE
                         response.characterEncoding = Charsets.UTF_8.name()
-                        response.writer.write("""{"code":401,"data":null,"msg":"未登录"}""")
+                        response.writer.write("""{"code":401,"data":null,"msg":"$msg"}""")
                     }
                 }
             }
@@ -121,11 +131,15 @@ class SecurityConfig {
             .logout { it.disable() }
             .exceptionHandling { handling ->
                 handling.authenticationEntryPoint(entryPoint)
-                handling.accessDeniedHandler { _, response, _ ->
+                handling.accessDeniedHandler { request, response, _ ->
+                    val locale = RequestLocales.resolve(request.getHeader("Accept-Language"))
+                    val msg = I18nMessages.translate(locale, "error.forbidden")
+                        .replace("\\", "\\\\")
+                        .replace("\"", "\\\"")
                     response.status = HttpServletResponse.SC_FORBIDDEN
                     response.contentType = MediaType.APPLICATION_JSON_VALUE
                     response.characterEncoding = Charsets.UTF_8.name()
-                    response.writer.write("""{"code":403,"data":null,"msg":"没有权限"}""")
+                    response.writer.write("""{"code":403,"data":null,"msg":"$msg"}""")
                 }
             }
             .build()

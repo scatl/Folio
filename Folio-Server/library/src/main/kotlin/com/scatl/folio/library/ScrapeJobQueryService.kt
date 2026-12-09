@@ -23,7 +23,7 @@ open class ScrapeJobQueryService(
     open fun list(status: String?, page: Int, size: Int): Page<ScrapeJob> {
         val mode = status?.trim()?.lowercase()?.takeIf { it.isNotEmpty() && it != "all" } ?: "all"
         if (mode !in FILTERS) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "无效的任务状态: $status")
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.jobStatusInvalid")
         }
         val pageable = PageRequest.of(
             page.coerceAtLeast(0),
@@ -49,9 +49,9 @@ open class ScrapeJobQueryService(
     @Transactional
     open fun delete(id: Long) {
         val job = jobs.findDetailedById(id)
-            .orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "任务不存在") }
+            .orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "error.jobNotFound") }
         if (job.status == JobStatus.running) {
-            throw ResponseStatusException(HttpStatus.CONFLICT, "任务正在执行，无法删除")
+            throw ResponseStatusException(HttpStatus.CONFLICT, "error.jobRunningCannotDelete")
         }
         val file = job.libraryFile
         jobs.delete(job)
@@ -64,14 +64,14 @@ open class ScrapeJobQueryService(
     @Transactional
     open fun retry(id: Long): ScrapeJob {
         val job = jobs.findDetailedById(id)
-            .orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "任务不存在") }
+            .orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "error.jobNotFound") }
         val matchFailed = job.libraryFile?.matchStatus == MatchStatus.failed
         if (job.status != JobStatus.failed && !matchFailed) {
-            throw ResponseStatusException(HttpStatus.CONFLICT, "仅失败任务可重试")
+            throw ResponseStatusException(HttpStatus.CONFLICT, "error.onlyFailedRetry")
         }
         val now = java.time.Instant.now()
         job.status = JobStatus.queued
-        job.progress = "等待执行"
+        job.progress = "scrape.waiting"
         job.attempts = 0
         job.nextRunAt = now
         job.lastError = null
@@ -80,7 +80,7 @@ open class ScrapeJobQueryService(
         val file = job.libraryFile
         if (file != null && file.matchStatus != MatchStatus.matched) {
             file.matchStatus = MatchStatus.pending
-            file.message = "已重新入队"
+            file.message = "scrape.requeued"
             file.updatedAt = now
         }
         events.notifyJobAfterCommit(id)

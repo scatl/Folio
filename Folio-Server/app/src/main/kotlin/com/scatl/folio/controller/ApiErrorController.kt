@@ -1,6 +1,8 @@
 package com.scatl.folio.controller
 
 import com.scatl.folio.dto.ApiResponse
+import com.scatl.folio.i18n.I18nMessages
+import com.scatl.folio.i18n.RequestLocales
 import jakarta.servlet.RequestDispatcher
 import jakarta.servlet.http.HttpServletRequest
 import org.springframework.http.HttpStatus
@@ -14,8 +16,12 @@ class ApiErrorController : org.springframework.boot.webmvc.error.ErrorController
     fun error(request: HttpServletRequest): ResponseEntity<ApiResponse<Nothing>> {
         val code = request.getAttribute(RequestDispatcher.ERROR_STATUS_CODE) as? Int ?: 500
         val status = HttpStatus.resolve(code) ?: HttpStatus.INTERNAL_SERVER_ERROR
-        val msg = if (code == 404) "接口不存在" else "请求失败"
+        val locale = RequestLocales.resolve(request.getHeader("Accept-Language"))
+        val msg = if (code == 404) {
+            I18nMessages.translate(locale, "error.notFound")
+        } else {
+            I18nMessages.translate(locale, "error.requestFailed")
+        }
         return ResponseEntity.status(status).body(ApiResponse.fail(code, msg))
     }
 }
-

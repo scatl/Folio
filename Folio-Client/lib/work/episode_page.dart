@@ -1,6 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:folio/i18n/folio_i18n.dart';
 import 'package:folio/api/entity/models.dart';
 import 'package:folio/play/play_library.dart';
 import 'package:folio/router/router_path.dart';
@@ -31,6 +32,7 @@ class EpisodePage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(folioI18nProvider);
     final key = EpisodeKey(workId, seasonNumber, episodeNumber);
     final ui = ref.watch(episodeProvider(key));
     final detail = ui.detail;
@@ -86,10 +88,10 @@ class _Status extends StatelessWidget {
               child: loading
                   ? const FolioLoading()
                   : EmptyHint(
-                      title: '无法加载剧集',
-                      body: error ?? '请稍后重试',
+                      title: folioT(context, 'work.episodeLoadTitle'),
+                      body: error ?? folioT(context, 'common.tryLater'),
                       error: true,
-                      action: EmptyHintAction(label: '重试', onPressed: onRetry),
+                      action: EmptyHintAction(label: folioT(context, 'common.retry'), onPressed: onRetry),
                     ),
             ),
           ),
@@ -153,25 +155,25 @@ class _DetailBodyState extends State<_DetailBody> {
         final meta = [
           detail.seasonHeading,
           if (episode.airDate != null && episode.airDate!.isNotEmpty) episode.airDate!,
-          if (episode.runtimeMinutes != null) '${episode.runtimeMinutes} 分钟',
+          if (episode.runtimeMinutes != null) folioT(context, 'common.minutes', {'n': episode.runtimeMinutes}),
           if (episode.voteAverage != null && episode.voteAverage! > 0)
             '★ ${episode.voteAverage!.toStringAsFixed(1)}',
         ];
         final facts = <(String, String)>[
-          ('剧集', detail.workTitle),
-          ('季', detail.seasonHeading),
-          if (episode.airDate != null && episode.airDate!.isNotEmpty) ('播出', episode.airDate!),
-          if (episode.runtimeMinutes != null) ('片长', '${episode.runtimeMinutes} 分钟'),
+          (folioT(context, 'common.seriesKind'), detail.workTitle),
+          (folioT(context, 'common.season'), detail.seasonHeading),
+          if (episode.airDate != null && episode.airDate!.isNotEmpty) (folioT(context, 'work.aired'), episode.airDate!),
+          if (episode.runtimeMinutes != null) (folioT(context, 'common.runtime'), folioT(context, 'common.minutes', {'n': episode.runtimeMinutes})),
           if (episode.voteAverage != null)
             (
-              '评分',
+              folioT(context, 'common.rating'),
               episode.voteCount != null
                   ? '${episode.voteAverage!.toStringAsFixed(1)}（${episode.voteCount}）'
                   : episode.voteAverage!.toStringAsFixed(1),
             ),
-          if (episode.absoluteNumber != null) ('绝对集', '${episode.absoluteNumber}'),
+          if (episode.absoluteNumber != null) (folioT(context, 'work.absoluteEpisodeLabel'), '${episode.absoluteNumber}'),
           if (detail.productionCode != null && detail.productionCode!.trim().isNotEmpty)
-            ('制作编号', detail.productionCode!.trim()),
+            (folioT(context, 'work.productionCode'), detail.productionCode!.trim()),
         ];
         final cast = detail.cast;
         final crew = detail.crew;
@@ -238,7 +240,7 @@ class _DetailBodyState extends State<_DetailBody> {
                                     ),
                                   ),
                                   icon: const Icon(Icons.play_arrow_rounded),
-                                  label: const Text('播放'),
+                                  label: Text(folioT(context, 'common.play')),
                                 ),
                               ),
                             ],
@@ -253,20 +255,20 @@ class _DetailBodyState extends State<_DetailBody> {
                   sliver: SliverList(
                     delegate: SliverChildListDelegate([
                       _Block(
-                        title: '简介',
+                        title: folioT(context, 'work.overview'),
                         child: Text(
-                          (episode.overview?.trim().isNotEmpty ?? false) ? episode.overview!.trim() : '暂无简介',
+                          (episode.overview?.trim().isNotEmpty ?? false) ? episode.overview!.trim() : folioT(context, 'work.noOverview'),
                           style: _body(color: FolioColors.inkMuted),
                         ),
                       ),
                       if (facts.isNotEmpty)
                         _Block(
-                          title: '基本信息',
+                          title: folioT(context, 'work.facts'),
                           child: _Facts(facts: [for (final row in facts) WorkFact(row.$1, row.$2)]),
                         ),
                       if (detail.externalIds.isNotEmpty)
                         _Block(
-                          title: '外部 ID',
+                          title: folioT(context, 'work.externalIds'),
                           child: _Facts(
                             facts: [
                               for (final item in detail.externalIds)
@@ -276,17 +278,17 @@ class _DetailBodyState extends State<_DetailBody> {
                         ),
                       if (detail.videos.isNotEmpty)
                         _Block(
-                          title: '相关视频',
+                          title: folioT(context, 'player.relatedVideos'),
                           child: _VideoList(videos: detail.videos),
                         ),
                       if (arts.isNotEmpty)
                         _Block(
-                          title: '图片素材（${episode.artworks.length}）',
+                          title: folioT(context, 'work.artworks', {'n': episode.artworks.length}),
                           child: _ArtworkGroups(groups: arts),
                         ),
                       if (cast.isNotEmpty)
                         _Block(
-                          title: '演员 / 嘉宾',
+                          title: folioT(context, 'work.castGuests'),
                           child: _PeopleRail(
                             people: [
                               for (final person in cast)
@@ -302,7 +304,7 @@ class _DetailBodyState extends State<_DetailBody> {
                         ),
                       if (crew.isNotEmpty)
                         _Block(
-                          title: '制作人员',
+                          title: folioT(context, 'work.crew'),
                           child: _PeopleRail(
                             people: [
                               for (final person in crew)
@@ -370,11 +372,11 @@ class _BackBar extends StatelessWidget {
               }
             },
             icon: const Icon(Icons.arrow_back, color: FolioColors.ink),
-            tooltip: '返回',
+            tooltip: folioT(context, 'common.back'),
           ),
-          const Spacer(),
+          Spacer(),
           PopupMenuButton<String>(
-            tooltip: '更多',
+            tooltip: folioT(context, 'common.more'),
             padding: EdgeInsets.zero,
             color: FolioColors.bgPanel,
             onSelected: (value) {
@@ -393,14 +395,14 @@ class _BackBar extends StatelessWidget {
               );
             },
             itemBuilder: (context) => [
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'playlist',
-                child: Text('添加到播放列表', style: TextStyle(color: FolioColors.ink)),
+                child: Text(folioT(context, 'playlist.addTo'), style: TextStyle(color: FolioColors.ink)),
               ),
               if (files.isNotEmpty)
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'info',
-                  child: Text('视频信息', style: TextStyle(color: FolioColors.ink)),
+                  child: Text(folioT(context, 'player.videoInfo'), style: TextStyle(color: FolioColors.ink)),
                 ),
             ],
           ),
@@ -578,7 +580,7 @@ class _VideoList extends StatelessWidget {
                 if (video.url != null)
                   GestureDetector(
                     onTap: () => _openExternal(video.url!),
-                    child: Text('打开', style: _caption(color: FolioColors.teal, size: 13)),
+                    child: Text(folioT(context, 'work.open'), style: _caption(color: FolioColors.teal, size: 13)),
                   )
                 else if (video.key != null && video.key!.isNotEmpty)
                   Text(video.key!, style: _caption(size: 12)),

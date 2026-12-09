@@ -104,15 +104,15 @@ extension _PlayerSidePanel on _PlayerPageState {
   }
 
   String _sidePanelTitle(_SplitKind kind) => switch (kind) {
-        _SplitKind.menu => '设置',
-        _SplitKind.audio => '音轨',
-        _SplitKind.subtitle => '字幕',
-        _SplitKind.rate => '倍速',
-        _SplitKind.skip => '跳过片头片尾',
-        _SplitKind.decode => '解码',
-        _SplitKind.info => '媒体信息',
-        _SplitKind.catalog => '选集',
-        _SplitKind.playlist => '播放列表',
+        _SplitKind.menu => folioTranslate('common.settings'),
+        _SplitKind.audio => folioTranslate('player.audioTrack'),
+        _SplitKind.subtitle => folioTranslate('player.subtitles'),
+        _SplitKind.rate => folioTranslate('player.speed'),
+        _SplitKind.skip => folioTranslate('player.skipTitle'),
+        _SplitKind.decode => folioTranslate('player.decode'),
+        _SplitKind.info => folioTranslate('player.mediaInfo'),
+        _SplitKind.catalog => folioTranslate('player.episodes'),
+        _SplitKind.playlist => folioTranslate('player.playlist'),
       };
 
   Widget _buildSidePanel() {
@@ -132,7 +132,7 @@ extension _PlayerSidePanel on _PlayerPageState {
                 children: [
                   if (!root)
                     IconButton(
-                      tooltip: '返回',
+                      tooltip: folioTranslate('common.backNav'),
                       onPressed: _sidePanelBack,
                       icon: const Icon(Icons.arrow_back),
                     )
@@ -151,7 +151,7 @@ extension _PlayerSidePanel on _PlayerPageState {
                   if (kind == _SplitKind.catalog &&
                       _catalog?.isSeries == true) ...[
                     IconButton(
-                      tooltip: _catalogGridMode ? '列表' : '宫格',
+                      tooltip: _catalogGridMode ? folioTranslate('player.listMode') : folioTranslate('player.gridMode'),
                       onPressed: () =>
                           _update(() => _catalogGridMode = !_catalogGridMode),
                       icon: Icon(
@@ -162,7 +162,7 @@ extension _PlayerSidePanel on _PlayerPageState {
                     ),
                   ],
                   IconButton(
-                    tooltip: '关闭',
+                    tooltip: folioTranslate('skip.off'),
                     onPressed: _closeSidePanel,
                     icon: const Icon(Icons.close),
                   ),
@@ -235,19 +235,19 @@ extension _PlayerSidePanel on _PlayerPageState {
     final items = <(IconData, String, VoidCallback)>[
       (
         landscape ? Icons.stay_current_portrait : Icons.stay_current_landscape,
-        landscape ? '竖屏' : '横屏',
+        landscape ? folioTranslate('player.portrait') : folioTranslate('player.landscape'),
         () async {
           _closeSidePanel();
           await _toggleOrientation();
         },
       ),
-      (Icons.audiotrack, '音轨', _showAudioTracks),
-      (Icons.subtitles_outlined, '字幕', _showSubtitles),
-      (Icons.speed, '倍速\n${_rateLabel(_playbackRate)}', _showPlaybackRate),
-      (Icons.skip_next, '片头片尾\n${skipModeLabel(_skipMode)}', _showSkipSettings),
+      (Icons.audiotrack, folioTranslate('player.audioTrack'), _showAudioTracks),
+      (Icons.subtitles_outlined, folioTranslate('videoInfo.subtitles'), _showSubtitles),
+      (Icons.speed, '${folioTranslate('player.speed')}\n${_rateLabel(_playbackRate)}', _showPlaybackRate),
+      (Icons.skip_next, '${folioTranslate('player.skipTitle')}\n${skipModeLabel(_skipMode)}', _showSkipSettings),
       (
         _PlayerPageState._hardwareDecode ? Icons.memory : Icons.memory_outlined,
-        _PlayerPageState._hardwareDecode ? '硬解' : '软解',
+        _PlayerPageState._hardwareDecode ? folioTranslate('player.hwDecode') : folioTranslate('player.swDecode'),
         _showHardwareDecode,
       ),
       (Icons.info_outline, 'INFO', _showMediaInfo),

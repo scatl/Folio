@@ -57,11 +57,11 @@ open class FileMatchService(
         val file = files.findById(fileId).orElseThrow()
         val now = Instant.now()
         file.matchStatus = MatchStatus.pending
-        file.message = limit("人工匹配中")
+        file.message = limit("tasks.manualMatching")
         file.updatedAt = now
         scrapeJobs.findByLibraryFile_Id(fileId).ifPresent { job ->
             job.status = JobStatus.running
-            job.progress = "人工匹配中"
+            job.progress = "tasks.manualMatching"
             job.lastError = null
             job.updatedAt = now
             events.notifyJobAfterCommit(requireNotNull(job.id))
@@ -91,17 +91,17 @@ open class FileMatchService(
 
     private fun finishManualJob(fileId: Long) {
         val job = scrapeJobs.findByLibraryFile_Id(fileId).orElse(null) ?: return
-        if (job.progress != "人工匹配中") return
+        if (job.progress != "tasks.manualMatching" && job.progress != "人工匹配中") return
         val file = files.findById(fileId).orElse(null) ?: return
         when (file.matchStatus) {
             MatchStatus.matched -> {
                 job.status = JobStatus.succeeded
-                job.progress = "已完成"
+                job.progress = "scrape.completed"
                 job.lastError = null
             }
             MatchStatus.failed -> {
                 job.status = JobStatus.failed
-                job.progress = "失败"
+                job.progress = "scrape.failed"
             }
             else -> return
         }

@@ -18,6 +18,7 @@ import 'package:folio/http/api_client.dart';
 import 'package:folio/tasks/manual_match_page.dart';
 import 'package:folio/work/playlist_sheet.dart';
 import 'package:folio/work/video_info_sheet.dart';
+import 'package:folio/i18n/folio_i18n.dart';
 import 'package:folio/work/work_view_model.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -29,6 +30,7 @@ class WorkPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(folioI18nProvider);
     final ui = ref.watch(workProvider(id));
     ref.listen(workProvider(id), (previous, next) {
       final target = next.redirectWorkId;
@@ -176,16 +178,16 @@ class _Status extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const _BackBar(),
+          _BackBar(),
           Expanded(
             child: Center(
               child: loading
                   ? const FolioLoading()
                   : EmptyHint(
-                      title: '无法加载作品',
-                      body: error ?? '请稍后重试',
+                      title: folioT(context, 'work.loadFailed'),
+                      body: error ?? folioT(context, 'common.tryLater'),
                       error: true,
-                      action: EmptyHintAction(label: '重试', onPressed: onRetry),
+                      action: EmptyHintAction(label: folioT(context, 'common.retry'), onPressed: onRetry),
                     ),
             ),
           ),
@@ -340,12 +342,12 @@ class _DetailBodyState extends State<_DetailBody> {
                                       ? [
                                           if (progress.episodeLabel.isNotEmpty) progress.episodeLabel,
                                           if (progress.resumePositionMs != null && progress.resumePositionMs! > 0)
-                                            '已看至 ${formatPlaybackClock(progress.resumePositionMs!)}'
+                                            folioT(context, 'player.resumeAt', {'time': formatPlaybackClock(progress.resumePositionMs!)})
                                           else if (progress.episodeLabel.isNotEmpty)
-                                            '下一集',
+                                            folioT(context, 'player.nextEpisode'),
                                         ].join(' · ')
                                       : '';
-                                  final title = continuing ? '继续观看' : '播放';
+                                  final title = continuing ? folioT(context, 'work.continueWatching') : folioT(context, 'common.play');
                                   return FilledButton.icon(
                                     onPressed: () => playWorkDetail(
                                       context,
@@ -384,24 +386,24 @@ class _DetailBodyState extends State<_DetailBody> {
                     delegate: SliverChildListDelegate([
                       if (widget.parts.isNotEmpty || (work.collectionExternalId?.trim().isNotEmpty ?? false))
                         _Block(
-                          title: work.collectionName?.trim().isNotEmpty == true ? work.collectionName!.trim() : '系列',
+                          title: work.collectionName?.trim().isNotEmpty == true ? work.collectionName!.trim() : folioT(context, 'browse.collection'),
                           trailing: work.collectionExternalId?.trim().isNotEmpty == true
                               ? TextButton(
                                   onPressed: () => context.push(RouterPath.collection(work.collectionExternalId!.trim())),
-                                  child: const Text('查看系列'),
+                                  child: Text(folioT(context, 'work.viewCollection')),
                                 )
                               : null,
                           child: widget.parts.isEmpty
                               ? null
                               : _MateRail(parts: widget.parts, currentId: work.id),
                         ),
-                      if (work.seasons.isNotEmpty) _Block(title: '季（${work.seasons.length}）', child: _SeasonRail(workId: work.id, seasons: work.seasons)),
-                      if (work.overview != null) _Block(title: '简介', child: Text(work.overview!, style: _body())),
+                      if (work.seasons.isNotEmpty) _Block(title: folioT(context, 'work.seasonsHeading', {'n': work.seasons.length}), child: _SeasonRail(workId: work.id, seasons: work.seasons)),
+                      if (work.overview != null) _Block(title: folioT(context, 'work.overview'), child: Text(work.overview!, style: _body())),
                       if (work.cast.isNotEmpty)
                         _Block(
-                          title: '演员',
+                          title: folioT(context, 'common.cast'),
                           child: _PeopleRail(
-                            title: '演员',
+                            title: folioT(context, 'common.cast'),
                             people: [
                               for (final person in work.cast)
                                 _Face(
@@ -414,7 +416,7 @@ class _DetailBodyState extends State<_DetailBody> {
                             ],
                           ),
                         ),
-                      if (work.facts.isNotEmpty) _Block(title: '基本信息', child: _FactRows(facts: work.facts)),
+                      if (work.facts.isNotEmpty) _Block(title: folioT(context, 'work.facts'), child: _FactRows(facts: work.facts)),
                       if (sortedContentRatings(work.contentRatings).isNotEmpty)
                         Padding(
                           padding: const EdgeInsets.only(top: 22),
@@ -422,7 +424,7 @@ class _DetailBodyState extends State<_DetailBody> {
                         ),
                       if (work.sortedRatings.isNotEmpty)
                         _Block(
-                          title: '评分',
+                          title: folioT(context, 'work.ratings'),
                           child: _FactRows(
                             facts: [
                               for (final rating in work.sortedRatings)
@@ -437,7 +439,7 @@ class _DetailBodyState extends State<_DetailBody> {
                         ),
                       if (work.countries.isNotEmpty)
                         _Block(
-                          title: '国家 / 地区',
+                          title: folioT(context, 'work.countries'),
                           child: _ChipRail(
                             items: [
                               for (final item in work.countries)
@@ -453,7 +455,7 @@ class _DetailBodyState extends State<_DetailBody> {
                         ),
                       if (work.spokenLanguages.isNotEmpty)
                         _Block(
-                          title: '对白语言',
+                          title: folioT(context, 'work.spoken'),
                           child: _ChipRail(
                             items: [
                               for (final item in work.spokenLanguages) (label: item.label, subtitle: item.code.trim()),
@@ -461,20 +463,20 @@ class _DetailBodyState extends State<_DetailBody> {
                           ),
                         ),
                       if (work.companies.isNotEmpty)
-                        _Block(title: '公司', child: _CompanyRail(companies: work.companies)),
-                      if (work.videos.isNotEmpty) _Block(title: '相关视频', child: _VideoRail(videos: work.videos)),
-                      if (work.keywords.isNotEmpty) _Block(title: '关键词', child: _KeywordWrap(keywords: work.keywords)),
+                        _Block(title: folioT(context, 'work.companies'), child: _CompanyRail(companies: work.companies)),
+                      if (work.videos.isNotEmpty) _Block(title: folioT(context, 'player.relatedVideos'), child: _VideoRail(videos: work.videos)),
+                      if (work.keywords.isNotEmpty) _Block(title: folioT(context, 'work.keywords'), child: _KeywordWrap(keywords: work.keywords)),
                       if (work.externalIds.isNotEmpty)
                         _Block(
-                          title: '外部 ID',
+                          title: folioT(context, 'work.externalIds'),
                           child: _ExternalIdGrid(items: work.externalIds, kind: work.kind),
                         ),
-                      if (work.artworksByKind.isNotEmpty) _Block(title: '图片素材（${work.artworks.length}）', child: _ArtworkGroups(groups: work.artworksByKind)),
+                      if (work.artworksByKind.isNotEmpty) _Block(title: folioT(context, 'work.artworks', {'n': work.artworks.length}), child: _ArtworkGroups(groups: work.artworksByKind)),
                       if (work.crew.isNotEmpty)
                         _Block(
-                          title: '制作人员',
+                          title: folioT(context, 'work.crew'),
                           child: _PeopleRail(
-                            title: '制作人员',
+                            title: folioT(context, 'work.crew'),
                             people: [
                               for (final person in work.crew)
                                 _Face(
@@ -489,9 +491,9 @@ class _DetailBodyState extends State<_DetailBody> {
                         ),
                       if (work.people.isNotEmpty)
                         _Block(
-                          title: '关联人物',
+                          title: folioT(context, 'work.relatedPeople'),
                           child: _PeopleRail(
-                            title: '关联人物',
+                            title: folioT(context, 'work.relatedPeople'),
                             people: [
                               for (final person in work.people)
                                 _Face(
@@ -565,14 +567,14 @@ class _BackBar extends ConsumerWidget {
               }
             },
             icon: const Icon(Icons.arrow_back, color: FolioColors.ink),
-            tooltip: '返回',
+            tooltip: folioT(context, 'common.back'),
           ),
-          const Spacer(),
+          Spacer(),
           if (playable && ui != null) ...[
             IconButton(
               tooltip: watched
-                  ? (series ? '整部标为未看' : '标为未看')
-                  : (series ? '整部标为已看' : '标为已看'),
+                  ? (series ? folioT(context, 'work.markSeriesUnwatched') : folioT(context, 'wall.markUnwatched'))
+                  : (series ? folioT(context, 'work.markSeriesWatched') : folioT(context, 'wall.markWatched')),
               onPressed: () => ref.read(workProvider(current.id).notifier).setWatched(!watched),
               icon: Icon(
                 watched ? Icons.check_circle_rounded : Icons.check_circle_outline_rounded,
@@ -580,7 +582,7 @@ class _BackBar extends ConsumerWidget {
               ),
             ),
             IconButton(
-              tooltip: ui.savingWant ? '保存中…' : (ui.wanted ? '已想看' : '想看'),
+              tooltip: ui.savingWant ? folioT(context, 'common.saving') : (ui.wanted ? folioT(context, 'wall.wanted') : folioT(context, 'wall.wantToWatch')),
               onPressed: ui.savingWant
                   ? null
                   : () => ref.read(workProvider(current.id).notifier).setWanted(!ui.wanted),
@@ -593,10 +595,10 @@ class _BackBar extends ConsumerWidget {
           if (current != null)
             _MoreMenu(
               entries: [
-                (_MoreAction.playlist, '添加到播放列表'),
-                if (showRematch) (_MoreAction.rematch, '重新匹配'),
-                if (showRefreshMetadata) (_MoreAction.refreshMetadata, refreshing ? '刷新中…' : '刷新元数据'),
-                if (showVideo) (_MoreAction.videoInfo, '视频信息'),
+                (_MoreAction.playlist, folioT(context, 'playlist.addTo')),
+                if (showRematch) (_MoreAction.rematch, folioT(context, 'work.rematch')),
+                if (showRefreshMetadata) (_MoreAction.refreshMetadata, refreshing ? folioT(context, 'work.refreshing') : folioT(context, 'work.refreshMetadata')),
+                if (showVideo) (_MoreAction.videoInfo, folioT(context, 'player.videoInfo')),
               ],
               onSelected: (action) {
                 if (action == _MoreAction.playlist) {
@@ -632,7 +634,7 @@ class _MoreMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return PopupMenuButton<_MoreAction>(
-      tooltip: '更多',
+      tooltip: folioT(context, 'common.more'),
       padding: EdgeInsets.zero,
       color: FolioColors.bgPanel,
       icon: const Icon(Icons.more_vert, color: FolioColors.ink),
@@ -688,15 +690,15 @@ class _MetaLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final status = work.status?.trim();
     final seasonEpisode = [
-      if (work.numberOfSeasons != null) '${work.numberOfSeasons}季',
-      if (work.numberOfEpisodes != null) '${work.numberOfEpisodes}集',
+      if (work.numberOfSeasons != null) folioT(context, 'work.seasonCountShort', {'n': work.numberOfSeasons}),
+      if (work.numberOfEpisodes != null) folioT(context, 'work.episodeCountShort', {'n': work.numberOfEpisodes}),
     ].join();
     final parts = <({String text, Color? color})>[
       if (work.year != null) (text: '${work.year}', color: null),
       if (status != null && status.isNotEmpty) (text: status, color: FolioColors.teal),
       if (seasonEpisode.isNotEmpty) (text: seasonEpisode, color: null),
       for (final genre in work.genres) (text: genre, color: null),
-      if (work.runtimeMinutes != null) (text: '${work.runtimeMinutes} 分钟', color: null),
+      if (work.runtimeMinutes != null) (text: folioT(context, 'common.minutes', {'n': work.runtimeMinutes}), color: null),
     ];
     if (parts.isEmpty) return const SizedBox.shrink();
     return Text.rich(
@@ -775,9 +777,9 @@ class _SeasonRail extends StatelessWidget {
                       child: PosterImage(url: season.posterUrl, fallback: 'S${season.seasonNumber}'),
                     ),
                   ),
-                  const SizedBox(height: 6),
+                  SizedBox(height: 6),
                   Text(season.heading, maxLines: 1, overflow: TextOverflow.ellipsis, style: _caption(color: FolioColors.ink, size: 13)),
-                  Text('${season.localEpisodeCount} 集本地', style: _caption(size: 11)),
+                  Text(folioT(context, 'work.localEpisodes', {'n': season.localEpisodeCount}), style: _caption(size: 11)),
                 ],
               ),
             ),
@@ -860,8 +862,8 @@ class _CollectionPoster extends StatelessWidget {
                         spacing: 4,
                         runSpacing: 4,
                         children: [
-                          if (current) const _PosterTag('当前', accent: true),
-                          if (part.hasLocalMedia) const _PosterTag('本地'),
+                          if (current) _PosterTag(folioT(context, 'work.current'), accent: true),
+                          if (part.hasLocalMedia) _PosterTag(folioT(context, 'work.local')),
                         ],
                       ),
                     ),
@@ -945,8 +947,8 @@ class _PeopleRail extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
           children: [
             Text(title, style: folioDisplay(size: 20, color: FolioColors.ink)),
-            const SizedBox(height: 4),
-            Text('共 ${people.length} 人', style: _caption(size: 13, color: FolioColors.inkFaint)),
+            SizedBox(height: 4),
+            Text(folioT(context, 'work.peopleCount', {'n': people.length}), style: _caption(size: 13, color: FolioColors.inkFaint)),
             const SizedBox(height: 14),
             GridView.builder(
               shrinkWrap: true,
@@ -1005,10 +1007,10 @@ class _PeopleRail extends StatelessWidget {
                         color: const Color(0x14D4A574),
                         border: Border.all(color: FolioColors.lineStrong),
                       ),
-                      child: Text('全部', style: _caption(size: 13, color: FolioColors.copper).copyWith(fontWeight: FontWeight.w700)),
+                      child: Text(folioT(context, 'common.all'), style: _caption(size: 13, color: FolioColors.copper).copyWith(fontWeight: FontWeight.w700)),
                     ),
-                    const SizedBox(height: 6),
-                    Text('共 ${people.length} 人', maxLines: 1, overflow: TextOverflow.ellipsis, style: _caption(size: 11)),
+                    SizedBox(height: 6),
+                    Text(folioT(context, 'work.peopleCount', {'n': people.length}), maxLines: 1, overflow: TextOverflow.ellipsis, style: _caption(size: 11)),
                   ],
                 ),
               ),
@@ -1136,9 +1138,9 @@ class _ContentRatingRail extends StatelessWidget {
         return ListView(
           padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
           children: [
-            Text('分级', style: folioDisplay(size: 20, color: FolioColors.ink)),
-            const SizedBox(height: 4),
-            Text('共 ${items.length} 个', style: _caption(size: 13, color: FolioColors.inkFaint)),
+            Text(folioT(context, 'work.contentRating'), style: folioDisplay(size: 20, color: FolioColors.ink)),
+            SizedBox(height: 4),
+            Text(folioT(context, 'work.ratingCount', {'n': items.length}), style: _caption(size: 13, color: FolioColors.inkFaint)),
             const SizedBox(height: 14),
             GridView.builder(
               shrinkWrap: true,
@@ -1165,7 +1167,7 @@ class _ContentRatingRail extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('分级（${items.length}）', style: folioDisplay(size: 18, color: FolioColors.copper)),
+        Text(folioT(context, 'work.ratingsHeading', {'n': items.length}), style: folioDisplay(size: 18, color: FolioColors.copper)),
         const SizedBox(height: 12),
         SizedBox(
           height: 72,
@@ -1192,9 +1194,9 @@ class _ContentRatingRail extends StatelessWidget {
                           mainAxisAlignment: MainAxisAlignment.center,
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('全部', style: _caption(size: 15, color: FolioColors.copper).copyWith(fontWeight: FontWeight.w700)),
-                            const SizedBox(height: 4),
-                            Text('共 ${items.length} 个', style: _caption(size: 12, color: FolioColors.inkFaint)),
+                            Text(folioT(context, 'common.all'), style: _caption(size: 15, color: FolioColors.copper).copyWith(fontWeight: FontWeight.w700)),
+                            SizedBox(height: 4),
+                            Text(folioT(context, 'work.ratingCount', {'n': items.length}), style: _caption(size: 12, color: FolioColors.inkFaint)),
                           ],
                         ),
                       ),
@@ -1440,7 +1442,7 @@ class _KeywordWrap extends StatelessWidget {
         if (overflow)
           GestureDetector(
             onTap: () => _showKeywordsSheet(context, keywords),
-            child: const _Chip('更多', accent: true),
+            child: _Chip(folioT(context, 'common.more'), accent: true),
           ),
       ],
     );
@@ -1459,7 +1461,7 @@ void _showKeywordsSheet(BuildContext context, List<WorkKeyword> keywords) {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('关键词（${keywords.length}）', style: folioDisplay(size: 20, color: FolioColors.copper)),
+              Text(folioT(context, 'work.keywordsHeading', {'n': keywords.length}), style: folioDisplay(size: 20, color: FolioColors.copper)),
               const SizedBox(height: 14),
               ConstrainedBox(
                 constraints: BoxConstraints(maxHeight: maxH),

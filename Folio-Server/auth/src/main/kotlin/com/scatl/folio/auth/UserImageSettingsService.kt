@@ -27,25 +27,25 @@ open class UserImageSettingsService(
         val row = settings.findById(userId).orElseGet {
             AppUserSettings().apply { this.userId = userId }
         }
-        row.tmdbPosterSize = size(body.poster, "海报尺寸")
-        row.tmdbBackdropSize = size(body.backdrop, "背景尺寸")
-        row.tmdbStillSize = size(body.still, "剧照尺寸")
-        row.tmdbProfileSize = size(body.profile, "头像尺寸")
-        row.tmdbLogoSize = size(body.logo, "Logo 尺寸")
+        row.tmdbPosterSize = size(body.poster, "settings.posterSize")
+        row.tmdbBackdropSize = size(body.backdrop, "settings.backdropSize")
+        row.tmdbStillSize = size(body.still, "settings.stillSize")
+        row.tmdbProfileSize = size(body.profile, "settings.profileSize")
+        row.tmdbLogoSize = size(body.logo, "settings.logoSize")
         row.updatedAt = Instant.now()
         return settings.save(row).toView()
     }
 
     private fun requireUserId(username: String): Long {
         val user = users.findByUsername(username)
-            ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED, "请先登录")
-        return user.id ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED, "请先登录")
+            ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED, "error.unauthorized")
+        return user.id ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED, "error.unauthorized")
     }
 
     private fun size(raw: String, label: String): String {
         val value = raw.trim()
         if (!IMAGE_SIZE.matches(value)) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "$label 格式无效，应为 original / w数字 / h数字")
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, label)
         }
         return value
     }

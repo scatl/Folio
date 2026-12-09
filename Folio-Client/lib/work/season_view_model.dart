@@ -46,7 +46,7 @@ class SeasonViewModel extends Notifier<SeasonUiState> {
 
   Future<void> load() async {
     if (key.workId <= 0) {
-      state = const SeasonUiState(loading: false, error: '作品不存在');
+      state = const SeasonUiState(loading: false, error: 'work.seasonMissing');
       return;
     }
     state = state.copyWith(loading: state.detail == null, clearError: true);

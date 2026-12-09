@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:folio/i18n/folio_i18n.dart';
 import 'package:folio/session/session_view_model.dart';
 import 'package:folio/theme/folio_theme.dart';
 import 'package:folio/widget/folio_widgets.dart';
@@ -10,16 +11,18 @@ class SettingsHubPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(folioI18nProvider);
     final admin = ref.watch(sessionProvider.select((session) => session.isAdmin));
     final entries = <_SettingsEntry>[
-      const _SettingsEntry('account', '账号与安全', '用户、设备、登录记录', Icons.shield_outlined),
-      const _SettingsEntry('images', '图片源', '来源与尺寸', Icons.image_outlined),
-      if (admin) ...const [
-        _SettingsEntry('source', '元数据源', 'TMDB、OMDb、TVDB', Icons.cloud_outlined),
-        _SettingsEntry('playback', '播放', '片头片尾如何记进度', Icons.play_circle_outline),
-        _SettingsEntry('match', '匹配与扫描', '阈值、定时扫描、目录监听', Icons.manage_search),
-        _SettingsEntry('worker', '刮削任务', '并发、间隔、重试', Icons.bolt_outlined),
-        _SettingsEntry('advanced', '高级', '接口地址、超时', Icons.tune),
+      _SettingsEntry('appearance', folioT(context, 'settings.appearance'), folioT(context, 'settings.hubAppearanceSub'), Icons.palette_outlined),
+      _SettingsEntry('account', folioT(context, 'account.security'), folioT(context, 'settings.hubAccountSub'), Icons.shield_outlined),
+      _SettingsEntry('images', folioT(context, 'settings.images'), folioT(context, 'settings.hubImagesSub'), Icons.image_outlined),
+      if (admin) ...[
+        _SettingsEntry('source', folioT(context, 'settings.source'), folioT(context, 'settings.hubSourceSub'), Icons.cloud_outlined),
+        _SettingsEntry('playback', folioT(context, 'settings.playback'), folioT(context, 'settings.hubPlaybackSub'), Icons.play_circle_outline),
+        _SettingsEntry('match', folioT(context, 'settings.match'), folioT(context, 'settings.hubMatchSub'), Icons.manage_search),
+        _SettingsEntry('worker', folioT(context, 'settings.worker'), folioT(context, 'settings.hubWorkerSub'), Icons.bolt_outlined),
+        _SettingsEntry('advanced', folioT(context, 'settings.advanced'), folioT(context, 'settings.hubAdvancedSub'), Icons.tune),
       ],
     ];
     return FolioBackdrop(
@@ -34,7 +37,7 @@ class SettingsHubPage extends ConsumerWidget {
                 child: Row(
                   children: [
                     IconButton(onPressed: () => context.pop(), icon: const Icon(Icons.arrow_back)),
-                    Expanded(child: Text('设置', style: folioDisplay(size: 22, weight: FontWeight.w400))),
+                    Expanded(child: Text(folioT(context, 'settings.title'), style: folioDisplay(size: 22, weight: FontWeight.w400))),
                   ],
                 ),
               ),

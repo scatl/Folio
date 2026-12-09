@@ -1,8 +1,15 @@
 import 'package:folio/logs/log_record.dart';
+import 'package:folio/i18n/folio_i18n.dart';
 
 export 'package:folio/logs/log_record.dart' show LogLevel;
 
-const logLevelLabels = ['全部', '调试', '信息', '警告', '错误'];
+List<String> get logLevelLabels => [
+  folioTranslate('logs.level.all'),
+  folioTranslate('logs.level.debug'),
+  folioTranslate('logs.level.info'),
+  folioTranslate('logs.level.warn'),
+  folioTranslate('logs.level.error'),
+];
 
 class FilteredLog {
   const FilteredLog({required this.text, required this.count});

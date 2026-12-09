@@ -20,6 +20,8 @@ export interface AuthUser {
   disabled: boolean
   libraries?: LibraryPermission[]
   scrapeLanguage?: string | null
+  /** Null/undefined = follow system/browser. */
+  uiLocale?: string | null
 }
 
 export interface AuthDevice {

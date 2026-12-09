@@ -9,18 +9,18 @@ object ServerUrls {
     fun normalizeRemote(raw: String?): String? {
         val url = raw?.trim()?.trimEnd('/')?.takeIf { it.isNotEmpty() } ?: return null
         if (url.length > 512) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "外网地址过长")
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.remoteUrlTooLong")
         }
         if (!url.startsWith("https://") && !url.startsWith("http://")) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "外网地址必须以 http:// 或 https:// 开头")
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.remoteUrlMustBeHttp")
         }
         val uri = try {
             URI(url)
         } catch (_: URISyntaxException) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "外网地址无效")
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.remoteUrlInvalid")
         }
         if (uri.host.isNullOrBlank()) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "外网地址无效")
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.remoteUrlInvalid")
         }
         return url
     }

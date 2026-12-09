@@ -42,9 +42,9 @@ data class AppSettingsView(
 )
 
 data class SetupRequest(
-    @field:NotBlank(message = "不能为空")
+    @field:NotBlank(message = "error.empty")
     val tmdbApiKey: String,
-    @field:NotBlank(message = "不能为空")
+    @field:NotBlank(message = "error.empty")
     val tmdbLanguage: String,
     val omdbApiKey: String? = null,
     val tvdbApiKey: String? = null,
@@ -54,45 +54,45 @@ data class SetupRequest(
 data class AppSettingsUpdateRequest(
     val tmdbApiKey: String? = null,
     val tmdbLanguage: String? = null,
-    @field:NotBlank(message = "不能为空")
+    @field:NotBlank(message = "error.empty")
     val tmdbBaseUrl: String,
-    @field:Positive(message = "必须大于 0")
+    @field:Positive(message = "error.mustBePositive")
     val tmdbRequestsPerSecond: Double,
     val omdbApiKey: String? = null,
-    @field:NotBlank(message = "不能为空")
+    @field:NotBlank(message = "error.empty")
     val omdbBaseUrl: String,
-    @field:Positive(message = "必须大于 0")
+    @field:Positive(message = "error.mustBePositive")
     val omdbRequestsPerSecond: Double,
     val tvdbEnabled: Boolean = true,
     val tvdbApiKey: String? = null,
     val tvdbPin: String? = null,
-    @field:NotBlank(message = "不能为空")
+    @field:NotBlank(message = "error.empty")
     val tvdbBaseUrl: String,
-    @field:Positive(message = "必须大于 0")
+    @field:Positive(message = "error.mustBePositive")
     val tvdbRequestsPerSecond: Double,
-    @field:Min(1, message = "至少 1 秒")
-    @field:Max(120, message = "最多 120 秒")
+    @field:Min(1, message = "error.minOneSecond")
+    @field:Max(120, message = "error.max120Seconds")
     val httpTimeoutSeconds: Long,
-    @field:DecimalMin("0.1", message = "不能低于 0.1")
-    @field:DecimalMax("1.0", message = "不能高于 1")
+    @field:DecimalMin("0.1", message = "error.minThreshold")
+    @field:DecimalMax("1.0", message = "error.maxThreshold")
     val matchAutoThreshold: Double,
-    @field:Min(200, message = "至少 200 毫秒")
-    @field:Max(60_000, message = "最多 60 秒")
+    @field:Min(200, message = "error.minWorkerDelay")
+    @field:Max(60_000, message = "error.maxWorkerDelay")
     val workerDelayMs: Long,
-    @field:Min(1, message = "至少 1 次")
-    @field:Max(10, message = "最多 10 次")
+    @field:Min(1, message = "error.minAttempts")
+    @field:Max(10, message = "error.maxAttempts")
     val workerMaxAttempts: Int,
-    @field:Min(1, message = "至少 1")
-    @field:Max(64, message = "最多 64")
+    @field:Min(1, message = "error.minOne")
+    @field:Max(64, message = "error.max64")
     val workerConcurrency: Int,
-    @field:Min(1, message = "至少 1 分钟")
-    @field:Max(1440, message = "最多 1440 分钟")
+    @field:Min(1, message = "error.minOneMinute")
+    @field:Max(1440, message = "error.max1440Minutes")
     val scanIntervalMinutes: Int,
     val watchEnabled: Boolean,
-    @field:Min(0, message = "不能小于 0 秒")
-    @field:Max(3600, message = "最多 3600 秒")
+    @field:Min(0, message = "error.minZeroSeconds")
+    @field:Max(3600, message = "error.max3600Seconds")
     val playbackIgnoreBelowSeconds: Int,
-    @field:Min(0, message = "不能小于 0 秒")
-    @field:Max(3600, message = "最多 3600 秒")
+    @field:Min(0, message = "error.minZeroSeconds")
+    @field:Max(3600, message = "error.max3600Seconds")
     val playbackCompleteRemainingSeconds: Int,
 )

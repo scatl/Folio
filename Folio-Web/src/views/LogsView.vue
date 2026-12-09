@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from '../i18n'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { getServerLog, listServerLogs } from '../api/client'
@@ -58,7 +59,7 @@ async function loadContent(name: string, keep: boolean) {
     await scrollEnd()
   } catch (e) {
     content.value = keep ? content.value : null
-    contentError.value = e instanceof Error ? e.message : '读取失败'
+    contentError.value = e instanceof Error ? e.message : t('logs.readError')
   } finally {
     contentLoading.value = false
   }
@@ -81,7 +82,7 @@ async function loadList(keepSelection: boolean) {
     const next = listed.files.find((file) => file.name === current)?.name ?? listed.files[0].name
     await loadContent(next, keepSelection && next === current)
   } catch (e) {
-    listError.value = e instanceof Error ? e.message : '加载失败'
+    listError.value = e instanceof Error ? e.message : t('error.loadFailed')
   } finally {
     listLoading.value = false
   }
@@ -131,18 +132,18 @@ onUnmounted(() => {
           <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
             <path d="M15 6l-6 6 6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
           </svg>
-          返回
+          {{ t('common.back') }}
         </button>
-        <h1>日志</h1>
+        <h1>{{ t('logs.title') }}</h1>
       </div>
       <div class="mast-actions">
         <button type="button" class="ghost" :disabled="listLoading" @click="refresh">
-          刷新
+          {{ t('common.refresh') }}
         </button>
       </div>
     </header>
 
-    <div class="tabs" role="tablist" aria-label="日志级别">
+    <div class="tabs" role="tablist" :aria-label="t('logs.levelAria')">
       <button
         v-for="item in logLevels"
         :key="item.id"
@@ -156,7 +157,7 @@ onUnmounted(() => {
       </button>
     </div>
 
-    <div v-if="files.length" class="files" role="tablist" aria-label="日志文件">
+    <div v-if="files.length" class="files" role="tablist" :aria-label="t('logs.filesAria')">
         <button
           v-for="file in files"
           :key="file.name"
@@ -170,20 +171,20 @@ onUnmounted(() => {
         </button>
       </div>
       <div ref="viewer" class="viewer">
-        <LoadingState v-if="listLoading || (contentLoading && !content)" label="正在读取日志" />
+        <LoadingState v-if="listLoading || (contentLoading && !content)" :label="t('logs.reading')" />
         <EmptyState
           v-else-if="listError || contentError"
           error
-          title="日志读取失败"
+          :title="t('logs.readFailed')"
           :body="listError || contentError || ''"
         />
         <EmptyState
           v-else-if="!available"
-          title="没有服务器日志"
-          :body="listMessage || '日志目录不可用'"
+          :title="t('logs.noServer')"
+          :body="listMessage || t('logs.dirUnavailable')"
         />
-        <EmptyState v-else-if="!files.length" title="还没有日志文件" body="服务端开始写文件后，当天和最近几天的日志会出现在这里。" />
-        <p v-else-if="content && !content.text" class="empty-file">这个文件是空的</p>
+        <EmptyState v-else-if="!files.length" :title="t('logs.noFilesTitle')" :body="t('logs.noFilesBody')" />
+        <p v-else-if="content && !content.text" class="empty-file">{{ t('logs.emptyFile') }}</p>
         <div v-else-if="rows.length" class="records">
           <template v-for="row in rows" :key="row.key">
             <p v-if="row.day" class="day">{{ row.day }}</p>
@@ -197,16 +198,16 @@ onUnmounted(() => {
             </button>
           </template>
         </div>
-        <EmptyState v-else title="没有这个级别的日志" body="换一个级别，或查看全部。" />
+        <EmptyState v-else :title="t('logs.noLevelTitle')" :body="t('logs.noLevelBody')" />
       </div>
 
     <div v-if="detail" class="overlay" @click.self="closeDetail">
-      <section class="dialog" role="dialog" aria-modal="true" aria-label="日志详情">
+      <section class="dialog" role="dialog" aria-modal="true" :aria-label="t('logs.detailAria')">
         <header class="dialog-head">
           <span class="pill" :data-level="detail.level">{{ levelName(detail.level) }}</span>
           <span v-if="detail.source" class="tag">{{ detail.source }}</span>
           <time>{{ [detail.date, detail.time].filter(Boolean).join(' ') }}</time>
-          <button type="button" class="dialog-close" @click="closeDetail">关闭</button>
+          <button type="button" class="dialog-close" @click="closeDetail">{{ t('common.close') }}</button>
         </header>
         <p v-if="detail.detail" class="dialog-meta">{{ detail.detail }}</p>
         <p v-if="detail.message" class="dialog-message">{{ detail.message }}</p>

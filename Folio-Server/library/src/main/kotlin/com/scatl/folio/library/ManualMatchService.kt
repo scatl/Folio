@@ -50,25 +50,25 @@ open class ManualMatchService(
 
     @Transactional(readOnly = true)
     open fun fileForMatch(id: Long): LibraryFile {
-        val file = files.findById(id).orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "文件不存在") }
+        val file = files.findById(id).orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "error.fileNotFound") }
         if (
             file.matchStatus != MatchStatus.needs_review &&
             file.matchStatus != MatchStatus.failed &&
             file.matchStatus != MatchStatus.matched
         ) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "当前状态不可人工匹配")
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.manualMatchNotAllowed")
         }
         return file
     }
 
     fun searchCandidates(fileId: Long, query: String?, kind: String?, year: Int? = null): List<RankedCandidate> {
         if (!tmdb.configured()) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "TMDB API Key 未配置")
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.tmdbKeyMissing")
         }
         val file = fileForMatch(fileId)
         val q = query?.trim()?.takeIf { it.isNotEmpty() } ?: file.parsedTitle?.trim().orEmpty()
         if (q.isEmpty()) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "请提供搜索关键词")
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.searchQueryRequired")
         }
         val resolvedKind = when (kind?.trim()?.lowercase()) {
             "movie" -> "movie"
@@ -97,19 +97,19 @@ open class ManualMatchService(
         scope: String? = null,
     ) {
         if (!tmdb.configured()) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "TMDB API Key 未配置")
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.tmdbKeyMissing")
         }
         val file = fileForMatch(fileId)
         val previousWorkId = files.findWorkIdById(fileId)
         val resolvedKind = when (kind.trim().lowercase()) {
             "movie" -> "movie"
             "series", "tv" -> "series"
-            else -> throw ResponseStatusException(HttpStatus.BAD_REQUEST, "kind 无效，可选 movie / series")
+            else -> throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.kindInvalid")
         }
         val wholeWork = when (scope?.trim()?.lowercase()) {
             null, "", "file" -> false
             "work" -> true
-            else -> throw ResponseStatusException(HttpStatus.BAD_REQUEST, "scope 无效，可选 file / work")
+            else -> throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.scopeInvalid")
         }
         if (wholeWork && resolvedKind == "series") {
             confirmWholeSeries(fileId, tmdbId, year ?: file.parsedYear, file.parsedTitle)
@@ -145,7 +145,7 @@ open class ManualMatchService(
     /** 整部剧改挂：每个视频用自己文件名里的季、集，不把所有文件挂到同一集。 */
     private fun confirmWholeSeries(anchorId: Long, tmdbId: Long, parsedYear: Int?, parsedTitle: String?) {
         val previousWorkId = files.findWorkIdById(anchorId)
-            ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "这个文件还没有挂到作品，无法整部改挂")
+            ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.fileNotLinked")
         val targets = files.findByWork_IdOrderByIdAsc(previousWorkId).map { file ->
             SeriesFileTarget(
                 id = requireNotNull(file.id),
@@ -154,7 +154,7 @@ open class ManualMatchService(
             )
         }
         if (targets.isEmpty()) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "这部剧没有可改挂的视频")
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.seriesNoRematchFiles")
         }
         for (target in targets) {
             libraryAccess.requireFileWritable(target.id)
@@ -162,10 +162,10 @@ open class ManualMatchService(
         val ready = targets.filter { it.season != null && it.episode != null }
         val skipped = targets.filter { it.season == null || it.episode == null }
         if (ready.isEmpty()) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "这些文件名里都没有季或集，无法整部改挂")
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.filenamesMissingSeasonEpisode")
         }
         for (target in skipped) {
-            matchState.markReview(target.id, 0.0, "整部改挂时跳过：文件名里没有季或集")
+            matchState.markReview(target.id, 0.0, "scrape.skipNoEpisode")
         }
         for (target in ready) {
             matchState.beginManualMatch(target.id)
@@ -218,7 +218,7 @@ open class ManualMatchService(
                 }
             }
             supplementRatings(saved.workId)
-            matchState.markMatched(fileId, saved.workId, saved.episodeId, 1.0, "人工匹配")
+            matchState.markMatched(fileId, saved.workId, saved.episodeId, 1.0, "tasks.manualMatch")
             fingerprints.remember(fileId, saved.workId, saved.episodeId)
             if (resolvedKind != "movie") {
                 aliases.remember(parsedTitle, parsedYear, saved.workId, tmdbId)
@@ -229,7 +229,7 @@ open class ManualMatchService(
             log.info("人工匹配完成 fileId={} workId={} episodeId={}", fileId, saved.workId, saved.episodeId)
         } catch (ex: Exception) {
             log.warn("人工匹配失败 fileId={} reason={}", fileId, ex.message)
-            matchState.markFailed(fileId, ex.message ?: "人工匹配失败")
+            matchState.markFailed(fileId, ex.message?.takeIf { com.scatl.folio.i18n.I18nMessages.isKey(it) } ?: "scrape.manualMatchFailed")
         }
     }
 
@@ -245,7 +245,7 @@ open class ManualMatchService(
     ) {
         val refreshed = seriesIngest.refreshSeason(tmdbId, season)
         val saved = catalog.findSavedEpisode(ExternalProvider.tmdb, tmdbId.toString(), season, episode)
-            ?: throw IllegalStateException("没有找到第 $season 季第 $episode 集")
+            ?: throw IllegalStateException("scrape.episodeMissing")
         val work = refreshed.work
         if (work != null && tvdb.configured()) {
             try {
@@ -302,7 +302,7 @@ open class ManualMatchService(
                     val episode = target.episode ?: continue
                     val saved = catalog.findSavedEpisode(ExternalProvider.tmdb, tmdbId.toString(), season, episode)
                     if (saved == null) {
-                        matchState.markFailed(target.id, "没有找到第 $season 季第 $episode 集")
+                        matchState.markFailed(target.id, "scrape.episodeMissing")
                         continue
                     }
                     linkFile(target.id, saved.workId, saved.episodeId)
@@ -311,7 +311,7 @@ open class ManualMatchService(
             } catch (ex: Exception) {
                 log.warn("整部改挂失败 season={} reason={}", season, ex.message)
                 for (target in group) {
-                    matchState.markFailed(target.id, ex.message ?: "整部改挂失败")
+                    matchState.markFailed(target.id, ex.message?.takeIf { com.scatl.folio.i18n.I18nMessages.isKey(it) } ?: "scrape.rematchFailed")
                 }
             }
         }
@@ -327,7 +327,7 @@ open class ManualMatchService(
     }
 
     private fun linkFile(fileId: Long, workId: Long, episodeId: Long?) {
-        matchState.markMatched(fileId, workId, episodeId, 1.0, "人工匹配")
+        matchState.markMatched(fileId, workId, episodeId, 1.0, "tasks.manualMatch")
         fingerprints.remember(fileId, workId, episodeId)
     }
 

@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:folio/api/entity/models.dart';
 import 'package:folio/http/api_client.dart';
+import 'package:folio/i18n/folio_i18n.dart';
 
 class PlaybackProgressEvent {
   const PlaybackProgressEvent({required this.workId, required this.username});
@@ -125,10 +126,10 @@ class ScrapeEventClient {
       }
       final response = await request.close();
       if (response.statusCode == 401) {
-        throw StateError('未登录');
+        throw StateError('error.notSignedInShort');
       }
       if (response.statusCode != 200) {
-        throw StateError('事件连接失败 (${response.statusCode})');
+        throw StateError(folioTranslate('error.eventConnectFailed', {'status': response.statusCode}));
       }
       var event = 'message';
       final data = StringBuffer();

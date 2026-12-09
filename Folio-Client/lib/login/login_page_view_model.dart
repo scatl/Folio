@@ -22,7 +22,7 @@ class LoginPageViewModel extends Notifier<LoginPageUiState> {
     if (trimmed.isEmpty) {
       state = state.copyWith(
         serverLink: ServerLink.down,
-        error: '请填写服务端地址',
+        error: 'login.serverRequired',
         posters: const [],
       );
       return;
@@ -33,7 +33,7 @@ class LoginPageViewModel extends Notifier<LoginPageUiState> {
     } on InvalidServerUrlError {
       state = state.copyWith(
         serverLink: ServerLink.down,
-        error: '服务端地址无效',
+        error: 'login.serverInvalid',
         posters: const [],
       );
       return;
@@ -65,7 +65,7 @@ class LoginPageViewModel extends Notifier<LoginPageUiState> {
       state = state.copyWith(
         serverLink: ServerLink.down,
         posters: const [],
-        error: '连不上这台服务器',
+        error: 'login.serverUnreachable',
       );
     }
   }
@@ -96,7 +96,7 @@ class LoginPageViewModel extends Notifier<LoginPageUiState> {
     } on ApiFailure catch (error) {
       state = state.copyWith(submitting: false, error: error.message);
     } catch (_) {
-      state = state.copyWith(submitting: false, error: '登录失败');
+      state = state.copyWith(submitting: false, error: 'login.failed');
     }
   }
 }

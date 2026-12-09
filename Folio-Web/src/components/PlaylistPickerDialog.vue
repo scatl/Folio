@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { addPlaylistItem, createPlaylist, listPlaylists, removePlaylistItem } from '../api/client'
 import type { PlaylistSummary } from '../api/types'
 import FolioCheck from './FolioCheck.vue'
 import { notePlaylist } from '../lib/watchMarks'
+
+const { t } = useI18n()
 
 const props = defineProps<{
   workId: number
@@ -29,7 +32,7 @@ async function load() {
   try {
     lists.value = await listPlaylists(props.workId)
   } catch (e) {
-    error.value = e instanceof Error ? e.message : '播放列表加载失败'
+    error.value = e instanceof Error ? e.message : t('error.playlistLoadFailed')
   } finally {
     loading.value = false
   }
@@ -52,7 +55,7 @@ async function toggle(item: PlaylistSummary) {
     }
     notePlaylist()
   } catch (e) {
-    error.value = e instanceof Error ? e.message : '保存失败'
+    error.value = e instanceof Error ? e.message : t('settings.saveFailed')
   } finally {
     saving.value = false
   }
@@ -61,7 +64,7 @@ async function toggle(item: PlaylistSummary) {
 async function create() {
   const title = name.value.trim()
   if (!title) {
-    error.value = '请填写播放列表名称'
+    error.value = t('error.playlistNameRequired')
     return
   }
   if (saving.value) return
@@ -73,7 +76,7 @@ async function create() {
     name.value = ''
     notePlaylist()
   } catch (e) {
-    error.value = e instanceof Error ? e.message : '创建失败'
+    error.value = e instanceof Error ? e.message : t('error.createFailed')
   } finally {
     saving.value = false
   }
@@ -82,25 +85,25 @@ async function create() {
 
 <template>
   <div class="picker-layer" @click.self="emit('close')">
-    <div class="picker" role="dialog" aria-modal="true" aria-label="添加到播放列表">
+    <div class="picker" role="dialog" aria-modal="true" :aria-label="t('playlist.pickerTitle')">
       <header>
-        <h2>添加到播放列表</h2>
-        <button type="button" class="close" aria-label="关闭" @click="emit('close')">×</button>
+        <h2>{{ t('playlist.pickerTitle') }}</h2>
+        <button type="button" class="close" :aria-label="t('common.close')" @click="emit('close')">×</button>
       </header>
       <form class="create" @submit.prevent="create">
-        <input v-model="name" type="text" maxlength="40" placeholder="新播放列表名称" />
-        <button type="submit" :disabled="saving">创建</button>
+        <input v-model="name" type="text" maxlength="40" :placeholder="t('playlist.namePlaceholder')" />
+        <button type="submit" :disabled="saving">{{ t('playlist.create') }}</button>
       </form>
       <p v-if="error" class="error">{{ error }}</p>
-      <p v-if="loading" class="status">加载中…</p>
-      <p v-else-if="!lists.length" class="status">还没有播放列表</p>
+      <p v-if="loading" class="status">{{ t('common.loading') }}</p>
+      <p v-else-if="!lists.length" class="status">{{ t('playlist.empty') }}</p>
       <ul v-else>
         <li v-for="item in lists" :key="item.id">
           <button type="button" :disabled="saving" @click="toggle(item)">
             <FolioCheck decorative :model-value="item.contains" />
             <span class="copy">
               <strong>{{ item.name }}</strong>
-              <small>{{ item.itemCount }} 项</small>
+              <small>{{ t('wall.itemsCount', { n: item.itemCount }) }}</small>
             </span>
           </button>
         </li>

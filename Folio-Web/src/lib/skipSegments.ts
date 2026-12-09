@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 export type SkipMode = 'off' | 'button' | 'auto'
 
 export type MediaSegment = {
@@ -24,7 +25,7 @@ export function readSkipMode(): SkipMode {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (raw === 'off' || raw === 'button' || raw === 'auto') return raw
   } catch {
-    // 无痕模式写不了本地设置时，保持默认。
+    // Private mode cannot persist the setting; keep the default.
   }
   return 'button'
 }
@@ -33,14 +34,14 @@ export function writeSkipMode(mode: SkipMode) {
   try {
     localStorage.setItem(STORAGE_KEY, mode)
   } catch {
-    // 忽略
+    // Ignore.
   }
 }
 
 export function skipModeLabel(mode: SkipMode): string {
-  if (mode === 'off') return '关闭'
-  if (mode === 'auto') return '自动跳过'
-  return '显示按钮'
+  if (mode === 'off') return t('skip.off')
+  if (mode === 'auto') return t('skip.auto')
+  return t('skip.button')
 }
 
 type Range = { start: number; end: number }
@@ -91,13 +92,13 @@ export function skipAction(
   if (!segments.length || positionMs < 0 || insidePostCredits(positionMs, segments)) return null
   const post = postCreditStart(segments)
   const groups = [
-    { label: '跳过片头', ranges: mergeRanges(segments, INTRO, durationMs), credits: false },
-    { label: '跳过片尾', ranges: mergeRanges(segments, CREDITS, durationMs), credits: true },
+    { id: 'intro', labelKey: 'skip.intro', ranges: mergeRanges(segments, INTRO, durationMs), credits: false },
+    { id: 'credits', labelKey: 'skip.credits', ranges: mergeRanges(segments, CREDITS, durationMs), credits: true },
   ]
   for (const group of groups) {
     for (const range of group.ranges) {
       if (positionMs < range.start || positionMs >= range.end - 400) continue
-      const key = `${group.label}:${range.start}`
+      const key = `${group.id}:${range.start}`
       if (dismissed.has(key)) continue
       let targetMs = range.end
       if (group.credits && post != null && post > range.start + 1000 && post < range.end + 1500) {
@@ -106,7 +107,7 @@ export function skipAction(
       const atEnd = durationMs > 0 && targetMs >= durationMs - 3000
       return {
         key,
-        label: group.label,
+        label: t(group.labelKey),
         targetMs,
         advance: group.credits && series && atEnd && targetMs === range.end,
       }

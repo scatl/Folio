@@ -1,5 +1,7 @@
 package com.scatl.folio.auth
 
+import com.scatl.folio.i18n.I18nMessages
+import com.scatl.folio.i18n.RequestLocales
 import jakarta.servlet.FilterChain
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
@@ -30,10 +32,14 @@ class DeviceGuardFilter(
             if (devices.isRevoked(userId, deviceId)) {
                 session.invalidate()
                 SecurityContextHolder.clearContext()
+                val locale = RequestLocales.resolve(request.getHeader("Accept-Language"))
+                val msg = I18nMessages.translate(locale, "error.deviceRevoked")
+                    .replace("\\", "\\\\")
+                    .replace("\"", "\\\"")
                 response.status = HttpServletResponse.SC_UNAUTHORIZED
                 response.contentType = MediaType.APPLICATION_JSON_VALUE
                 response.characterEncoding = Charsets.UTF_8.name()
-                response.writer.write("""{"code":401,"data":null,"msg":"设备已注销"}""")
+                response.writer.write("""{"code":401,"data":null,"msg":"$msg"}""")
                 return
             }
             devices.touchIfDue(

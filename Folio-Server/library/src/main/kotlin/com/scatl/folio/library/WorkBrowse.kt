@@ -566,40 +566,40 @@ class WorkBrowse(private val em: EntityManager) {
         private val SUBTITLE = setOf("embedded", "none")
 
         private val LANGUAGES = mapOf(
-            "zh" to "汉语",
-            "cn" to "汉语",
-            "en" to "英语",
-            "ja" to "日语",
-            "ko" to "韩语",
-            "fr" to "法语",
-            "de" to "德语",
-            "es" to "西班牙语",
-            "it" to "意大利语",
-            "ru" to "俄语",
-            "pt" to "葡萄牙语",
-            "hi" to "印地语",
-            "th" to "泰语",
-            "vi" to "越南语",
-            "id" to "印尼语",
-            "ar" to "阿拉伯语",
-            "tr" to "土耳其语",
-            "pl" to "波兰语",
-            "nl" to "荷兰语",
-            "sv" to "瑞典语",
-            "da" to "丹麦语",
-            "no" to "挪威语",
-            "fi" to "芬兰语",
-            "cs" to "捷克语",
-            "hu" to "匈牙利语",
-            "el" to "希腊语",
-            "he" to "希伯来语",
-            "fa" to "波斯语",
-            "uk" to "乌克兰语",
-            "ro" to "罗马尼亚语",
-            "ta" to "泰米尔语",
-            "te" to "泰卢固语",
-            "ml" to "马拉雅拉姆语",
-            "xx" to "无对白",
+            "zh" to "meta.lang.zh",
+            "cn" to "meta.lang.cn",
+            "en" to "meta.lang.en",
+            "ja" to "meta.lang.ja",
+            "ko" to "meta.lang.ko",
+            "fr" to "meta.lang.fr",
+            "de" to "meta.lang.de",
+            "es" to "meta.lang.es",
+            "it" to "meta.lang.it",
+            "ru" to "meta.lang.ru",
+            "pt" to "meta.lang.pt",
+            "hi" to "meta.lang.hi",
+            "th" to "meta.lang.th",
+            "vi" to "meta.lang.vi",
+            "id" to "meta.lang.id",
+            "ar" to "meta.lang.ar",
+            "tr" to "meta.lang.tr",
+            "pl" to "meta.lang.pl",
+            "nl" to "meta.lang.nl",
+            "sv" to "meta.lang.sv",
+            "da" to "meta.lang.da",
+            "no" to "meta.lang.no",
+            "fi" to "meta.lang.fi",
+            "cs" to "meta.lang.cs",
+            "hu" to "meta.lang.hu",
+            "el" to "meta.lang.el",
+            "he" to "meta.lang.he",
+            "fa" to "meta.lang.fa",
+            "uk" to "meta.lang.uk",
+            "ro" to "meta.lang.ro",
+            "ta" to "meta.lang.ta",
+            "te" to "meta.lang.te",
+            "ml" to "meta.lang.ml",
+            "xx" to "meta.lang.xx",
         )
 
         fun languageLabel(code: String): String = LANGUAGES[code.lowercase()] ?: code
@@ -640,7 +640,7 @@ class WorkBrowse(private val em: EntityManager) {
 
         private fun enumOrNull(raw: String?, allowed: Set<String>, name: String): String? {
             val value = raw?.trim()?.ifEmpty { null } ?: return null
-            if (value !in allowed) throw ResponseStatusException(HttpStatus.BAD_REQUEST, "$name 无效")
+            if (value !in allowed) throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.fieldInvalid")
             return value
         }
 
@@ -649,43 +649,43 @@ class WorkBrowse(private val em: EntityManager) {
 
         private fun enums(raw: String?, allowed: Set<String>, name: String): List<String> {
             val values = pieces(raw)
-            if (values.size > 24) throw ResponseStatusException(HttpStatus.BAD_REQUEST, "$name 过多")
-            values.forEach { if (it !in allowed) throw ResponseStatusException(HttpStatus.BAD_REQUEST, "$name 无效") }
+            if (values.size > 24) throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.fieldTooMany")
+            values.forEach { if (it !in allowed) throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.fieldInvalid") }
             return values
         }
 
         private fun tokens(raw: String?, pattern: Regex, name: String): List<String> {
             val values = pieces(raw)
-            if (values.size > 24) throw ResponseStatusException(HttpStatus.BAD_REQUEST, "$name 过多")
-            values.forEach { if (!pattern.matches(it)) throw ResponseStatusException(HttpStatus.BAD_REQUEST, "$name 无效") }
+            if (values.size > 24) throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.fieldTooMany")
+            values.forEach { if (!pattern.matches(it)) throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.fieldInvalid") }
             return values
         }
 
         private fun positives(raw: String?, name: String): List<Long> {
             val values = pieces(raw)
-            if (values.size > 24) throw ResponseStatusException(HttpStatus.BAD_REQUEST, "$name 过多")
+            if (values.size > 24) throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.fieldTooMany")
             return values.map { piece ->
                 val value = piece.toLongOrNull()
-                if (value == null || value <= 0L) throw ResponseStatusException(HttpStatus.BAD_REQUEST, "$name 无效")
+                if (value == null || value <= 0L) throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.fieldInvalid")
                 value
             }
         }
 
         private fun positive(value: Long?, name: String): Long? {
             if (value == null) return null
-            if (value <= 0L) throw ResponseStatusException(HttpStatus.BAD_REQUEST, "$name 无效")
+            if (value <= 0L) throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.fieldInvalid")
             return value
         }
 
         private fun year(value: Int?, name: String): Int? {
             if (value == null) return null
-            if (value !in 1800..2200) throw ResponseStatusException(HttpStatus.BAD_REQUEST, "$name 无效")
+            if (value !in 1800..2200) throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.fieldInvalid")
             return value
         }
 
         private fun ratingMin(value: Double?): BigDecimal? {
             if (value == null) return null
-            if (value < 0.0 || value > 100.0) throw ResponseStatusException(HttpStatus.BAD_REQUEST, "ratingMin 无效")
+            if (value < 0.0 || value > 100.0) throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.ratingMinInvalid")
             return BigDecimal.valueOf(value)
         }
 

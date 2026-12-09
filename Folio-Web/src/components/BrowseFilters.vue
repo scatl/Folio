@@ -1,10 +1,14 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { listWorkFacets } from '../api/client'
 import type { WorkFacets } from '../api/types'
 import FolioCheck from './FolioCheck.vue'
 import FolioSelect from './FolioSelect.vue'
+import { localizeMessage } from '../i18n'
 import { browseCount, emptyBrowseFilter, type WorkBrowseFilter } from '../lib/browse'
+
+const { t } = useI18n()
 
 const props = defineProps<{
   modelValue: WorkBrowseFilter
@@ -29,56 +33,56 @@ const ratingScale = computed(() => {
   return '0–10'
 })
 
-const watches = [
-  { id: '', label: '全部' },
-  { id: 'unwatched', label: '未看' },
-  { id: 'watching', label: '在看' },
-  { id: 'watched', label: '已看' },
-]
+const watches = computed(() => [
+  { id: '', label: t('common.all') },
+  { id: 'unwatched', label: t('browse.unwatched') },
+  { id: 'watching', label: t('browse.watching') },
+  { id: 'watched', label: t('browse.watched') },
+])
 
-const sorts = [
-  { id: 'popularity', label: '热度' },
-  { id: 'year', label: '年份' },
-  { id: 'rating', label: '评分' },
-  { id: 'added', label: '入库时间' },
-]
+const sorts = computed(() => [
+  { id: 'popularity', label: t('browse.popularity') },
+  { id: 'year', label: t('common.year') },
+  { id: 'rating', label: t('common.rating') },
+  { id: 'added', label: t('browse.added') },
+])
 
-const runtimes = [
-  { id: '', label: '不限' },
-  { id: 'lt90', label: '90 分钟内' },
-  { id: 'm90', label: '90–120 分钟' },
-  { id: 'm120', label: '120–150 分钟' },
-  { id: 'm150', label: '150 分钟以上' },
-]
+const runtimes = computed(() => [
+  { id: '', label: t('common.unlimited') },
+  { id: 'lt90', label: t('browse.rtLt90') },
+  { id: 'm90', label: t('browse.rtM90') },
+  { id: 'm120', label: t('browse.rtM120') },
+  { id: 'm150', label: t('browse.rtM150') },
+])
 
-const statuses = [
-  { id: '', label: '不限' },
-  { id: 'airing', label: '连载中' },
-  { id: 'ended', label: '已完结' },
-  { id: 'canceled', label: '已取消' },
-]
+const statuses = computed(() => [
+  { id: '', label: t('common.unlimited') },
+  { id: 'airing', label: t('meta.status.returning') },
+  { id: 'ended', label: t('meta.status.ended') },
+  { id: 'canceled', label: t('meta.status.canceled') },
+])
 
-const resolutions = [
-  { id: '', label: '不限' },
+const resolutions = computed(() => [
+  { id: '', label: t('common.unlimited') },
   { id: '2160', label: '4K' },
   { id: '1080', label: '1080p' },
   { id: '720', label: '720p' },
-  { id: 'sd', label: '标清' },
-]
+  { id: 'sd', label: t('browse.sd') },
+])
 
-const subtitles = [
-  { id: '', label: '不限' },
-  { id: 'embedded', label: '有内嵌字幕' },
-  { id: 'none', label: '无内嵌字幕' },
-]
+const subtitles = computed(() => [
+  { id: '', label: t('common.unlimited') },
+  { id: 'embedded', label: t('browse.subEmbedded') },
+  { id: 'none', label: t('browse.subNone') },
+])
 
-const providers = [
-  { id: '', label: '不限' },
+const providers = computed(() => [
+  { id: '', label: t('common.unlimited') },
   { id: 'tmdb', label: 'TMDB' },
   { id: 'imdb', label: 'IMDb' },
-  { id: 'rottentomatoes', label: '烂番茄' },
+  { id: 'rottentomatoes', label: t('common.rottenTomatoes') },
   { id: 'metacritic', label: 'Metacritic' },
-]
+])
 
 function patch(partial: Partial<WorkBrowseFilter>) {
   emit('update:modelValue', { ...props.modelValue, ...partial })
@@ -102,7 +106,7 @@ async function loadFacets(personQ?: string) {
     }
     facetError.value = ''
   } catch (e) {
-    facetError.value = e instanceof Error ? e.message : '筛选项加载失败'
+    facetError.value = e instanceof Error ? e.message : t('error.filterLoadFailed')
   }
 }
 
@@ -170,12 +174,15 @@ function asOne(value: string | string[]) {
 }
 
 function namedOptions(items?: { id: string; label: string }[]) {
-  return [{ id: '', label: '不限' }, ...(items ?? [])]
+  return [
+    { id: '', label: t('common.unlimited') },
+    ...(items ?? []).map((item) => ({ ...item, label: localizeMessage(item.label) })),
+  ]
 }
 
 function tokenOptions(items?: string[]) {
   const seen = new Set<string>()
-  const options = [{ id: '', label: '不限' }]
+  const options = [{ id: '', label: t('common.unlimited') }]
   for (const item of items ?? []) {
     if (!item || seen.has(item)) continue
     seen.add(item)
@@ -195,75 +202,75 @@ function choosePerson(id: string, label: string) {
   <div class="browse">
     <div class="bar">
       <button type="button" class="filter-btn" @click="openPanel">
-        筛选
+        {{ t('browse.title') }}
         <span v-if="count" class="count">{{ count }}</span>
       </button>
-      <button v-if="count" type="button" class="text" @click="clearAll">清除</button>
+      <button v-if="count" type="button" class="text" @click="clearAll">{{ t('browse.clear') }}</button>
     </div>
 
     <Teleport to="body">
     <div v-if="open" class="overlay" :class="{ sheet: narrow }" @click.self="closePanel">
-    <div class="panel" role="dialog" aria-modal="true" aria-label="筛选">
+    <div class="panel" role="dialog" aria-modal="true" :aria-label="t('browse.title')">
       <div v-if="narrow" class="grabber" aria-hidden="true" />
       <div class="panel-head">
-        <h2>筛选</h2>
+        <h2>{{ t('browse.title') }}</h2>
         <div class="head-actions">
-          <button v-if="count" type="button" class="text" @click="clearAll">清除</button>
-          <button type="button" class="text" @click="closePanel">关闭</button>
+          <button v-if="count" type="button" class="text" @click="clearAll">{{ t('browse.clear') }}</button>
+          <button type="button" class="text" @click="closePanel">{{ t('common.close') }}</button>
         </div>
       </div>
       <p v-if="facetError" class="err">{{ facetError }}</p>
       <div class="fields">
         <label>
-          观看状态
+          {{ t('browse.watchStatus') }}
           <FolioSelect :model-value="modelValue.watch" :options="watches" @update:model-value="patch({ watch: asOne($event) })" />
         </label>
         <label>
-          排序
+          {{ t('browse.sort') }}
           <FolioSelect :model-value="modelValue.sort" :options="sorts" @update:model-value="patch({ sort: asOne($event) })" />
         </label>
         <label>
-          类型
+          {{ t('browse.genre') }}
           <FolioSelect multiple :model-value="modelValue.genreIds" :options="namedOptions(facets?.genres)" @update:model-value="patch({ genreIds: asList($event) })" />
         </label>
         <label>
-          年份从
-          <input :value="modelValue.yearFrom" inputmode="numeric" placeholder="不限" @input="patch({ yearFrom: ($event.target as HTMLInputElement).value.trim() })" />
+          {{ t('browse.yearFrom') }}
+          <input :value="modelValue.yearFrom" inputmode="numeric" :placeholder="t('common.unlimited')" @input="patch({ yearFrom: ($event.target as HTMLInputElement).value.trim() })" />
         </label>
         <label>
-          年份到
-          <input :value="modelValue.yearTo" inputmode="numeric" placeholder="不限" @input="patch({ yearTo: ($event.target as HTMLInputElement).value.trim() })" />
+          {{ t('browse.yearTo') }}
+          <input :value="modelValue.yearTo" inputmode="numeric" :placeholder="t('common.unlimited')" @input="patch({ yearTo: ($event.target as HTMLInputElement).value.trim() })" />
         </label>
         <label>
-          评分来源
+          {{ t('browse.ratingSource') }}
           <FolioSelect :model-value="modelValue.ratingProvider" :options="providers" @update:model-value="patch({ ratingProvider: asOne($event) })" />
         </label>
         <label>
-          最低评分
+          {{ t('browse.minRating') }}
           <input :value="modelValue.ratingMin" inputmode="decimal" :placeholder="ratingScale" @input="patch({ ratingMin: ($event.target as HTMLInputElement).value.trim() })" />
         </label>
         <label>
-          地区
+          {{ t('browse.region') }}
           <FolioSelect multiple :model-value="modelValue.countries" :options="namedOptions(facets?.countries)" @update:model-value="patch({ countries: asList($event) })" />
         </label>
         <label>
-          语言
+          {{ t('browse.language') }}
           <FolioSelect multiple :model-value="modelValue.languages" :options="namedOptions(facets?.languages)" @update:model-value="patch({ languages: asList($event) })" />
         </label>
         <label>
-          片长
+          {{ t('browse.runtime') }}
           <FolioSelect multiple :model-value="modelValue.runtimes" :options="runtimes" @update:model-value="patch({ runtimes: asList($event) })" />
         </label>
         <label>
-          关键词
+          {{ t('browse.keyword') }}
           <FolioSelect multiple :model-value="modelValue.keywordIds" :options="namedOptions(facets?.keywords)" @update:model-value="patch({ keywordIds: asList($event) })" />
         </label>
         <label class="wide">
-          演职员
-          <input v-model="personQuery" type="search" placeholder="输入姓名" @input="onPersonInput" />
+          {{ t('browse.castCrew') }}
+          <input v-model="personQuery" type="search" :placeholder="t('browse.personPlaceholder')" @input="onPersonInput" />
           <span v-if="modelValue.personLabel" class="picked">
             {{ modelValue.personLabel }}
-            <button type="button" @click="patch({ personId: '', personLabel: '' })">移除</button>
+            <button type="button" @click="patch({ personId: '', personLabel: '' })">{{ t('common.remove') }}</button>
           </span>
           <span v-if="facets?.people?.length" class="picks">
             <button v-for="item in facets.people" :key="item.id" type="button" @click="choosePerson(item.id, item.label)">
@@ -272,39 +279,39 @@ function choosePerson(id: string, label: string) {
           </span>
         </label>
         <label>
-          出品公司
+          {{ t('browse.company') }}
           <FolioSelect multiple :model-value="modelValue.companyIds" :options="namedOptions(facets?.companies)" @update:model-value="patch({ companyIds: asList($event) })" />
         </label>
         <label>
-          系列
+          {{ t('browse.collection') }}
           <FolioSelect multiple :model-value="modelValue.collectionIds" :options="namedOptions(facets?.collections)" @update:model-value="patch({ collectionIds: asList($event) })" />
         </label>
         <label class="check">
           <FolioCheck :model-value="modelValue.inCollection" @update:model-value="patch({ inCollection: $event })" />
-          <span>只看系列作品</span>
+          <span>{{ t('browse.collectionOnly') }}</span>
         </label>
         <label>
-          连载状态
+          {{ t('browse.airStatus') }}
           <FolioSelect multiple :model-value="modelValue.showStatuses" :options="statuses" @update:model-value="patch({ showStatuses: asList($event) })" />
         </label>
         <label>
-          分辨率
+          {{ t('browse.resolution') }}
           <FolioSelect multiple :model-value="modelValue.resolutions" :options="resolutions" @update:model-value="patch({ resolutions: asList($event) })" />
         </label>
         <label>
-          动态范围
+          {{ t('browse.dynamicRange') }}
           <FolioSelect multiple :model-value="modelValue.dynamicRanges" :options="tokenOptions(['sdr', ...(facets?.dynamicRanges ?? [])])" @update:model-value="patch({ dynamicRanges: asList($event) })" />
         </label>
         <label>
-          视频编码
+          {{ t('browse.videoCodec') }}
           <FolioSelect multiple :model-value="modelValue.videoCodecs" :options="tokenOptions(facets?.videoCodecs)" @update:model-value="patch({ videoCodecs: asList($event) })" />
         </label>
         <label>
-          音轨编码
+          {{ t('browse.audioCodec') }}
           <FolioSelect multiple :model-value="modelValue.audioCodecs" :options="tokenOptions(facets?.audioCodecs)" @update:model-value="patch({ audioCodecs: asList($event) })" />
         </label>
         <label>
-          字幕
+          {{ t('browse.subtitles') }}
           <FolioSelect :model-value="modelValue.subtitle" :options="subtitles" @update:model-value="patch({ subtitle: asOne($event) })" />
         </label>
       </div>

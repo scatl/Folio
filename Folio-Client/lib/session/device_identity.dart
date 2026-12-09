@@ -2,6 +2,7 @@ import 'package:android_id/android_id.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:folio/i18n/folio_i18n.dart';
 
 /// 本机稳定设备身份：登录时上报，服务端用来做设备管理。
 ///
@@ -89,15 +90,15 @@ class DeviceIdentity {
         case TargetPlatform.windows:
           final info = await plugin.windowsInfo;
           final label = info.computerName.trim();
-          return label.isEmpty ? 'Windows 设备' : label;
+          return label.isEmpty ? folioTranslate('device.windows') : label;
         case TargetPlatform.macOS:
           final info = await plugin.macOsInfo;
           final label = info.computerName.trim();
-          return label.isEmpty ? 'Mac 设备' : label;
+          return label.isEmpty ? folioTranslate('device.mac') : label;
         case TargetPlatform.linux:
           final info = await plugin.linuxInfo;
           final label = (info.prettyName).trim();
-          return label.isEmpty ? 'Linux 设备' : label;
+          return label.isEmpty ? folioTranslate('device.linux') : label;
         default:
           return 'Folio Client';
       }
@@ -109,7 +110,7 @@ class DeviceIdentity {
   static String _androidName(AndroidDeviceInfo info) {
     final brand = _cleanBrand(info.brand.isNotEmpty ? info.brand : info.manufacturer);
     final model = info.model.trim();
-    if (brand.isEmpty && model.isEmpty) return 'Android 设备';
+    if (brand.isEmpty && model.isEmpty) return folioTranslate('device.android');
     if (brand.isEmpty) return model;
     if (model.isEmpty) return brand;
     if (model.toLowerCase().startsWith(brand.toLowerCase())) return model;
@@ -120,7 +121,7 @@ class DeviceIdentity {
     final name = info.name.trim();
     if (name.isNotEmpty) return name;
     final model = info.modelName.trim().isNotEmpty ? info.modelName.trim() : info.model.trim();
-    return model.isEmpty ? 'iOS 设备' : model;
+    return model.isEmpty ? folioTranslate('device.ios') : model;
   }
 
   /// 常见品牌写成更易读的中文/规范名；读不到营销名时仍会带上系统 model。
@@ -128,27 +129,27 @@ class DeviceIdentity {
     final value = raw.trim();
     if (value.isEmpty) return '';
     return switch (value.toLowerCase()) {
-      'xiaomi' || 'redmi' => '小米',
-      'huawei' => '华为',
-      'honor' => '荣耀',
+      'xiaomi' || 'redmi' => folioTranslate('device.brand.xiaomi'),
+      'huawei' => folioTranslate('device.brand.huawei'),
+      'honor' => folioTranslate('device.brand.honor'),
       'oppo' => 'OPPO',
       'vivo' => 'vivo',
-      'oneplus' => '一加',
+      'oneplus' => folioTranslate('device.brand.oneplus'),
       'realme' => 'realme',
-      'samsung' => '三星',
+      'samsung' => folioTranslate('device.brand.samsung'),
       'google' => 'Google',
-      'meizu' => '魅族',
+      'meizu' => folioTranslate('device.brand.meizu'),
       _ => value[0].toUpperCase() + value.substring(1),
     };
   }
 
   static String _fallbackName() {
     return switch (defaultTargetPlatform) {
-      TargetPlatform.android => 'Android 设备',
-      TargetPlatform.iOS => 'iOS 设备',
-      TargetPlatform.windows => 'Windows 设备',
-      TargetPlatform.macOS => 'Mac 设备',
-      TargetPlatform.linux => 'Linux 设备',
+      TargetPlatform.android => folioTranslate('device.android'),
+      TargetPlatform.iOS => folioTranslate('device.ios'),
+      TargetPlatform.windows => folioTranslate('device.windows'),
+      TargetPlatform.macOS => folioTranslate('device.mac'),
+      TargetPlatform.linux => folioTranslate('device.linux'),
       _ => 'Folio Client',
     };
   }

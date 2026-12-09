@@ -1,4 +1,5 @@
 import { reactive } from 'vue'
+import { t } from '../i18n'
 
 export type ConfirmOptions = {
   title?: string
@@ -21,10 +22,10 @@ type Resolver = (value: boolean) => void
 
 const state = reactive<ConfirmState>({
   open: false,
-  title: '请确认',
+  title: '',
   message: '',
-  confirmLabel: '确定',
-  cancelLabel: '取消',
+  confirmLabel: '',
+  cancelLabel: '',
   danger: false,
 })
 
@@ -41,10 +42,10 @@ function close(result: boolean) {
 export function confirmDialog(options: ConfirmOptions | string): Promise<boolean> {
   if (resolveCurrent) close(false)
   const opts = typeof options === 'string' ? { message: options } : options
-  state.title = opts.title?.trim() || '请确认'
+  state.title = opts.title?.trim() || t('common.pleaseConfirm')
   state.message = opts.message
-  state.confirmLabel = opts.confirmLabel?.trim() || '确定'
-  state.cancelLabel = opts.cancelLabel?.trim() || '取消'
+  state.confirmLabel = opts.confirmLabel?.trim() || t('common.confirm')
+  state.cancelLabel = opts.cancelLabel?.trim() || t('common.cancel')
   state.danger = !!opts.danger
   state.open = true
   return new Promise<boolean>((resolve) => {

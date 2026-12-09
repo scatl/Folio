@@ -10,8 +10,12 @@ import com.scatl.folio.repository.EpisodeRepository
 import com.scatl.folio.repository.LibraryFileRepository
 import com.scatl.folio.repository.SeasonRepository
 import com.scatl.folio.repository.WorkRepository
+import com.scatl.folio.i18n.I18nCatalog
+import com.scatl.folio.i18n.RequestLocales
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
+import org.springframework.web.context.request.RequestContextHolder
+import org.springframework.web.context.request.ServletRequestAttributes
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.server.ResponseStatusException
 import java.time.Instant
@@ -120,12 +124,12 @@ class PlaylistService(
         val playlist = requireOwn(username, playlistId)
         val id = playlist.id ?: playlistId
         if (workIds.size != workIds.toSet().size) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "播放列表顺序有重复")
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.playlistOrderDuplicate")
         }
         val rows = items.findByPlaylistIdOrderByPositionAscIdAsc(id)
         val byWork = rows.associateBy { it.workId }
         if (workIds.any { it !in byWork }) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "播放列表顺序不完整")
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.playlistOrderIncomplete")
         }
         val incoming = workIds.filter { it in byWork }
         val rest = rows.map { it.workId }.filter { it !in incoming.toSet() }
@@ -152,12 +156,12 @@ class PlaylistService(
     }
 
     private fun insert(playlist: Playlist, workId: Long) {
-        if (workId <= 0) throw ResponseStatusException(HttpStatus.BAD_REQUEST, "作品不存在")
+        if (workId <= 0) throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.workNotFound")
         libraryAccess.requireWorkReadable(workId)
         if (!works.existsById(workId)) {
-            throw ResponseStatusException(HttpStatus.NOT_FOUND, "作品不存在")
+            throw ResponseStatusException(HttpStatus.NOT_FOUND, "error.workNotFound")
         }
-        val playlistId = playlist.id ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "播放列表不存在")
+        val playlistId = playlist.id ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "error.playlistNotFound")
         if (items.findByPlaylistIdAndWorkId(playlistId, workId) != null) return
         val position = items.findByPlaylistIdOrderByPositionAscIdAsc(playlistId)
             .maxOfOrNull { it.position }
@@ -175,7 +179,7 @@ class PlaylistService(
     }
 
     private fun toDetail(username: String, playlist: Playlist): PlaylistDetailView {
-        val id = playlist.id ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "播放列表不存在")
+        val id = playlist.id ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "error.playlistNotFound")
         val allowed = libraryAccess.readableLibraryIds()
         val views = mutableListOf<PlaylistItemView>()
         for (row in items.findByPlaylistIdOrderByPositionAscIdAsc(id)) {
@@ -188,10 +192,10 @@ class PlaylistService(
     private fun toItem(username: String, card: WorkCard, allowed: Set<Long>?): PlaylistItemView {
         val playable = playables(card.id, card.kind, allowed)
         val start = startFile(username, card, playable, allowed)
-        val kindLabel = if (card.kind == "series") "剧集" else "电影"
+        val kindLabel = ui(if (card.kind == "series") "common.seriesKind" else "common.movie")
         val subtitle = when {
-            card.kind == "series" && playable.isNotEmpty() -> "剧集 · ${playable.size} 集"
-            card.year != null -> "$kindLabel · ${card.year}"
+            card.kind == "series" && playable.isNotEmpty() -> ui("common.seriesCount", mapOf("n" to playable.size))
+            card.year != null -> ui("common.kindYear", mapOf("kind" to kindLabel, "year" to card.year))
             else -> kindLabel
         }
         return PlaylistItemView(
@@ -277,7 +281,7 @@ class PlaylistService(
     }
 
     private fun toSummary(playlist: Playlist, workId: Long?): PlaylistSummary {
-        val id = playlist.id ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "播放列表不存在")
+        val id = playlist.id ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "error.playlistNotFound")
         val rows = items.findByPlaylistIdOrderByPositionAscIdAsc(id)
         var poster: String? = null
         var count = 0
@@ -300,22 +304,27 @@ class PlaylistService(
     private fun requireOwn(username: String, playlistId: Long): Playlist {
         val userId = requireUserId(username)
         return playlists.findByIdAndUserId(playlistId, userId)
-            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "播放列表不存在")
+            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "error.playlistNotFound")
     }
 
     private fun requireUserId(username: String): Long =
         users.findByUsername(username.trim())?.id
-            ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED, "未登录")
+            ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED, "error.unauthorized")
+
+    private fun ui(key: String, args: Map<String, Any?> = emptyMap()): String {
+        val request = (RequestContextHolder.getRequestAttributes() as? ServletRequestAttributes)?.request
+        return I18nCatalog.t(RequestLocales.resolve(request?.getHeader("Accept-Language")), key, args)
+    }
 
     private fun cleanName(raw: String): String {
         val name = raw.trim()
-        if (name.isEmpty()) throw ResponseStatusException(HttpStatus.BAD_REQUEST, "请填写播放列表名称")
-        if (name.length > 40) throw ResponseStatusException(HttpStatus.BAD_REQUEST, "名称最多 40 个字")
+        if (name.isEmpty()) throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.playlistNameRequired")
+        if (name.length > 40) throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.nameMax40")
         return name
     }
 
     private fun episodeLabel(season: Int?, episode: Int?, title: String?): String {
-        if (season == null || episode == null) return title?.trim().orEmpty().ifEmpty { "剧集" }
+        if (season == null || episode == null) return title?.trim().orEmpty().ifEmpty { ui("common.seriesKind") }
         val code = "S${season.toString().padStart(2, '0')}E${episode.toString().padStart(2, '0')}"
         val name = title?.trim().orEmpty()
         return if (name.isEmpty()) code else "$code $name"

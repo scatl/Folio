@@ -8,6 +8,7 @@ import 'package:folio/widget/folio_widgets.dart';
 import 'package:folio/widget/sheet/blur_modal_bottom_sheet.dart';
 import 'package:folio/work/collection_view_model.dart';
 import 'package:go_router/go_router.dart';
+import 'package:folio/i18n/folio_i18n.dart';
 
 class CollectionPage extends ConsumerWidget {
   const CollectionPage({super.key, required this.id});
@@ -16,6 +17,7 @@ class CollectionPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(folioI18nProvider);
     final ui = ref.watch(collectionProvider(id));
     final detail = ui.detail;
     return FolioBackdrop(
@@ -40,11 +42,11 @@ class CollectionPage extends ConsumerWidget {
                           }
                         },
                         icon: const Icon(Icons.arrow_back, color: FolioColors.ink),
-                        tooltip: '返回',
+                        tooltip: folioTranslate('common.backNav'),
                       ),
                       Expanded(
                         child: Text(
-                          detail?.name ?? '系列',
+                          detail?.name ?? folioTranslate('work.fact.collection'),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: folioDisplay(size: 18).copyWith(fontFamily: folioSystemFont()),
@@ -59,11 +61,11 @@ class CollectionPage extends ConsumerWidget {
                           child: ui.loading
                               ? const FolioLoading()
                               : EmptyHint(
-                                  title: '无法加载系列',
-                                  body: ui.error ?? '请稍后重试',
+                                  title: folioTranslate('work.collectionLoadTitle'),
+                                  body: ui.error ?? folioTranslate('common.tryLater'),
                                   error: true,
                                   action: EmptyHintAction(
-                                    label: '重试',
+                                    label: folioTranslate('common.retry'),
                                     onPressed: () => ref.read(collectionProvider(id).notifier).load(),
                                   ),
                                 ),
@@ -74,19 +76,19 @@ class CollectionPage extends ConsumerWidget {
                             _Hero(detail: detail),
                             ..._section(
                               context: context,
-                              title: '本地',
+                              title: folioTranslate('work.local'),
                               parts: _sortedLocal(detail.parts),
                             ),
                             ..._section(
                               context: context,
-                              title: '未入库',
+                              title: folioTranslate('work.notInLibrary'),
                               parts: _sortedRemote(detail.parts),
                               locked: true,
                             ),
                             if (detail.parts.isEmpty)
                               Padding(
                                 padding: const EdgeInsets.only(top: 22),
-                                child: Text('这个系列暂时没有作品', style: _text(color: FolioColors.inkMuted)),
+                                child: Text(folioTranslate('work.collectionEmpty'), style: _text(color: FolioColors.inkMuted)),
                               ),
                           ],
                         ),
@@ -208,21 +210,21 @@ void _openPart(BuildContext context, CollectionPart part, {required bool locked}
                           Text(original, style: _text(color: FolioColors.inkFaint, size: 13)),
                         ],
                         if (meta.isNotEmpty) ...[
-                          const SizedBox(height: 6),
+                          SizedBox(height: 6),
                           Text(meta, style: _text(color: FolioColors.inkMuted, size: 13)),
                         ],
                         if (part.originalLanguage != null && part.originalLanguage!.trim().isNotEmpty) ...[
-                          const SizedBox(height: 4),
-                          Text('语言 ${part.originalLanguage}', style: _text(color: FolioColors.inkFaint, size: 12)),
+                          SizedBox(height: 4),
+                          Text(folioTranslate('work.languageCode', {'code': part.originalLanguage}), style: _text(color: FolioColors.inkFaint, size: 12)),
                         ],
                       ],
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 14),
+              SizedBox(height: 14),
               Text(
-                overview != null && overview.isNotEmpty ? overview : '暂无简介',
+                overview != null && overview.isNotEmpty ? overview : folioTranslate('work.noOverview'),
                 style: _text(color: FolioColors.inkMuted, size: 14, height: 1.5),
               ),
             ],
@@ -284,13 +286,13 @@ class _Hero extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(detail.name, style: folioDisplay(size: 26).copyWith(fontFamily: folioSystemFont(), height: 1.15)),
-                  const SizedBox(height: 10),
+                  SizedBox(height: 10),
                   Wrap(
                     spacing: 6,
                     runSpacing: 6,
                     children: [
-                      _Chip(label: '${detail.parts.length} 部'),
-                      _Chip(label: '${detail.localCount} 部本地'),
+                      _Chip(label: folioTranslate('work.partsCount', {'n': detail.parts.length})),
+                      _Chip(label: folioTranslate('work.localParts', {'n': detail.localCount})),
                       if (yearSpan != null) _Chip(label: yearSpan),
                     ],
                   ),

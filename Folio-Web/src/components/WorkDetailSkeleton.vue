@@ -1,5 +1,8 @@
+<script setup lang="ts">
+import { t } from '../i18n'
+</script>
 <template>
-  <div class="detail-skel" aria-busy="true" aria-label="正在加载详情">
+  <div class="detail-skel" aria-busy="true" :aria-label="t('common.loadingDetail')">
     <div class="hero">
       <div class="hero-shade" />
       <div class="hero-inner">

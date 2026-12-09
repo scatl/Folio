@@ -25,7 +25,7 @@ Future<({String url, Map<String, String> headers})> resolvePlaybackMedia(
 Future<String> resolvePlaybackBase(ApiClient api) async {
   final current = api.baseUrl;
   if (current == null || current.isEmpty) {
-    throw const ApiFailure(message: '还没有服务端地址');
+    throw const ApiFailure(message: 'common.noServerUrl');
   }
   ServerConnections connections;
   try {

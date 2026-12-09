@@ -7,6 +7,7 @@ import 'package:folio/widget/sheet/blur_modal_bottom_sheet.dart';
 import 'package:gal/gal.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:folio/i18n/folio_i18n.dart';
 
 var _saving = false;
 String? _album;
@@ -16,7 +17,7 @@ Future<void> saveArtworkToGallery(BuildContext context, String remoteUrl) async 
   if (_saving) return;
   final url = originalImageUrl(remoteUrl)?.trim();
   if (url == null || url.isEmpty) {
-    _toast(context, '保存失败');
+    _toast(context, folioTranslate('images.saveFailed'));
     return;
   }
   final confirmed = await showFolioSheet<bool>(
@@ -30,15 +31,15 @@ Future<void> saveArtworkToGallery(BuildContext context, String remoteUrl) async 
             type: MaterialType.transparency,
             child: InkWell(
               onTap: () => Navigator.pop(sheetContext, true),
-              child: const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
                 child: Row(
                   children: [
-                    Icon(Icons.download_outlined, size: 22, color: FolioColors.inkMuted),
-                    SizedBox(width: 12),
+                    const Icon(Icons.download_outlined, size: 22, color: FolioColors.inkMuted),
+                    const SizedBox(width: 12),
                     Text(
-                      '保存到相册',
-                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: FolioColors.ink),
+                      folioTranslate('images.saveToAlbum'),
+                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: FolioColors.ink),
                     ),
                   ],
                 ),
@@ -51,19 +52,19 @@ Future<void> saveArtworkToGallery(BuildContext context, String remoteUrl) async 
   );
   if (confirmed != true || !context.mounted || _saving) return;
   _saving = true;
-  _toast(context, '正在保存');
+  _toast(context, folioTranslate('images.saving'));
   try {
     final bytes = await _download(url);
     if (bytes.isEmpty) throw const FormatException('empty');
     await Gal.putImageBytes(bytes, name: _fileName(url), album: await _albumName());
     if (!context.mounted) return;
-    _toast(context, '已保存到相册');
+    _toast(context, folioTranslate('images.savedAlbum'));
   } on GalException catch (error) {
     if (!context.mounted) return;
-    _toast(context, error.type == GalExceptionType.permissionDenied ? '没有相册权限' : '保存失败');
+    _toast(context, error.type == GalExceptionType.permissionDenied ? folioTranslate('images.noAlbumPermission') : folioTranslate('images.saveFailed'));
   } catch (_) {
     if (!context.mounted) return;
-    _toast(context, '保存失败');
+    _toast(context, folioTranslate('images.saveFailed'));
   } finally {
     _saving = false;
   }

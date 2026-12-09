@@ -3,9 +3,9 @@ package com.scatl.folio.auth
 import jakarta.validation.constraints.NotBlank
 
 data class LoginRequest(
-    @field:NotBlank(message = "不能为空")
+    @field:NotBlank(message = "error.empty")
     val username: String,
-    @field:NotBlank(message = "不能为空")
+    @field:NotBlank(message = "error.empty")
     val password: String,
     val deviceId: String? = null,
     val deviceName: String? = null,
@@ -13,7 +13,7 @@ data class LoginRequest(
 )
 
 data class AccountUpdateRequest(
-    @field:NotBlank(message = "不能为空")
+    @field:NotBlank(message = "error.empty")
     val currentPassword: String,
     val username: String? = null,
     val newPassword: String? = null,
@@ -30,9 +30,9 @@ data class LibraryPermissionView(
 )
 
 data class CreateUserRequest(
-    @field:NotBlank(message = "不能为空")
+    @field:NotBlank(message = "error.empty")
     val username: String,
-    @field:NotBlank(message = "不能为空")
+    @field:NotBlank(message = "error.empty")
     val password: String,
     val role: String? = null,
     val libraries: List<LibraryPermissionInput>? = null,
@@ -65,16 +65,21 @@ data class UserImageSizesView(
 }
 
 data class UserImageSizesUpdate(
-    @field:NotBlank(message = "不能为空")
+    @field:NotBlank(message = "error.empty")
     val poster: String,
-    @field:NotBlank(message = "不能为空")
+    @field:NotBlank(message = "error.empty")
     val backdrop: String,
-    @field:NotBlank(message = "不能为空")
+    @field:NotBlank(message = "error.empty")
     val still: String,
-    @field:NotBlank(message = "不能为空")
+    @field:NotBlank(message = "error.empty")
     val profile: String,
-    @field:NotBlank(message = "不能为空")
+    @field:NotBlank(message = "error.empty")
     val logo: String,
+)
+
+data class UiLocaleUpdate(
+    /** Null or blank = follow system/browser. */
+    val uiLocale: String? = null,
 )
 
 data class AuthUserView(
@@ -84,4 +89,5 @@ data class AuthUserView(
     val disabled: Boolean,
     val libraries: List<LibraryPermissionView> = emptyList(),
     val scrapeLanguage: String? = null,
+    val uiLocale: String? = null,
 )
