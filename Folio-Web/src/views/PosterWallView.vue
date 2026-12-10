@@ -1619,7 +1619,7 @@ onBeforeUnmount(() => {
               >
                 <button type="button" class="continue-main" @click="openContinue(item)">
                   <span class="continue-poster">
-                    <PosterMedia :src="item.posterUrl" :alt="item.workTitle" />
+                    <PosterMedia :src="item.posterUrl" :alt="item.workTitle" :adult="item.adult" />
                   </span>
                   <span class="continue-copy">
                     <strong>{{ item.workTitle }}</strong>
@@ -1674,7 +1674,7 @@ onBeforeUnmount(() => {
                 >
                   <span class="continue-main">
                     <span class="continue-poster">
-                      <PosterMedia :src="item.posterUrl" :alt="item.workTitle" />
+                      <PosterMedia :src="item.posterUrl" :alt="item.workTitle" :adult="item.adult" />
                     </span>
                     <span class="continue-copy">
                       <strong>{{ item.workTitle }}</strong>

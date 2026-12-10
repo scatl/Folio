@@ -22,9 +22,10 @@ final _levelHead = RegExp(
 
 final _bracket = RegExp(r'\[([^\]]*)\]');
 
-/// 客户端诊断日志：`时间 [tag] 正文`
+/// 客户端诊断日志：`时间 [tag] 正文` 或 `时间 LEVEL [tag] 正文`
 final _clientLine = RegExp(
   r'^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}:\d{2})(?:[.,]\d+)?(?:Z|[+-]\d{2}:?\d{2})?\s+'
+  r'(?:(TRACE|DEBUG|INFO|WARN|WARNING|ERROR|FATAL)\s+)?'
   r'\[([^\]]+)\]\s?(.*)$',
 );
 
@@ -105,6 +106,17 @@ LogEntry _entry(String line) {
       message: server.group(7) ?? '',
     );
   }
+  final client = _clientLine.firstMatch(line);
+  if (client != null) {
+    return LogEntry(
+      level: client.group(3) == null ? LogLevel.info : logLevelOf(client.group(3)),
+      lines: [line],
+      date: client.group(1),
+      time: client.group(2),
+      source: client.group(4) ?? '',
+      message: client.group(5) ?? '',
+    );
+  }
   final leveled = _levelHead.firstMatch(line);
   if (leveled != null) {
     final rest = (leveled.group(4) ?? '').trim();
@@ -114,17 +126,6 @@ LogEntry _entry(String line) {
       date: leveled.group(1),
       time: leveled.group(2),
       message: rest,
-    );
-  }
-  final client = _clientLine.firstMatch(line);
-  if (client != null) {
-    return LogEntry(
-      level: LogLevel.info,
-      lines: [line],
-      date: client.group(1),
-      time: client.group(2),
-      source: client.group(3) ?? '',
-      message: client.group(4) ?? '',
     );
   }
   final plain = _timestampLine.firstMatch(line);

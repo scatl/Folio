@@ -31,17 +31,20 @@ interface ArtworkRepository : JpaRepository<Artwork, Long> {
 
     fun findByOwnerTypeAndKind(ownerType: OwnerType, kind: ArtworkKind, pageable: Pageable): Page<Artwork>
 
+    /** Login backdrop: random work posters, always excluding adult-flagged titles. */
     @Query(
         value = """
             SELECT a.remote_url
             FROM artworks a
             INNER JOIN (
-                SELECT MIN(id) AS id
-                FROM artworks
-                WHERE owner_type = :ownerType
-                  AND kind = :kind
-                  AND remote_url <> ''
-                GROUP BY owner_id
+                SELECT MIN(a2.id) AS id
+                FROM artworks a2
+                INNER JOIN works w ON w.id = a2.owner_id
+                WHERE a2.owner_type = :ownerType
+                  AND a2.kind = :kind
+                  AND a2.remote_url <> ''
+                  AND (w.adult IS NULL OR w.adult = 0)
+                GROUP BY a2.owner_id
                 ORDER BY RAND()
                 LIMIT 60
             ) picked ON picked.id = a.id

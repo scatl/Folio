@@ -101,6 +101,7 @@ class SessionViewModel extends Notifier<SessionUiState> {
         libraries: user.libraries,
         scrapeLanguage: user.scrapeLanguage ?? '',
         uiLocale: needsSetup ? '' : (user.uiLocale ?? ''),
+        adultContent: user.adultContent,
         setupComplete: !needsSetup,
       );
       if (state.isAdmin) unawaited(refreshTaskBadge());
@@ -154,6 +155,7 @@ class SessionViewModel extends Notifier<SessionUiState> {
       libraries: user.libraries,
       scrapeLanguage: user.scrapeLanguage ?? '',
       uiLocale: needsSetup ? '' : (user.uiLocale ?? ''),
+      adultContent: user.adultContent,
       setupComplete: !needsSetup,
       bootstrapping: false,
     );
@@ -167,6 +169,10 @@ class SessionViewModel extends Notifier<SessionUiState> {
 
   void setUiLocale(String? locale) {
     state = state.copyWith(uiLocale: locale ?? '');
+  }
+
+  void setAdultContent(String mode) {
+    state = state.copyWith(adultContent: mode);
   }
 
   Future<void> signOut() async {
@@ -189,6 +195,7 @@ class SessionViewModel extends Notifier<SessionUiState> {
       libraries: const [],
       scrapeLanguage: '',
       uiLocale: '',
+      adultContent: 'blur',
       setupComplete: false,
       taskBadge: 0,
       reviewTotal: 0,

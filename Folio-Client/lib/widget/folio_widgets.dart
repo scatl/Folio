@@ -1,14 +1,18 @@
 import 'dart:math' as math;
+import 'dart:ui';
 
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import 'package:folio/api/entity/models.dart';
+import 'package:folio/i18n/folio_i18n.dart';
+import 'package:folio/session/session_view_model.dart';
 import 'package:folio/theme/folio_theme.dart';
+import 'package:folio/util/adult_content.dart';
 import 'package:folio/util/app_log.dart';
 import 'package:folio/util/image_source.dart';
-import 'package:folio/i18n/folio_i18n.dart';
 
 String? resolveFolioImageUrl(
   BuildContext context,
@@ -107,7 +111,7 @@ class PosterCard extends StatelessWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  PosterImage(url: work.posterUrl, fallback: work.title),
+                  PosterImage(url: work.posterUrl, fallback: work.title, adult: work.adult),
                   const DecoratedBox(
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
@@ -208,12 +212,14 @@ class PosterImage extends StatefulWidget {
     this.fallback = '',
     this.sizeKind = ImageSizeKind.poster,
     this.fit = BoxFit.cover,
+    this.adult,
   });
 
   final String? url;
   final String fallback;
   final ImageSizeKind sizeKind;
   final BoxFit fit;
+  final bool? adult;
 
   /// 占位：低对比柔和底 + 无彩色 Folio mark（避免对角半透明渐变留下色带）。
   static Widget placeholder() {
@@ -282,30 +288,44 @@ class _PosterImageState extends State<PosterImage> {
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final width = constraints.hasBoundedWidth ? constraints.maxWidth : null;
-        final height = constraints.hasBoundedHeight ? constraints.maxHeight : null;
-        final fallbackBox = PosterImage.placeholder();
-        final url = resolveFolioImageUrl(context, widget.url, kind: widget.sizeKind)?.trim();
-        final image = url == null || url.isEmpty
-            ? fallbackBox
-            : CachedNetworkImage(
-                imageUrl: url,
-                width: width,
-                height: height,
-                memCacheWidth: width == null ? null : folioMemCachePx(context, width),
-                fit: widget.fit,
-                fadeInDuration: Duration.zero,
-                fadeOutDuration: Duration.zero,
-                placeholder: (_, _) => fallbackBox,
-                errorWidget: (_, _, error) {
-                  _logFail(url, error);
-                  return fallbackBox;
-                },
+    return Consumer(
+      builder: (context, ref, _) {
+        final blur = shouldBlurAdult(
+          ref.watch(sessionProvider.select((session) => session.adultContent)),
+          widget.adult,
+        );
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final width = constraints.hasBoundedWidth ? constraints.maxWidth : null;
+            final height = constraints.hasBoundedHeight ? constraints.maxHeight : null;
+            final fallbackBox = PosterImage.placeholder();
+            final url = resolveFolioImageUrl(context, widget.url, kind: widget.sizeKind)?.trim();
+            Widget image = url == null || url.isEmpty
+                ? fallbackBox
+                : CachedNetworkImage(
+                    imageUrl: url,
+                    width: width,
+                    height: height,
+                    memCacheWidth: width == null ? null : folioMemCachePx(context, width),
+                    fit: widget.fit,
+                    fadeInDuration: Duration.zero,
+                    fadeOutDuration: Duration.zero,
+                    placeholder: (_, _) => fallbackBox,
+                    errorWidget: (_, _, error) {
+                      _logFail(url, error);
+                      return fallbackBox;
+                    },
+                  );
+            if (blur) {
+              image = ImageFiltered(
+                imageFilter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+                child: Transform.scale(scale: 1.08, child: image),
               );
-        if (width == null && height == null) return image;
-        return SizedBox(width: width, height: height, child: image);
+            }
+            if (width == null && height == null) return image;
+            return SizedBox(width: width, height: height, child: ClipRect(child: image));
+          },
+        );
       },
     );
   }

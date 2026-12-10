@@ -74,7 +74,7 @@ CREATE TABLE external_ids (
     owner_type VARCHAR(16) NOT NULL,
     owner_id BIGINT NOT NULL,
     provider VARCHAR(16) NOT NULL,
-    external_id VARCHAR(64) NOT NULL,
+    external_id VARCHAR(512) NOT NULL,
     PRIMARY KEY (id),
     UNIQUE KEY uk_external_id (owner_type, provider, external_id),
     KEY idx_external_owner (owner_type, owner_id)
@@ -559,6 +559,7 @@ CREATE TABLE app_user_settings (
     tmdb_profile_size VARCHAR(32) NOT NULL DEFAULT 'original',
     tmdb_logo_size VARCHAR(32) NOT NULL DEFAULT 'original',
     ui_locale VARCHAR(16) NULL,
+    adult_content VARCHAR(16) NOT NULL DEFAULT 'blur',
     updated_at DATETIME(6) NOT NULL,
     PRIMARY KEY (user_id),
     CONSTRAINT fk_app_user_settings_user FOREIGN KEY (user_id) REFERENCES app_users (id) ON DELETE CASCADE

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { shouldBlurAdult } from '../lib/adultContent'
 import { displayImageUrl, type ImageSizeKind } from '../lib/imageSource'
 
 const props = withDefaults(
@@ -11,6 +12,8 @@ const props = withDefaults(
     fit?: 'cover' | 'contain'
     /** 套用哪档本地尺寸偏好 */
     sizeKind?: ImageSizeKind
+    /** 成人标记；账号设为 blur 时自动模糊 */
+    adult?: boolean | null
   }>(),
   {
     src: null,
@@ -18,8 +21,11 @@ const props = withDefaults(
     loading: 'lazy',
     fit: 'cover',
     sizeKind: 'poster',
+    adult: null,
   },
 )
+
+const blurred = computed(() => shouldBlurAdult(props.adult))
 
 const failed = ref(false)
 const ready = ref(false)
@@ -56,7 +62,7 @@ function bindImg(el: unknown) {
 </script>
 
 <template>
-  <div class="poster-media">
+  <div class="poster-media" :class="{ blurred }">
     <div v-if="showPlaceholder" class="poster-placeholder" aria-hidden="true">
       <img class="poster-mark" src="/folio-mark.svg" alt="" />
     </div>
@@ -120,6 +126,11 @@ function bindImg(el: unknown) {
 
 .poster-media-img.fit-contain {
   object-fit: contain;
+}
+
+.poster-media.blurred .poster-media-img {
+  filter: blur(18px);
+  transform: scale(1.08);
 }
 
 .poster-mark {

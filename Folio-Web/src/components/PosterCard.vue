@@ -56,7 +56,7 @@ function formatRating(value: number | null) {
     @keydown.space.prevent="emit('select', work.id)"
   >
     <div class="poster-frame">
-      <PosterMedia class="poster-img" :src="work.posterUrl" :alt="work.title" />
+      <PosterMedia class="poster-img" :src="work.posterUrl" :alt="work.title" :adult="work.adult" />
       <div class="poster-veil" />
       <button type="button" class="mark" :aria-label="t('browse.watchStatus')" :aria-expanded="menuOpen" @click="toggleMenu">
         {{ watchLabel(work.watchState) || t('common.mark') }}

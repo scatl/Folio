@@ -50,14 +50,14 @@ object ServerLogFiles {
             .map { it.view }
     }
 
-    fun read(directory: Path, name: String, maxLines: Int = MAX_LINES): ServerLogContentView {
-        val meta = parse(name) ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.logNameInvalid")
+    fun resolveFile(directory: Path, name: String): Path {
+        parse(name) ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.logNameInvalid")
         val realDir = try {
             directory.toRealPath()
         } catch (_: IOException) {
             throw ResponseStatusException(HttpStatus.NOT_FOUND, "error.logDirMissing")
         }
-        val file = realDir.resolve(meta.name)
+        val file = realDir.resolve(name)
         if (!Files.isRegularFile(file)) {
             throw ResponseStatusException(HttpStatus.NOT_FOUND, "error.logFileMissing")
         }
@@ -65,6 +65,12 @@ object ServerLogFiles {
         if (realFile.parent != realDir) {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.logFileInvalid")
         }
+        return realFile
+    }
+
+    fun read(directory: Path, name: String, maxLines: Int = MAX_LINES): ServerLogContentView {
+        val meta = parse(name) ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.logNameInvalid")
+        val realFile = resolveFile(directory, name)
         val tail = try {
             open(realFile, meta.compressed).use { tailLines(it, maxLines) }
         } catch (_: ZipException) {

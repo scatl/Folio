@@ -85,6 +85,7 @@ class WatchlistService(
             year = year,
             posterUrl = card.posterUrl,
             subtitle = if (year != null) ui("common.kindYear", mapOf("kind" to kindLabel, "year" to year)) else kindLabel,
+            adult = card.adult,
         )
     }
 }

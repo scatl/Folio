@@ -1322,7 +1322,7 @@ class _WatchCard extends StatelessWidget {
               aspectRatio: 2 / 3,
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(8),
-                child: PosterImage(url: item.posterUrl, fallback: item.workTitle),
+                child: PosterImage(url: item.posterUrl, fallback: item.workTitle, adult: item.adult),
               ),
             ),
             const SizedBox(height: 8),
@@ -1417,7 +1417,7 @@ class _ContinueCard extends ConsumerWidget {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    PosterImage(url: item.posterUrl, fallback: item.workTitle),
+                    PosterImage(url: item.posterUrl, fallback: item.workTitle, adult: item.adult),
                     if (ratio > 0)
                       Positioned(
                         left: 6,

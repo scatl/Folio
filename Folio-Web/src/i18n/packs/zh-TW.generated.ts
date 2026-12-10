@@ -24,6 +24,7 @@ export const messages = {
     "retry": "重試",
     "refresh": "重新整理",
     "refreshing": "重新整理中…",
+    "download": "下載",
     "search": "搜尋",
     "remove": "移除",
     "rename": "重新命名",
@@ -421,7 +422,12 @@ export const messages = {
     "hubMatchSub": "閾值、定時掃描、目錄監聽",
     "hubWorkerSub": "並行、間隔、重試",
     "hubAdvancedSub": "介面位址、逾時",
-    "hubAppearanceSub": "介面語言"
+    "hubAppearanceSub": "介面語言、成人內容",
+    "adultContent": "成人內容",
+    "adultContentHint": "控制成人標記作品的海報如何顯示。",
+    "adultContentShow": "正常顯示",
+    "adultContentBlur": "模糊海報",
+    "adultContentHide": "隱藏"
   },
   "error": {
     "empty": "不能為空",
@@ -589,7 +595,8 @@ export const messages = {
     "serverUrlInvalid": "伺服器位址無效",
     "serverSchemeOnly": "僅支援 http 或 https",
     "eventConnectFailed": "事件連線失敗 ({status})",
-    "notSignedInShort": "未登入"
+    "notSignedInShort": "未登入",
+    "unsupportedAdultContent": "不支援的成人內容選項"
   },
   "wall": {
     "title": "海報牆",
@@ -1046,6 +1053,9 @@ export const messages = {
     "thread": "執行緒 {name}",
     "filterOn": "篩選已啟用",
     "refresh": "重新整理",
+    "downloadFailed": "下載失敗",
+    "downloaded": "已儲存到 {path}",
+    "downloadedShort": "已儲存",
     "level": {
       "all": "全部",
       "debug": "偵錯",

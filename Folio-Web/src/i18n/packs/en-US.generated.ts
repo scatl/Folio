@@ -24,6 +24,7 @@ export const messages = {
     "retry": "Retry",
     "refresh": "Refresh",
     "refreshing": "Refreshing…",
+    "download": "Download",
     "search": "Search",
     "remove": "Remove",
     "rename": "Rename",
@@ -421,7 +422,12 @@ export const messages = {
     "hubMatchSub": "Threshold, scans, folder watch",
     "hubWorkerSub": "Concurrency, interval, retries",
     "hubAdvancedSub": "API URLs and timeouts",
-    "hubAppearanceSub": "UI language"
+    "hubAppearanceSub": "Language, adult content",
+    "adultContent": "Adult content",
+    "adultContentHint": "How posters for adult-flagged titles are shown.",
+    "adultContentShow": "Show normally",
+    "adultContentBlur": "Blur posters",
+    "adultContentHide": "Hide"
   },
   "error": {
     "empty": "Required",
@@ -589,7 +595,8 @@ export const messages = {
     "serverUrlInvalid": "Invalid server address",
     "serverSchemeOnly": "Only http or https is supported",
     "eventConnectFailed": "Event connection failed ({status})",
-    "notSignedInShort": "Not signed in"
+    "notSignedInShort": "Not signed in",
+    "unsupportedAdultContent": "Unsupported adult content option"
   },
   "wall": {
     "title": "Poster wall",
@@ -1046,6 +1053,9 @@ export const messages = {
     "thread": "thread {name}",
     "filterOn": "Filters on",
     "refresh": "Refresh",
+    "downloadFailed": "Download failed",
+    "downloaded": "Saved to {path}",
+    "downloadedShort": "Saved",
     "level": {
       "all": "All",
       "debug": "Debug",

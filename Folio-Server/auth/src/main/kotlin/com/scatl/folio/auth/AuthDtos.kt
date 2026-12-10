@@ -82,6 +82,11 @@ data class UiLocaleUpdate(
     val uiLocale: String? = null,
 )
 
+data class AdultContentUpdate(
+    /** show | blur | hide */
+    val adultContent: String,
+)
+
 data class AuthUserView(
     val id: Long,
     val username: String,
@@ -90,4 +95,5 @@ data class AuthUserView(
     val libraries: List<LibraryPermissionView> = emptyList(),
     val scrapeLanguage: String? = null,
     val uiLocale: String? = null,
+    val adultContent: String = "blur",
 )

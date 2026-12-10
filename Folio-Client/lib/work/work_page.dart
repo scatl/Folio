@@ -397,7 +397,11 @@ class _DetailBodyState extends State<_DetailBody> {
                               ? null
                               : _MateRail(parts: widget.parts, currentId: work.id),
                         ),
-                      if (work.seasons.isNotEmpty) _Block(title: folioT(context, 'work.seasonsHeading', {'n': work.seasons.length}), child: _SeasonRail(workId: work.id, seasons: work.seasons)),
+                      if (work.seasons.isNotEmpty)
+                        _Block(
+                          title: folioT(context, 'work.seasonsHeading', {'n': work.seasons.length}),
+                          child: _SeasonRail(workId: work.id, seasons: work.seasons),
+                        ),
                       if (work.overview != null) _Block(title: folioT(context, 'work.overview'), child: Text(work.overview!, style: _body())),
                       if (work.cast.isNotEmpty)
                         _Block(
@@ -688,7 +692,8 @@ class _MetaLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final status = work.status?.trim();
+    final statusRaw = work.status?.trim();
+    final status = statusRaw == null || statusRaw.isEmpty ? null : folioLocalize(context, statusRaw);
     final seasonEpisode = [
       if (work.numberOfSeasons != null) folioT(context, 'work.seasonCountShort', {'n': work.numberOfSeasons}),
       if (work.numberOfEpisodes != null) folioT(context, 'work.episodeCountShort', {'n': work.numberOfEpisodes}),

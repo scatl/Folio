@@ -1,6 +1,8 @@
 package com.scatl.folio.library
 
+import com.scatl.folio.auth.AdultContentPreferenceService
 import com.scatl.folio.auth.LibraryAccessService
+import com.scatl.folio.settings.AdultContentModes
 import com.scatl.folio.settings.FolioSettings
 import com.scatl.folio.util.DisplayLabels
 import com.scatl.folio.util.ProviderLogos
@@ -120,6 +122,7 @@ open class LibraryQueryService(
     private val libraryAccess: LibraryAccessService,
     private val browse: WorkBrowse,
     private val appSettings: FolioSettings,
+    private val adultContent: AdultContentPreferenceService,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -162,6 +165,7 @@ open class LibraryQueryService(
                 videoCodecs = normalized.videoCodecs,
                 audioCodecs = normalized.audioCodecs,
                 subtitle = normalized.subtitle,
+                hideAdult = adultContent.hideAdultForCurrentUser(),
                 offset = normalized.offset,
                 limit = normalized.limit,
             ),
@@ -186,17 +190,21 @@ open class LibraryQueryService(
     open fun listRecentScrapedWorks(limit: Int = 50): PageResult<WorkCard> {
         val size = limit.coerceIn(1, 100)
         val scope = resolveReadableScope(null) ?: return PageResult(emptyList(), 0, size, 0, 0)
+        val hideAdult = adultContent.hideAdultForCurrentUser()
+        val fetch = if (hideAdult) (size * 3).coerceAtMost(100) else size
         val ids = files.findRecentlyMatchedWorkIds(
             MatchStatus.matched,
             scope.restrict,
             scope.libraryIds,
-            PageRequest.of(0, size),
+            PageRequest.of(0, fetch),
         )
         if (ids.isEmpty()) {
             return PageResult(emptyList(), 0, size, 0, 0)
         }
         val byId = works.findAllById(ids).associateBy { requireNotNull(it.id) }
         val rows = ids.mapNotNull { byId[it] }
+            .filter { !hideAdult || !AdultContentModes.isAdult(it.adult) }
+            .take(size)
         val total = files.countDistinctMatchedWorks(MatchStatus.matched, scope.restrict, scope.libraryIds)
         val totalPages = if (total == 0L) 0 else ((total + size - 1) / size).toInt()
         return PageResult(toCards(rows), 0, size, total, totalPages)
@@ -245,9 +253,13 @@ open class LibraryQueryService(
     open fun collectionSiblings(workId: Long): List<WorkCard> {
         libraryAccess.requireWorkReadable(workId)
         val work = works.findById(workId).orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "error.workNotFound") }
+        denyIfHiddenAdult(work.adult)
         val collectionId = work.collectionExternalId?.trim()?.takeIf { it.isNotEmpty() } ?: return emptyList()
         val scope = resolveReadableScope(null) ?: return emptyList()
-        return toCards(works.findLocalInCollection(collectionId, scope.restrict, scope.libraryIds))
+        val hideAdult = adultContent.hideAdultForCurrentUser()
+        val rows = works.findLocalInCollection(collectionId, scope.restrict, scope.libraryIds)
+            .filter { !hideAdult || !AdultContentModes.isAdult(it.adult) }
+        return toCards(rows)
     }
 
     @Transactional(readOnly = true)
@@ -262,16 +274,24 @@ open class LibraryQueryService(
         if (remote == null && localWorks.isEmpty()) {
             throw ResponseStatusException(HttpStatus.NOT_FOUND, "error.collectionNotFound")
         }
+        val hideAdult = adultContent.hideAdultForCurrentUser()
         if (remote != null) {
             val workIdByTmdb = workIdsByTmdb(remote.parts.map { it.id.toString() })
             val catalogWorkIds = workIdByTmdb.values.distinct()
             val localMediaWorkIds = workIdsWithLocalMedia(catalogWorkIds)
-            val parts = remote.parts.map { part ->
+            val adultByWorkId = if (catalogWorkIds.isEmpty()) {
+                emptyMap()
+            } else {
+                works.findAllById(catalogWorkIds).associate { requireNotNull(it.id) to it.adult }
+            }
+            val parts = remote.parts.mapNotNull { part ->
                 val tmdbId = part.id.toString()
                 val title = part.title?.trim()?.takeIf { it.isNotEmpty() }
                     ?: part.originalTitle?.trim()?.takeIf { it.isNotEmpty() }
                     ?: ui("common.untitled")
                 val workId = workIdByTmdb[tmdbId]
+                val adult = workId?.let { adultByWorkId[it] }
+                if (hideAdult && AdultContentModes.isAdult(adult)) return@mapNotNull null
                 CollectionPartView(
                     tmdbId = tmdbId,
                     title = title,
@@ -287,6 +307,7 @@ open class LibraryQueryService(
                     voteCount = part.voteCount,
                     genres = tmdbMovieGenreNames(part.genreIds),
                     originalLanguage = part.originalLanguage?.trim()?.takeIf { it.isNotEmpty() },
+                    adult = adult,
                 )
             }
             return CollectionView(
@@ -299,10 +320,11 @@ open class LibraryQueryService(
                 localCount = parts.count { it.hasLocalMedia },
             )
         }
-        val cards = toCards(localWorks)
+        val visibleLocal = localWorks.filter { !hideAdult || !AdultContentModes.isAdult(it.adult) }
+        val cards = toCards(visibleLocal)
         val cardById = cards.associateBy { it.id }
-        val tmdbByWork = tmdbIdsByWork(localWorks.mapNotNull { it.id })
-        val parts = localWorks.mapNotNull { work ->
+        val tmdbByWork = tmdbIdsByWork(visibleLocal.mapNotNull { it.id })
+        val parts = visibleLocal.mapNotNull { work ->
             val workId = work.id ?: return@mapNotNull null
             val card = cardById[workId]
             CollectionPartView(
@@ -320,6 +342,7 @@ open class LibraryQueryService(
                 voteCount = card?.voteCount,
                 genres = card?.genres.orEmpty(),
                 originalLanguage = work.originalLanguage?.trim()?.takeIf { it.isNotEmpty() },
+                adult = work.adult,
             )
         }
         val name = localWorks.firstNotNullOfOrNull { it.collectionName?.trim()?.takeIf { value -> value.isNotEmpty() } } ?: id
@@ -563,10 +586,18 @@ open class LibraryQueryService(
             creditRows.map { it.providerMediaId to mediaTypeToWorkKind(it.mediaType) },
         )
         val localMediaWorkIds = workIdsWithLocalMedia(workIdByKey.values.distinct())
+        val adultByWorkId = if (workIdByKey.isEmpty()) {
+            emptyMap()
+        } else {
+            works.findAllById(workIdByKey.values.distinct()).associate { requireNotNull(it.id) to it.adult }
+        }
+        val hideAdult = adultContent.hideAdultForCurrentUser()
         val creditViews = creditRows
-            .map { row ->
+            .mapNotNull { row ->
                 val kind = mediaTypeToWorkKind(row.mediaType)
                 val workId = kind?.let { workIdByKey[row.providerMediaId to it] }
+                val adult = workId?.let { adultByWorkId[it] }
+                if (hideAdult && AdultContentModes.isAdult(adult)) return@mapNotNull null
                 PersonWorkCreditView(
                     mediaType = if (kind == WorkKind.series) "tv" else "movie",
                     tmdbId = row.providerMediaId,
@@ -580,6 +611,7 @@ open class LibraryQueryService(
                     department = row.department,
                     workId = workId,
                     hasLocalMedia = workId != null && workId in localMediaWorkIds,
+                    adult = adult,
                 )
             }
             .sortedWith(personCreditComparator())
@@ -645,9 +677,13 @@ open class LibraryQueryService(
                 department = credit.department?.trim()?.takeIf { it.isNotEmpty() },
                 workId = workId,
                 hasLocalMedia = workId in localMediaWorkIds,
+                adult = work.adult,
             )
         }
-        val creditViews = byWork.values.sortedWith(personCreditComparator())
+        val hideAdult = adultContent.hideAdultForCurrentUser()
+        val creditViews = byWork.values
+            .filter { !hideAdult || !AdultContentModes.isAdult(it.adult) }
+            .sortedWith(personCreditComparator())
         return PersonDetailView(
             provider = provider.name,
             externalId = personId,
@@ -738,6 +774,7 @@ open class LibraryQueryService(
     open fun workCard(id: Long): WorkCard {
         libraryAccess.requireWorkReadable(id)
         val work = works.findById(id).orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "error.workNotFound") }
+        denyIfHiddenAdult(work.adult)
         return toCards(listOf(work)).first()
     }
 
@@ -782,7 +819,14 @@ open class LibraryQueryService(
                 work.popularity,
                 preferred?.overview,
                 watchStates[id],
+                work.adult,
             )
+        }
+    }
+
+    private fun denyIfHiddenAdult(adult: Boolean?) {
+        if (adultContent.hideAdultForCurrentUser() && AdultContentModes.isAdult(adult)) {
+            throw ResponseStatusException(HttpStatus.NOT_FOUND, "error.workNotFound")
         }
     }
 
@@ -828,6 +872,7 @@ open class LibraryQueryService(
     open fun work(id: Long): WorkView {
         libraryAccess.requireWorkReadable(id)
         val work = works.findById(id).orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "error.workNotFound") }
+        denyIfHiddenAdult(work.adult)
         val libraryFileRows = files.findByWork_IdOrderByIdAsc(id)
         val localEpisodeIds = files.findEpisodeIdsByWorkId(id).toSet()
         val episodeRows = episodes.findByWorkIdOrderByEpisodeNumberAsc(id)

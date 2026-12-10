@@ -13,6 +13,7 @@ import com.scatl.folio.repository.AppUserRepository
 import com.scatl.folio.repository.AppUserSettingsRepository
 import com.scatl.folio.repository.ArtworkRepository
 import com.scatl.folio.repository.UserLibraryPermissionRepository
+import com.scatl.folio.settings.AdultContentModes
 import com.scatl.folio.settings.UiLocales
 import com.scatl.folio.util.TmdbImageUrls
 import jakarta.persistence.EntityManager
@@ -71,6 +72,22 @@ open class AuthService(
             AppUserSettings().apply { this.userId = userId }
         }
         row.uiLocale = locale
+        row.updatedAt = Instant.now()
+        userSettings.save(row)
+        return view(user)
+    }
+
+    @Transactional
+    open fun updateAdultContent(username: String, body: AdultContentUpdate): AuthUserView {
+        val user = users.findByUsername(username.trim())
+            ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED, "error.unauthorized")
+        val userId = user.id ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED, "error.unauthorized")
+        val mode = AdultContentModes.choices.firstOrNull { it.equals(body.adultContent.trim(), ignoreCase = true) }
+            ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.unsupportedAdultContent")
+        val row = userSettings.findById(userId).orElseGet {
+            AppUserSettings().apply { this.userId = userId }
+        }
+        row.adultContent = mode
         row.updatedAt = Instant.now()
         userSettings.save(row)
         return view(user)
@@ -213,21 +230,25 @@ open class AuthService(
     private fun view(user: AppUser): AuthUserView =
         view(user, libraryPermissions.findByIdUserId(requireNotNull(user.id)))
 
-    private fun view(user: AppUser, rows: List<UserLibraryPermission>) = AuthUserView(
-        id = requireNotNull(user.id),
-        username = user.username,
-        role = user.role.name,
-        disabled = user.disabled,
-        libraries = if (user.role == UserRole.ADMIN) {
-            emptyList()
-        } else {
-            rows
-                .sortedBy { it.id.libraryId }
-                .map { LibraryPermissionView(it.id.libraryId, it.access.name) }
-        },
-        scrapeLanguage = appSettings.current().tmdbLanguage,
-        uiLocale = userSettings.findById(requireNotNull(user.id)).orElse(null)?.uiLocale,
-    )
+    private fun view(user: AppUser, rows: List<UserLibraryPermission>): AuthUserView {
+        val settings = userSettings.findById(requireNotNull(user.id)).orElse(null)
+        return AuthUserView(
+            id = requireNotNull(user.id),
+            username = user.username,
+            role = user.role.name,
+            disabled = user.disabled,
+            libraries = if (user.role == UserRole.ADMIN) {
+                emptyList()
+            } else {
+                rows
+                    .sortedBy { it.id.libraryId }
+                    .map { LibraryPermissionView(it.id.libraryId, it.access.name) }
+            },
+            scrapeLanguage = appSettings.current().tmdbLanguage,
+            uiLocale = settings?.uiLocale,
+            adultContent = AdultContentModes.normalize(settings?.adultContent),
+        )
+    }
 
     private fun replaceLibraries(userId: Long, role: UserRole, inputs: List<LibraryPermissionInput>) {
         libraryPermissions.deleteByUserId(userId)

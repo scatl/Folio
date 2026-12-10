@@ -105,6 +105,12 @@ class AuthController(
         @RequestBody body: UiLocaleUpdate,
     ): AuthUserView = authService.updateUiLocale(authentication.name, body)
 
+    @PutMapping("/adult-content")
+    fun updateAdultContent(
+        authentication: Authentication,
+        @RequestBody body: AdultContentUpdate,
+    ): AuthUserView = authService.updateAdultContent(authentication.name, body)
+
     @GetMapping("/image-sizes")
     fun imageSizes(authentication: Authentication): ResponseEntity<UserImageSizesView> =
         ResponseEntity.ok()

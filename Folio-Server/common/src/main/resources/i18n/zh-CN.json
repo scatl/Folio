@@ -23,6 +23,7 @@
     "retry": "重试",
     "refresh": "刷新",
     "refreshing": "刷新中…",
+    "download": "下载",
     "search": "搜索",
     "remove": "移除",
     "rename": "重命名",
@@ -420,7 +421,12 @@
     "hubMatchSub": "阈值、定时扫描、目录监听",
     "hubWorkerSub": "并发、间隔、重试",
     "hubAdvancedSub": "接口地址、超时",
-    "hubAppearanceSub": "界面语言"
+    "hubAppearanceSub": "界面语言、成人内容",
+    "adultContent": "成人内容",
+    "adultContentHint": "控制成人标记作品的海报如何显示。",
+    "adultContentShow": "正常显示",
+    "adultContentBlur": "模糊海报",
+    "adultContentHide": "隐藏"
   },
   "error": {
     "empty": "不能为空",
@@ -588,7 +594,8 @@
     "serverUrlInvalid": "服务端地址无效",
     "serverSchemeOnly": "仅支持 http 或 https",
     "eventConnectFailed": "事件连接失败 ({status})",
-    "notSignedInShort": "未登录"
+    "notSignedInShort": "未登录",
+    "unsupportedAdultContent": "不支持的成人内容选项"
   },
   "wall": {
     "title": "海报墙",
@@ -1045,6 +1052,9 @@
     "thread": "线程 {name}",
     "filterOn": "筛选已启用",
     "refresh": "刷新",
+    "downloadFailed": "下载失败",
+    "downloaded": "已保存到 {path}",
+    "downloadedShort": "已保存",
     "level": {
       "all": "全部",
       "debug": "调试",

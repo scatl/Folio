@@ -23,6 +23,7 @@
     "retry": "再試行",
     "refresh": "更新",
     "refreshing": "更新中…",
+    "download": "ダウンロード",
     "search": "検索",
     "remove": "削除",
     "rename": "名前を変更",
@@ -420,7 +421,12 @@
     "hubMatchSub": "閾値・定期スキャン・監視",
     "hubWorkerSub": "同時実行・間隔・再試行",
     "hubAdvancedSub": "API URL とタイムアウト",
-    "hubAppearanceSub": "表示言語"
+    "hubAppearanceSub": "言語、成人向けコンテンツ",
+    "adultContent": "成人向けコンテンツ",
+    "adultContentHint": "成人向け作品のポスターの表示方法を選びます。",
+    "adultContentShow": "通常表示",
+    "adultContentBlur": "ポスターをぼかす",
+    "adultContentHide": "非表示"
   },
   "error": {
     "empty": "必須です",
@@ -588,7 +594,8 @@
     "serverUrlInvalid": "サーバーアドレスが無効です",
     "serverSchemeOnly": "http または https のみ対応",
     "eventConnectFailed": "イベント接続失敗 ({status})",
-    "notSignedInShort": "未サインイン"
+    "notSignedInShort": "未サインイン",
+    "unsupportedAdultContent": "未対応の成人向けコンテンツ設定です"
   },
   "wall": {
     "title": "ポスター一覧",
@@ -1045,6 +1052,9 @@
     "thread": "スレッド {name}",
     "filterOn": "絞り込み中",
     "refresh": "更新",
+    "downloadFailed": "ダウンロードに失敗しました",
+    "downloaded": "{path} に保存しました",
+    "downloadedShort": "保存しました",
     "level": {
       "all": "すべて",
       "debug": "デバッグ",

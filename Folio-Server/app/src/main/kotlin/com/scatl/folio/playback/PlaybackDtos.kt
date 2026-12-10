@@ -60,4 +60,5 @@ data class ContinueWatchView(
     val episodeNumber: Int?,
     val episodeTitle: String?,
     val subtitle: String,
+    val adult: Boolean? = null,
 )
