@@ -4,11 +4,13 @@ import com.scatl.folio.entity.Episode
 import com.scatl.folio.entity.LibraryFile
 import com.scatl.folio.entity.Season
 import com.scatl.folio.entity.Work
+import com.scatl.folio.auth.AdultContentPreferenceService
 import com.scatl.folio.auth.LibraryAccessService
 import com.scatl.folio.library.LibraryQueryService
 import com.scatl.folio.library.ScrapeEventHub
 import com.scatl.folio.library.WatchStates
 import com.scatl.folio.repository.AppUserRepository
+import com.scatl.folio.settings.AdultContentModes
 import com.scatl.folio.settings.FolioSettings
 import com.scatl.folio.repository.EpisodeRepository
 import com.scatl.folio.repository.LibraryFileRepository
@@ -40,6 +42,7 @@ class PlaybackProgressService(
     private val settings: FolioSettings,
     private val events: ScrapeEventHub,
     private val libraryAccess: LibraryAccessService,
+    private val adultContent: AdultContentPreferenceService,
 ) {
     private val timeFmt = DateTimeFormatter.ISO_OFFSET_DATE_TIME
 
@@ -144,6 +147,7 @@ class PlaybackProgressService(
     fun continueWatching(username: String, limit: Int): List<ContinueWatchView> {
         val userId = requireUserId(username)
         val cap = limit.coerceIn(1, 50)
+        val hideAdult = adultContent.hideAdultForUser(userId)
         val seenWorks = linkedSetOf<Long>()
         val out = mutableListOf<ContinueWatchView>()
         for (row in progress.findLatestRowsPerWork(userId)) {
@@ -151,6 +155,7 @@ class PlaybackProgressService(
             if (!seenWorks.add(workId)) continue
             val resolved = resolvePlayTarget(userId, row) ?: continue
             val work = works.findById(workId).orElse(null) ?: continue
+            if (hideAdult && AdultContentModes.isAdult(work.adult)) continue
             out += toContinue(row, work, resolved)
             if (out.size >= cap) break
         }
@@ -272,6 +277,7 @@ class PlaybackProgressService(
             episodeNumber = episode?.episodeNumber,
             episodeTitle = episode?.title,
             subtitle = subtitle,
+            adult = work.adult,
         )
     }
 

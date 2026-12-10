@@ -27,6 +27,7 @@ class _Auth {
   final logout = '$_base/logout';
   final me = '$_base/me';
   final uiLocale = '$_base/ui-locale';
+  final adultContent = '$_base/adult-content';
   final imageSizes = '$_base/image-sizes';
   final posters = '$_base/posters';
   final account = '$_base/account';
@@ -119,6 +120,7 @@ class _Logs {
 
   final list = _base;
   final content = '$_base/content';
+  final download = '$_base/download';
 }
 
 class _Collections {

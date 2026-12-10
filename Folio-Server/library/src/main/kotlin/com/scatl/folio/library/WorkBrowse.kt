@@ -91,6 +91,9 @@ class WorkBrowse(private val em: EntityManager) {
             where.append(" AND w.kind = :kind")
             sql["kind"] = it
         }
+        if (request.hideAdult) {
+            where.append(" AND (w.adult IS NULL OR w.adult = 0)")
+        }
         appendSearch(where, sql, request.raw, request.text, request.searchYear)
         if (request.genreIds.isNotEmpty()) {
             where.append(" AND EXISTS (SELECT 1 FROM work_genres wg WHERE wg.work_id = w.id AND wg.genre_id IN (:genreIds))")
@@ -547,6 +550,7 @@ class WorkBrowse(private val em: EntityManager) {
         val videoCodecs: List<String>,
         val audioCodecs: List<String>,
         val subtitle: String?,
+        val hideAdult: Boolean = false,
         val offset: Int,
         val limit: Int,
     )

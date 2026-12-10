@@ -14,14 +14,16 @@ import {
   listUsers,
   revokeMyDevice,
   updateSettings,
+  updateAdultContent,
   updateUiLocale,
   updateUser,
 } from '../api/client'
 import type { AppSettings, AuthDevice, AuthLoginLog, AuthUser, MediaLibrary, TmdbImageSizes, UserImageSizes } from '../api/types'
-import { changeAccount, currentUser, loadSession, refreshUserImageSizes, signOut } from '../auth/session'
+import { changeAccount, currentUser, loadSession, refreshUserImageSizes, sessionEpoch, signOut } from '../auth/session'
 import FolioCheck from '../components/FolioCheck.vue'
 import FolioRadio from '../components/FolioRadio.vue'
 import { applyUiLocalePreference } from '../i18n'
+import { ADULT_CONTENT_MODES, normalizeAdultContent, type AdultContentMode } from '../lib/adultContent'
 import { confirmDialog } from '../lib/confirm'
 import { SCRAPE_LANGUAGES, scrapeLanguageLabel } from '../lib/scrapeLanguage'
 import { UI_LOCALES, uiLocaleLabel } from '../lib/uiLocale'
@@ -120,6 +122,8 @@ const form = reactive({
 const languageDialogOpen = ref(false)
 const uiLocaleDialogOpen = ref(false)
 const uiLocaleSaving = ref(false)
+const adultContentDialogOpen = ref(false)
+const adultContentSaving = ref(false)
 const languageEditable = computed(() => !!snapshot.value?.tmdbLanguageEditable)
 const languageHint = computed(() =>
   languageEditable.value
@@ -132,6 +136,13 @@ const uiLocaleDisplay = computed(() =>
     ? uiLocaleLabel(uiLocalePreference.value)
     : t('common.followSystem'),
 )
+const adultContentPreference = computed(() => normalizeAdultContent(currentUser.value?.adultContent))
+const adultContentLabels = computed<Record<AdultContentMode, string>>(() => ({
+  show: t('settings.adultContentShow'),
+  blur: t('settings.adultContentBlur'),
+  hide: t('settings.adultContentHide'),
+}))
+const adultContentDisplay = computed(() => adultContentLabels.value[adultContentPreference.value])
 
 function openLanguageDialog() {
   if (!languageEditable.value) return
@@ -162,6 +173,35 @@ async function pickUiLocale(code: string | null) {
     showToast(e instanceof Error ? e.message : t('settings.saveFailed'))
   } finally {
     uiLocaleSaving.value = false
+  }
+}
+
+function openAdultContentDialog() {
+  adultContentDialogOpen.value = true
+}
+
+async function pickAdultContent(mode: AdultContentMode) {
+  if (adultContentSaving.value) return
+  if (mode === adultContentPreference.value) {
+    adultContentDialogOpen.value = false
+    return
+  }
+  adultContentSaving.value = true
+  try {
+    const user = await updateAdultContent(mode)
+    if (currentUser.value) {
+      currentUser.value = {
+        ...currentUser.value,
+        adultContent: normalizeAdultContent(user.adultContent),
+      }
+    }
+    sessionEpoch.value += 1
+    adultContentDialogOpen.value = false
+    showToast(t('settings.saved'))
+  } catch (e) {
+    showToast(e instanceof Error ? e.message : t('settings.saveFailed'))
+  } finally {
+    adultContentSaving.value = false
   }
 }
 
@@ -823,6 +863,14 @@ onMounted(async () => {
               <span class="size-input-chevron" aria-hidden="true">›</span>
             </button>
           </label>
+          <label class="size-field">
+            <span>{{ t('settings.adultContent') }}</span>
+            <button type="button" class="size-input" @click="openAdultContentDialog">
+              <span class="size-input-value language-value">{{ adultContentDisplay }}</span>
+              <span class="size-input-chevron" aria-hidden="true">›</span>
+            </button>
+            <small class="hint">{{ t('settings.adultContentHint') }}</small>
+          </label>
         </section>
 
         <section v-show="section === 'account'">
@@ -1388,6 +1436,35 @@ onMounted(async () => {
             >
               <span>{{ item.label }}</span>
               <span v-if="uiLocalePreference === item.code" class="size-check">✓</span>
+            </button>
+          </li>
+        </ul>
+      </div>
+    </div>
+    <div
+      v-if="adultContentDialogOpen"
+      class="size-overlay"
+      @click.self="adultContentDialogOpen = false"
+    >
+      <div class="size-dialog" role="dialog" aria-modal="true" :aria-label="t('settings.adultContent')">
+        <header class="size-dialog-head">
+          <div class="size-dialog-titles">
+            <h2>{{ t('settings.adultContent') }}</h2>
+          </div>
+          <button type="button" class="ghost" @click="adultContentDialogOpen = false">{{ t('common.close') }}</button>
+        </header>
+        <div class="size-dialog-rule" />
+        <ul class="size-options">
+          <li v-for="mode in ADULT_CONTENT_MODES" :key="mode">
+            <button
+              type="button"
+              class="size-option language-option"
+              :class="{ active: adultContentPreference === mode }"
+              :disabled="adultContentSaving"
+              @click="pickAdultContent(mode)"
+            >
+              <span>{{ adultContentLabels[mode as AdultContentMode] }}</span>
+              <span v-if="adultContentPreference === mode" class="size-check">✓</span>
             </button>
           </li>
         </ul>

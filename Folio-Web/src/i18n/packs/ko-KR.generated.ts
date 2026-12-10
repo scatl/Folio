@@ -24,6 +24,7 @@ export const messages = {
     "retry": "다시 시도",
     "refresh": "새로고침",
     "refreshing": "새로고침 중…",
+    "download": "다운로드",
     "search": "검색",
     "remove": "제거",
     "rename": "이름 변경",
@@ -421,7 +422,12 @@ export const messages = {
     "hubMatchSub": "임계값, 스캔, 폴더 감시",
     "hubWorkerSub": "동시성, 간격, 재시도",
     "hubAdvancedSub": "API URL과 시간 제한",
-    "hubAppearanceSub": "인터페이스 언어"
+    "hubAppearanceSub": "언어, 성인 콘텐츠",
+    "adultContent": "성인 콘텐츠",
+    "adultContentHint": "성인 표시 작품의 포스터를 어떻게 보여줄지 설정합니다.",
+    "adultContentShow": "정상 표시",
+    "adultContentBlur": "포스터 흐리게",
+    "adultContentHide": "숨기기"
   },
   "error": {
     "empty": "필수입니다",
@@ -589,7 +595,8 @@ export const messages = {
     "serverUrlInvalid": "잘못된 서버 주소",
     "serverSchemeOnly": "http 또는 https만 지원",
     "eventConnectFailed": "이벤트 연결 실패 ({status})",
-    "notSignedInShort": "로그인되지 않음"
+    "notSignedInShort": "로그인되지 않음",
+    "unsupportedAdultContent": "지원하지 않는 성인 콘텐츠 옵션입니다"
   },
   "wall": {
     "title": "포스터 벽",
@@ -1046,6 +1053,9 @@ export const messages = {
     "thread": "스레드 {name}",
     "filterOn": "필터 켜짐",
     "refresh": "새로고침",
+    "downloadFailed": "다운로드 실패",
+    "downloaded": "{path}에 저장했습니다",
+    "downloadedShort": "저장했습니다",
     "level": {
       "all": "전체",
       "debug": "디버그",

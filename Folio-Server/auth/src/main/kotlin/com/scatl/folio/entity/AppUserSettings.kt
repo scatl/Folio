@@ -32,6 +32,10 @@ open class AppUserSettings {
     @Column(name = "ui_locale", length = 16)
     open var uiLocale: String? = null
 
+    /** show | blur | hide — how adult-flagged works appear for this account. */
+    @Column(name = "adult_content", nullable = false, length = 16)
+    open var adultContent: String = "blur"
+
     @Column(name = "updated_at", nullable = false)
     open var updatedAt: Instant = Instant.EPOCH
 }

@@ -190,7 +190,7 @@ extension _PlayerCatalogSheet on _PlayerPageState {
                   child: SizedBox(
                     width: 48,
                     height: 72,
-                    child: PosterImage(url: mate.posterUrl, fallback: mate.title),
+                    child: PosterImage(url: mate.posterUrl, fallback: mate.title, adult: mate.adult),
                   ),
                 ),
                 const SizedBox(width: 12),

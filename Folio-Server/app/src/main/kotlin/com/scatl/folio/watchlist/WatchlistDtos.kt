@@ -19,4 +19,5 @@ data class WatchlistItemView(
     val year: Int?,
     val posterUrl: String?,
     val subtitle: String,
+    val adult: Boolean? = null,
 )

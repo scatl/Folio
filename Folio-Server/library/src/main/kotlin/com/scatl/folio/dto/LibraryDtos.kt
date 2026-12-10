@@ -43,6 +43,7 @@ data class CollectionPartView(
     val voteCount: Int? = null,
     val genres: List<String> = emptyList(),
     val originalLanguage: String? = null,
+    val adult: Boolean? = null,
 )
 
 data class CollectionView(
@@ -69,6 +70,7 @@ data class WorkCard(
     val popularity: BigDecimal?,
     val overview: String?,
     val watchState: String? = null,
+    val adult: Boolean? = null,
 )
 
 data class FacetOption(
@@ -268,6 +270,7 @@ data class PersonWorkCreditView(
     val workId: Long?,
     /** 是否有本地视频文件（与是否已有元数据行无关）。 */
     val hasLocalMedia: Boolean = false,
+    val adult: Boolean? = null,
 )
 
 data class PersonDetailView(

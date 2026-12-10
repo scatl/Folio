@@ -2,7 +2,7 @@
 import { localizeMessage, t } from '../i18n'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { getServerLog, listServerLogs } from '../api/client'
+import { downloadServerLog, getServerLog, listServerLogs } from '../api/client'
 import type { ServerLogContent, ServerLogFile } from '../api/types'
 import EmptyState from '../components/EmptyState.vue'
 import LoadingState from '../components/LoadingState.vue'
@@ -20,8 +20,10 @@ const listLoading = ref(true)
 const contentLoading = ref(false)
 const listError = ref<string | null>(null)
 const contentError = ref<string | null>(null)
+const downloadError = ref<string | null>(null)
 const viewer = ref<HTMLElement | null>(null)
 const detail = ref<LogEntry | null>(null)
+const downloading = ref<string | null>(null)
 
 const records = computed(() => filterRecords(content.value?.text ?? '', level.value))
 const rows = computed(() => {
@@ -36,12 +38,6 @@ const rows = computed(() => {
   })
   return items
 })
-
-function formatBytes(bytes: number) {
-  if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
-}
 
 async function scrollEnd() {
   await nextTick()
@@ -91,6 +87,21 @@ async function loadList(keepSelection: boolean) {
 function refresh() {
   if (listLoading.value) return
   void loadList(true)
+}
+
+async function download(file: ServerLogFile, event: Event) {
+  event.stopPropagation()
+  event.preventDefault()
+  if (downloading.value) return
+  downloading.value = file.name
+  downloadError.value = null
+  try {
+    await downloadServerLog(file.name)
+  } catch (e) {
+    downloadError.value = e instanceof Error ? localizeMessage(e.message) : t('logs.downloadFailed')
+  } finally {
+    downloading.value = null
+  }
 }
 
 function back() {
@@ -157,18 +168,42 @@ onUnmounted(() => {
       </button>
     </div>
 
+    <p v-if="downloadError" class="download-err">{{ downloadError }}</p>
+
     <div v-if="files.length" class="files" role="tablist" :aria-label="t('logs.filesAria')">
-        <button
+        <div
           v-for="file in files"
           :key="file.name"
-          type="button"
+          class="file-chip"
           :class="{ active: file.name === selected }"
-          :title="file.name"
-          @click="loadContent(file.name, false)"
         >
-          <strong>{{ localizeMessage(file.label) }}</strong>
-          <small>{{ formatBytes(file.size) }}<template v-if="file.compressed"> · gz</template></small>
-        </button>
+          <button
+            type="button"
+            class="file-select"
+            :title="file.name"
+            @click="loadContent(file.name, false)"
+          >
+            <strong>{{ localizeMessage(file.label) }}</strong>
+          </button>
+          <button
+            type="button"
+            class="file-download"
+            :aria-label="t('common.download')"
+            :title="t('common.download')"
+            :disabled="downloading === file.name"
+            @click="download(file, $event)"
+          >
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path
+                d="M12 4v10m0 0l-3.5-3.5M12 14l3.5-3.5M5 18h14"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </button>
+        </div>
       </div>
       <div ref="viewer" class="viewer">
         <LoadingState v-if="listLoading || (contentLoading && !content)" :label="t('logs.reading')" />
@@ -325,6 +360,12 @@ onUnmounted(() => {
   background: linear-gradient(135deg, rgba(212, 165, 116, 0.22), rgba(95, 179, 168, 0.18));
 }
 
+.download-err {
+  margin: 0.65rem 0 0;
+  color: var(--danger);
+  font-size: 0.88rem;
+}
+
 .files {
   display: flex;
   gap: 0.45rem;
@@ -333,32 +374,61 @@ onUnmounted(() => {
   padding-bottom: 0.15rem;
 }
 
-.files button {
+.file-chip {
   flex: 0 0 auto;
-  display: grid;
-  justify-items: start;
-  gap: 0.1rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
   border: 1px solid var(--line);
   background: rgba(18, 21, 28, 0.55);
-  color: var(--ink-muted);
   border-radius: 12px;
-  padding: 0.45rem 0.75rem;
+  padding: 0.2rem 0.15rem 0.2rem 0.75rem;
+}
+
+.file-chip.active {
+  border-color: rgba(212, 165, 116, 0.45);
+  background: linear-gradient(135deg, rgba(212, 165, 116, 0.18), rgba(95, 179, 168, 0.1));
+}
+
+.file-select {
+  border: 0;
+  background: transparent;
+  color: var(--ink-muted);
+  padding: 0.3rem 0 0.3rem 0;
   cursor: pointer;
 }
 
-.files button strong {
+.file-select strong {
   color: var(--ink);
   font-size: 0.92rem;
 }
 
-.files button small {
-  color: var(--ink-faint);
-  font-size: 0.75rem;
+.file-download {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.55rem;
+  height: 1.85rem;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink-muted);
+  cursor: pointer;
 }
 
-.files button.active {
-  border-color: rgba(212, 165, 116, 0.45);
-  background: linear-gradient(135deg, rgba(212, 165, 116, 0.18), rgba(95, 179, 168, 0.1));
+.file-download svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.file-download:hover:not(:disabled) {
+  color: var(--copper);
+  background: rgba(212, 165, 116, 0.12);
+}
+
+.file-download:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .viewer {

@@ -145,6 +145,7 @@ class AuthUser {
     this.libraries = const [],
     this.scrapeLanguage,
     this.uiLocale,
+    this.adultContent = 'blur',
   });
 
   final int id;
@@ -154,6 +155,7 @@ class AuthUser {
   final List<LibraryPermission> libraries;
   final String? scrapeLanguage;
   final String? uiLocale;
+  final String adultContent;
 
   bool get isAdmin => role == 'ADMIN';
 
@@ -168,6 +170,7 @@ class AuthUser {
       disabled: asBool(json['disabled']),
       scrapeLanguage: json['scrapeLanguage']?.toString(),
       uiLocale: json['uiLocale']?.toString(),
+      adultContent: _normalizeAdultContent(json['adultContent']?.toString()),
       libraries: librariesRaw is List
           ? librariesRaw
               .whereType<Map>()
@@ -176,6 +179,12 @@ class AuthUser {
           : const [],
     );
   }
+}
+
+String _normalizeAdultContent(String? raw) {
+  final value = raw?.trim().toLowerCase() ?? '';
+  if (value == 'blur' || value == 'hide' || value == 'show') return value;
+  return 'blur';
 }
 
 class MediaLibrary {
@@ -234,6 +243,7 @@ class WorkCard {
     required this.genres,
     required this.popularity,
     this.watchState,
+    this.adult,
   });
 
   final int id;
@@ -246,6 +256,7 @@ class WorkCard {
   final List<String> genres;
   final double? popularity;
   final String? watchState;
+  final bool? adult;
 
   WorkCard copyWith({String? watchState}) => WorkCard(
         id: id,
@@ -258,6 +269,7 @@ class WorkCard {
         genres: genres,
         popularity: popularity,
         watchState: watchState ?? this.watchState,
+        adult: adult,
       );
 
   String get kindLabel => kind == 'series' ? folioTranslate('common.series') : folioTranslate('common.movie');
@@ -275,6 +287,7 @@ class WorkCard {
       genres: genres is List ? genres.map((item) => item.toString()).toList() : const [],
       popularity: asDouble(json['popularity']),
       watchState: json['watchState']?.toString(),
+      adult: asBoolOrNull(json['adult']),
     );
   }
 }
@@ -443,6 +456,7 @@ class ContinueWatchItem {
     this.episodeNumber,
     this.episodeTitle,
     required this.subtitle,
+    this.adult,
   });
 
   final int workId;
@@ -460,6 +474,7 @@ class ContinueWatchItem {
   final int? episodeNumber;
   final String? episodeTitle;
   final String subtitle;
+  final bool? adult;
 
   factory ContinueWatchItem.fromJson(Map<String, dynamic> json) {
     return ContinueWatchItem(
@@ -478,6 +493,7 @@ class ContinueWatchItem {
       episodeNumber: asIntOrNull(json['episodeNumber']),
       episodeTitle: json['episodeTitle']?.toString(),
       subtitle: json['subtitle']?.toString() ?? '',
+      adult: asBoolOrNull(json['adult']),
     );
   }
 }
@@ -490,6 +506,7 @@ class WatchlistItem {
     this.year,
     this.posterUrl,
     required this.subtitle,
+    this.adult,
   });
 
   final int workId;
@@ -498,6 +515,7 @@ class WatchlistItem {
   final int? year;
   final String? posterUrl;
   final String subtitle;
+  final bool? adult;
 
   factory WatchlistItem.fromJson(Map<String, dynamic> json) {
     return WatchlistItem(
@@ -507,6 +525,7 @@ class WatchlistItem {
       year: asIntOrNull(json['year']),
       posterUrl: json['posterUrl']?.toString(),
       subtitle: json['subtitle']?.toString() ?? '',
+      adult: asBoolOrNull(json['adult']),
     );
   }
 }
@@ -684,6 +703,7 @@ class CollectionPart {
     required this.voteCount,
     required this.genres,
     required this.originalLanguage,
+    this.adult,
   });
 
   final String tmdbId;
@@ -700,6 +720,7 @@ class CollectionPart {
   final int? voteCount;
   final List<String> genres;
   final String? originalLanguage;
+  final bool? adult;
 
   bool get inLibrary => hasLocalMedia;
 
@@ -719,6 +740,7 @@ class CollectionPart {
       voteCount: asIntOrNull(json['voteCount']),
       genres: _stringList(json['genres']),
       originalLanguage: json['originalLanguage']?.toString(),
+      adult: asBoolOrNull(json['adult']),
     );
   }
 }
@@ -769,6 +791,7 @@ class PersonWorkCredit {
     required this.department,
     required this.workId,
     required this.hasLocalMedia,
+    this.adult,
   });
 
   final String mediaType;
@@ -783,6 +806,7 @@ class PersonWorkCredit {
   final String? department;
   final int? workId;
   final bool hasLocalMedia;
+  final bool? adult;
 
   bool get inLibrary => hasLocalMedia;
 
@@ -808,6 +832,7 @@ class PersonWorkCredit {
       department: json['department']?.toString(),
       workId: asIntOrNull(json['workId']),
       hasLocalMedia: json['hasLocalMedia'] == true,
+      adult: asBoolOrNull(json['adult']),
     );
   }
 }
@@ -2101,8 +2126,8 @@ class WorkDetail {
     push(folioTranslate('work.fact.premiere'), premiereDate);
     push(folioTranslate('work.fact.lastAir'), lastAirDate);
     push(folioTranslate('work.fact.runtime'), runtimeMinutes == null ? null : folioTranslate('work.fact.runtimeValue', {'n': runtimeMinutes}));
-    push(folioTranslate('work.fact.status'), status);
-    push(folioTranslate('work.fact.showType'), showType);
+    push(folioTranslate('work.fact.status'), folioLocalizeMessage(status));
+    push(folioTranslate('work.fact.showType'), folioLocalizeMessage(showType));
     push(folioTranslate('work.fact.inProduction'), flag(inProduction));
     push(folioTranslate('work.fact.adult'), flag(adult));
     final seasonEpisode = [

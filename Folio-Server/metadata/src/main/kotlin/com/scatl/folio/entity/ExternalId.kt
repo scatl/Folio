@@ -29,6 +29,6 @@ open class ExternalId {
     @Column(nullable = false, length = 16)
     open var provider: ExternalProvider = ExternalProvider.tmdb
 
-    @Column(name = "external_id", nullable = false, length = 64)
+    @Column(name = "external_id", nullable = false, length = 512)
     open var externalId: String = ""
 }

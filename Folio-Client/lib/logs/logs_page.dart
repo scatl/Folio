@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:folio/api/api_path.dart';
 import 'package:folio/http/api_client.dart';
+import 'package:folio/logs/log_download.dart';
 import 'package:folio/logs/log_filter.dart';
 import 'package:folio/logs/log_models.dart';
 import 'package:folio/logs/log_record.dart';
@@ -39,6 +40,7 @@ class _LogsPageState extends ConsumerState<LogsPage> with TickerProviderStateMix
   String? _localError;
   AppLogFileReadResult? _local;
   String? _localDay;
+  String? _downloading;
 
   @override
   void initState() {
@@ -167,6 +169,26 @@ class _LogsPageState extends ConsumerState<LogsPage> with TickerProviderStateMix
     }
   }
 
+  Future<void> _downloadServer(String name) async {
+    if (_downloading != null) return;
+    setState(() => _downloading = name);
+    try {
+      await downloadServerLogFile(context, ref.read(apiClientProvider), name);
+    } finally {
+      if (mounted) setState(() => _downloading = null);
+    }
+  }
+
+  Future<void> _downloadLocal(String date, String text) async {
+    if (_downloading != null) return;
+    setState(() => _downloading = date);
+    try {
+      await downloadLocalLogDay(context, date: date, text: text);
+    } finally {
+      if (mounted) setState(() => _downloading = null);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final refreshing = _sourceTabs.index == 0 ? _serverLoading : _localLoading;
@@ -233,9 +255,10 @@ class _LogsPageState extends ConsumerState<LogsPage> with TickerProviderStateMix
             for (final file in listed.files)
               (
                 label: folioLocalizeMessage(file.label),
-                subtitle: '${_formatBytes(file.size)}${file.compressed ? ' · gz' : ''}',
                 active: file.name == _selected,
+                downloading: _downloading == file.name,
                 onTap: () => _loadContent(file.name, keep: false),
+                onDownload: () => _downloadServer(file.name),
               ),
           ]),
           if (_content?.truncated == true)
@@ -252,7 +275,9 @@ class _LogsPageState extends ConsumerState<LogsPage> with TickerProviderStateMix
     );
   }
 
-  Widget _dateChips(List<({String label, String subtitle, bool active, VoidCallback onTap})> chips) {
+  Widget _dateChips(
+    List<({String label, bool active, bool downloading, VoidCallback onTap, VoidCallback onDownload})> chips,
+  ) {
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
@@ -267,29 +292,35 @@ class _LogsPageState extends ConsumerState<LogsPage> with TickerProviderStateMix
     );
   }
 
-  Widget _dateChip(({String label, String subtitle, bool active, VoidCallback onTap}) chip) {
+  Widget _dateChip(({String label, bool active, bool downloading, VoidCallback onTap, VoidCallback onDownload}) chip) {
     return Material(
       color: chip.active ? const Color(0x2ED4A574) : FolioColors.bgPanel,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
         side: BorderSide(color: chip.active ? const Color(0x73D4A574) : FolioColors.line),
       ),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: chip.onTap,
-        borderRadius: BorderRadius.circular(12),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          padding: const EdgeInsets.fromLTRB(12, 4, 0, 4),
+          child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
                 chip.label,
                 style: const TextStyle(color: FolioColors.ink, fontWeight: FontWeight.w700, fontSize: 13, height: 1.2),
               ),
-              Text(
-                chip.subtitle,
-                style: const TextStyle(color: FolioColors.inkFaint, fontSize: 11, height: 1.2),
+              IconButton(
+                tooltip: folioTranslate('common.download'),
+                onPressed: chip.downloading || _downloading != null ? null : chip.onDownload,
+                icon: chip.downloading
+                    ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: FolioColors.copper))
+                    : const Icon(Icons.download_outlined, size: 18),
+                color: FolioColors.inkMuted,
+                visualDensity: const VisualDensity(horizontal: -4, vertical: -4),
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 26, minHeight: 28),
               ),
             ],
           ),
@@ -338,9 +369,10 @@ class _LogsPageState extends ConsumerState<LogsPage> with TickerProviderStateMix
           for (final day in days)
             (
               label: day.label,
-              subtitle: _formatBytes(day.size),
               active: day.date == selected.date,
+              downloading: _downloading == day.date,
               onTap: () => setState(() => _localDay = day.date),
+              onDownload: () => _downloadLocal(day.date, day.lines.join('\n')),
             ),
         ]),
         Expanded(child: _logText(_localScroll, selected.lines.join('\n'))),
@@ -385,8 +417,3 @@ class _LogsPageState extends ConsumerState<LogsPage> with TickerProviderStateMix
   }
 }
 
-String _formatBytes(int bytes) {
-  if (bytes < 1024) return '$bytes B';
-  if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
-  return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
-}

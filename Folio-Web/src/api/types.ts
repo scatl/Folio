@@ -13,6 +13,8 @@ export interface UserImageSizes {
   logo: string
 }
 
+export type AdultContentMode = 'show' | 'blur' | 'hide'
+
 export interface AuthUser {
   id: number
   username: string
@@ -22,6 +24,8 @@ export interface AuthUser {
   scrapeLanguage?: string | null
   /** Null/undefined = follow system/browser. */
   uiLocale?: string | null
+  /** show | blur | hide — default blur. */
+  adultContent?: AdultContentMode | string | null
 }
 
 export interface AuthDevice {
@@ -222,6 +226,7 @@ export interface CollectionPart {
   voteCount: number | null
   genres: string[]
   originalLanguage: string | null
+  adult?: boolean | null
 }
 
 export interface CollectionDetail {
@@ -248,6 +253,7 @@ export interface WorkCard {
   popularity: number | null
   overview: string | null
   watchState?: 'unwatched' | 'watching' | 'watched' | string | null
+  adult?: boolean | null
 }
 
 export interface FacetOption {
@@ -304,6 +310,7 @@ export interface ContinueWatchItem {
   episodeNumber: number | null
   episodeTitle: string | null
   subtitle: string
+  adult?: boolean | null
 }
 
 export interface PlaybackProgress {
@@ -359,6 +366,7 @@ export interface WatchlistItem {
   year: number | null
   posterUrl: string | null
   subtitle: string
+  adult?: boolean | null
 }
 
 export interface PlaylistSummary {
@@ -536,6 +544,7 @@ export interface PersonWorkCredit {
   department: string | null
   workId: number | null
   hasLocalMedia: boolean
+  adult?: boolean | null
 }
 
 export interface PersonDetail {

@@ -841,7 +841,8 @@ class TmdbClient(
         val params = linkedMapOf<String, Any?>(
             "query" to query,
             "language" to language,
-            "include_adult" to "false",
+            // Library matching must find adult-flagged titles; display is gated by user preference.
+            "include_adult" to "true",
         )
         if (year != null) {
             params[yearParam] = year
