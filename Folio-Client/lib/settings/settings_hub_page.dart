@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:folio/i18n/folio_i18n.dart';
+import 'package:folio/i18n/keys.generated.dart';
 import 'package:folio/session/session_view_model.dart';
 import 'package:folio/theme/folio_theme.dart';
 import 'package:folio/widget/folio_widgets.dart';
@@ -37,7 +38,7 @@ class SettingsHubPage extends ConsumerWidget {
                 child: Row(
                   children: [
                     IconButton(onPressed: () => context.pop(), icon: const Icon(Icons.arrow_back)),
-                    Expanded(child: Text(folioT(context, 'settings.title'), style: folioDisplay(size: 22, weight: FontWeight.w400))),
+                    Expanded(child: Text(folioT(context, I18nKeys.settingsTitle), style: folioDisplay(size: 22, weight: FontWeight.w400))),
                   ],
                 ),
               ),
