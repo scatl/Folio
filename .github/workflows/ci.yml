@@ -9,6 +9,35 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  i18n:
+    name: Check i18n packs and keys
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Regenerate packs and typed keys
+        run: python agent-tools/_gen_i18n_packs.py
+
+      - name: Ensure generated i18n files are committed
+        run: |
+          git diff --exit-code -- \
+            Folio-Web/src/i18n \
+            Folio-Client/lib/i18n \
+            Folio-Server/common/src/main/kotlin/com/scatl/folio/i18n/I18nKeys.kt
+
+      - name: Scan for missing keys
+        run: python agent-tools/_check_i18n_keys.py
+
+      - name: Scan for placeholder mismatches
+        run: python agent-tools/_check_i18n_placeholders.py
+
   docker:
     name: Build Docker image
     runs-on: ubuntu-latest

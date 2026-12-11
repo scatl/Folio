@@ -7,6 +7,7 @@ import { currentUser } from '../auth/session'
 import FolioFlowLight from '../components/FolioFlowLight.vue'
 import FolioSelect from '../components/FolioSelect.vue'
 import { applyUiLocalePreference } from '../i18n'
+import { I18nKeys } from '../i18n/keys.generated'
 import { SCRAPE_LANGUAGES } from '../lib/scrapeLanguage'
 import { UI_LOCALES, browserUiLocale, resolveUiLocale, type UiLocaleCode } from '../lib/uiLocale'
 
@@ -32,7 +33,7 @@ const panel3 = ref<HTMLElement | null>(null)
 const flowActive = ref(true)
 
 const uiLanguageOptions = computed(() => [
-  { id: FOLLOW_SYSTEM, label: t('common.followSystem') },
+  { id: FOLLOW_SYSTEM, label: t(I18nKeys.common.followSystem) },
   ...UI_LOCALES.map((item) => ({ id: item.code, label: item.label })),
 ])
 const languageOptions = SCRAPE_LANGUAGES.map((item) => ({ id: item.code, label: item.label }))

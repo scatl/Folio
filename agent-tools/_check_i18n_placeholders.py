@@ -1,9 +1,13 @@
 # -*- coding: utf-8 -*-
-"""Find t()/folioT() calls whose named args miss pack placeholders."""
+"""Fail if t()/folioT() named args miss pack placeholders.
+
+Run: python agent-tools/_check_i18n_placeholders.py
+"""
 from __future__ import annotations
 
 import json
 import re
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -61,7 +65,7 @@ def scan(paths: list[Path], pattern: re.Pattern[str], flat: dict[str, str]):
     return issues
 
 
-def main() -> None:
+def main() -> int:
     flat = flatten(json.loads(PACK.read_text(encoding="utf-8")))
     web_files = list((ROOT / "Folio-Web/src").rglob("*.vue")) + list(
         (ROOT / "Folio-Web/src").rglob("*.ts")
@@ -81,7 +85,8 @@ def main() -> None:
     for item in dart:
         print(f"  {item[0]}")
         print(f"    {item[1]}: need {item[2]}, got {item[3]} | {item[4]!r}")
+    return 1 if web or dart else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
