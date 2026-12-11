@@ -49,6 +49,17 @@ interface LibraryFileRepository : JpaRepository<LibraryFile, Long> {
 
     @Query(
         """
+        select f.mediaLibrary.id, w.kind
+        from LibraryFile f
+        join f.work w
+        where f.work is not null
+        group by f.mediaLibrary.id, w.kind
+        """,
+    )
+    fun distinctKindsByLibrary(): List<Array<Any>>
+
+    @Query(
+        """
         select f from LibraryFile f
         where f.matchStatus = com.scatl.folio.entity.MatchStatus.matched
           and f.parsedSeason is not null

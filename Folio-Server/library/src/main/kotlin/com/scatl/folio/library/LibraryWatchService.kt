@@ -1,7 +1,7 @@
 package com.scatl.folio.library
 
-import com.scatl.folio.entity.MediaLibrary
 import com.scatl.folio.repository.MediaLibraryRepository
+import com.scatl.folio.repository.MediaLibraryRootRepository
 import com.scatl.folio.settings.AppSettingsChangedEvent
 import com.scatl.folio.settings.FolioSettings
 import jakarta.annotation.PreDestroy
@@ -27,6 +27,7 @@ import kotlin.io.path.isDirectory
 @Service
 class LibraryWatchService(
     private val libraries: MediaLibraryRepository,
+    private val libraryRoots: MediaLibraryRootRepository,
     private val appSettings: FolioSettings,
     private val reconcile: LibraryReconcileService,
 ) {
@@ -63,22 +64,25 @@ class LibraryWatchService(
         }
     }
 
-    fun registerLibrary(library: MediaLibrary) {
+    fun registerLibrary(libraryId: Long) {
         val service = watcher ?: return
-        val libraryId = library.id ?: return
-        val root = Path.of(library.rootPath).toAbsolutePath().normalize()
-        if (!root.isDirectory() || !LibraryPaths.isUnderMediaRoots(root)) {
-            log.warn("资料库根目录无法监听 libraryId={} path={}", libraryId, library.rootPath)
-            return
-        }
-        try {
-            Files.walk(root).use { stream ->
-                stream.filter { it.isDirectory() }.forEach { dir ->
-                    registerDir(service, libraryId, dir)
-                }
+        val roots = libraryRoots.findByMediaLibrary_IdOrderBySortOrderAscIdAsc(libraryId)
+        if (roots.isEmpty()) return
+        for (row in roots) {
+            val root = Path.of(row.rootPath).toAbsolutePath().normalize()
+            if (!root.isDirectory() || !LibraryPaths.isUnderMediaRoots(root)) {
+                log.warn("资料库根目录无法监听 libraryId={} path={}", libraryId, row.rootPath)
+                continue
             }
-        } catch (e: Exception) {
-            log.error("注册资料库监听失败 libraryId={} path={}", libraryId, root, e)
+            try {
+                Files.walk(root).use { stream ->
+                    stream.filter { it.isDirectory() }.forEach { dir ->
+                        registerDir(service, libraryId, dir)
+                    }
+                }
+            } catch (e: Exception) {
+                log.error("注册资料库监听失败 libraryId={} path={}", libraryId, root, e)
+            }
         }
     }
 
@@ -119,7 +123,7 @@ class LibraryWatchService(
             watcher = service
             keys.clear()
             registered.clear()
-            libraries.findAll().forEach { registerLibrary(it) }
+            libraries.findAll().mapNotNull { it.id }.forEach { registerLibrary(it) }
             watchThread = thread(name = "library-watch", isDaemon = true) {
                 loop(service)
             }

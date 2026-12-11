@@ -187,36 +187,55 @@ String _normalizeAdultContent(String? raw) {
   return 'blur';
 }
 
+const libraryIcons = <String>{'movie', 'series', 'folder', 'star', 'disc', 'play'};
+
+String normalizeLibraryIcon(String? raw) {
+  final value = raw?.trim().toLowerCase() ?? '';
+  return libraryIcons.contains(value) ? value : 'movie';
+}
+
 class MediaLibrary {
   const MediaLibrary({
     required this.id,
     required this.name,
-    required this.kind,
-    required this.rootPath,
+    required this.rootPaths,
     required this.workCount,
+    this.icon = 'movie',
+    this.hasMovies = false,
+    this.hasSeries = false,
     this.access = 'READ',
   });
 
   final int id;
   final String name;
-  final String kind;
-  final String rootPath;
+  final String icon;
+  final List<String> rootPaths;
   final int? workCount;
+  final bool hasMovies;
+  final bool hasSeries;
   final String access;
-
-  bool get isSeries => kind == 'series';
 
   bool get canWrite => access == 'WRITE';
 
-  String get kindLabel => isSeries ? folioTranslate('common.series') : folioTranslate('common.movie');
+  bool get isSeriesIcon => icon == 'series';
+
+  bool get isMixed => hasMovies && hasSeries;
 
   factory MediaLibrary.fromJson(Map<String, dynamic> json) {
+    final rootsRaw = json['rootPaths'];
+    final roots = rootsRaw is List
+        ? rootsRaw.map((item) => item?.toString() ?? '').where((item) => item.isNotEmpty).toList()
+        : <String>[
+            if ((json['rootPath']?.toString() ?? '').isNotEmpty) json['rootPath'].toString(),
+          ];
     return MediaLibrary(
       id: asInt(json['id']),
       name: json['name']?.toString() ?? '',
-      kind: json['kind']?.toString() ?? 'movie',
-      rootPath: json['rootPath']?.toString() ?? '',
+      icon: normalizeLibraryIcon(json['icon']?.toString()),
+      rootPaths: roots,
       workCount: asIntOrNull(json['workCount']),
+      hasMovies: json['hasMovies'] == true,
+      hasSeries: json['hasSeries'] == true,
       access: json['access']?.toString() ?? 'READ',
     );
   }
@@ -224,10 +243,32 @@ class MediaLibrary {
   MediaLibrary withWorkCount(int count) => MediaLibrary(
         id: id,
         name: name,
-        kind: kind,
-        rootPath: rootPath,
+        icon: icon,
+        rootPaths: rootPaths,
         workCount: count,
+        hasMovies: hasMovies,
+        hasSeries: hasSeries,
         access: access,
+      );
+
+  MediaLibrary copyWith({
+    String? name,
+    String? icon,
+    List<String>? rootPaths,
+    int? workCount,
+    bool? hasMovies,
+    bool? hasSeries,
+    String? access,
+  }) =>
+      MediaLibrary(
+        id: id,
+        name: name ?? this.name,
+        icon: icon ?? this.icon,
+        rootPaths: rootPaths ?? this.rootPaths,
+        workCount: workCount ?? this.workCount,
+        hasMovies: hasMovies ?? this.hasMovies,
+        hasSeries: hasSeries ?? this.hasSeries,
+        access: access ?? this.access,
       );
 }
 

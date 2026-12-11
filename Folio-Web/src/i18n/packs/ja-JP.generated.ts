@@ -596,7 +596,11 @@ export const messages = {
     "serverSchemeOnly": "http または https のみ対応",
     "eventConnectFailed": "イベント接続失敗 ({status})",
     "notSignedInShort": "未サインイン",
-    "unsupportedAdultContent": "未対応の成人向けコンテンツ設定です"
+    "unsupportedAdultContent": "未対応の成人向けコンテンツ設定です",
+    "libraryUpdateFailed": "ライブラリの更新に失敗しました",
+    "libraryRootNested": "サーバーフォルダを入れ子にできません",
+    "libraryRootInUse": "このフォルダは別のライブラリで使用中です",
+    "libraryIconInvalid": "未対応のサイドバーアイコンです"
   },
   "wall": {
     "title": "ポスター一覧",
@@ -690,7 +694,9 @@ export const messages = {
     "itemsCount": "{n} 件",
     "worksCountShort": "{n} 作品",
     "fallbackLibrary": "ライブラリ",
-    "mark": "マーク"
+    "mark": "マーク",
+    "editLibrary": "ライブラリを編集",
+    "libraryUpdated": "「{name}」を更新しました"
   },
   "nav": {
     "settings": "設定",
@@ -1139,13 +1145,11 @@ export const messages = {
   },
   "library": {
     "createTitle": "ライブラリを作成",
-    "createHint": "種類とサーバー上のフォルダを選びます。作成後、動画がスキャンされスクレイプ待ちに入ります。",
+    "createHint": "サーバー上のフォルダを選びます。作成後、動画がスキャンされスクレイプ待ちに入ります。",
     "nameOptional": "名前（任意）",
     "namePlaceholder": "例：ホーム映画",
-    "kind": "種類",
-    "kindAria": "ライブラリの種類",
     "serverDir": "サーバー上のフォルダ",
-    "pathPlaceholder": "下から選ぶか、パスを直接入力",
+    "pathPlaceholder": "下のフォルダ一覧から選択",
     "browse": "フォルダ",
     "browseAria": "サーバーフォルダを選択",
     "parent": "上へ",
@@ -1155,11 +1159,28 @@ export const messages = {
     "createAndScrape": "作成してスクレイプを開始",
     "browseFailed": "フォルダの参照に失敗しました",
     "createFailed": "作成に失敗しました",
-    "lede": "種類とサーバー上のフォルダを選びます。作成後、動画をスキャンしてスクレイプ待ちに入れます。",
+    "lede": "サーバー上のフォルダを選びます。作成後、動画をスキャンしてスクレイプ待ちに入れます。",
     "nameHint": "例: ファミリー映画",
-    "pathHint": "下から選ぶか、パスを入力",
+    "pathHint": "下のフォルダ一覧から選択",
     "emptyDir": "サブフォルダはありません。このパスをライブラリに使えます。",
-    "needTmdbBanner": "ライブラリを作る前に TMDB API Key を保存してください。そのあとホームに戻って作成します。"
+    "needTmdbBanner": "ライブラリを作る前に TMDB API Key を保存してください。そのあとホームに戻って作成します。",
+    "editTitle": "ライブラリを編集",
+    "editHint": "名前の変更とサーバーフォルダの追加・削除ができます。フォルダをすべて外してもライブラリは残り、作品がない状態になります。",
+    "nameRequired": "名前",
+    "serverDirs": "サーバーフォルダ",
+    "addDir": "フォルダを追加",
+    "removeDir": "削除",
+    "noDirs": "サーバーフォルダはまだありません",
+    "saving": "保存中…",
+    "saveChanges": "変更を保存",
+    "updateFailed": "更新に失敗しました",
+    "iconMovie": "映画",
+    "iconSeries": "ドラマ",
+    "iconAria": "ライブラリのアイコン",
+    "iconFolder": "フォルダ",
+    "iconStar": "スター",
+    "iconDisc": "ディスク",
+    "iconPlay": "再生"
   },
   "meta": {
     "genre": {
@@ -1327,7 +1348,8 @@ export const messages = {
     "person": "出演・スタッフ",
     "showStatus": "放送状況",
     "inCollection": "シリーズ作品だけ",
-    "subtitle": "字幕"
+    "subtitle": "字幕",
+    "movieSeries": "映画シリーズ"
   },
   "filter": {
     "yearFrom": "年（から）",

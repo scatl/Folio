@@ -19,6 +19,7 @@ class WallPageViewModel extends Notifier<WallPageUiState> {
   int _generation = 0;
   int _searchGen = 0;
   int? _deletingLibraryId;
+  bool _reorderingLibraries = false;
   final _searchQueries = PublishSubject<String>();
   StreamSubscription<String>? _searchSub;
   ScrapeBus? _boundBus;
@@ -140,13 +141,19 @@ class WallPageViewModel extends Notifier<WallPageUiState> {
         libraryId = null;
         home = true;
       }
-      state = state.copyWith(
+      final next = state.copyWith(
         libraries: listed,
         homeLibrariesOk: true,
         home: home,
         libraryId: libraryId,
         error: null,
       );
+      final tab = _normalizedMovieTab(next);
+      final tabChanged = tab != next.movieTab;
+      state = next.copyWith(movieTab: tab);
+      if (tabChanged && !state.home && state.showWorksPane) {
+        unawaited(fetchPage(0, append: false));
+      }
     } on ApiFailure catch (failure) {
       if (!ref.mounted || await _unauthorized(failure)) return;
       state = state.copyWith(error: _err(failure));
@@ -295,10 +302,12 @@ class WallPageViewModel extends Notifier<WallPageUiState> {
     }
     final generation = _generation;
     try {
+      final kind = !state.home && (state.movieTab == 'movie' || state.movieTab == 'series') ? state.movieTab : null;
       final data = await _api.get(
         ApiPath.works.list,
         queryParameters: {
           if (!state.home && libraryId != null) 'libraryId': libraryId,
+          if (kind != null) 'kind': kind,
           ...state.browse.toQuery(),
           'page': nextPage,
           'size': 48,
@@ -352,6 +361,32 @@ class WallPageViewModel extends Notifier<WallPageUiState> {
     state = state.copyWith(notice: _t('wall.deletedNamed', {'name': library.name}));
   }
 
+  Future<void> reorderLibraries(int oldIndex, int newIndex) async {
+    if (_reorderingLibraries || !ref.read(sessionProvider).isAdmin) return;
+    final current = state.libraries;
+    if (oldIndex < 0 || oldIndex >= current.length || newIndex < 0 || newIndex >= current.length) return;
+    if (oldIndex == newIndex) return;
+
+    final reordered = [...current];
+    final moved = reordered.removeAt(oldIndex);
+    reordered.insert(newIndex, moved);
+
+    _reorderingLibraries = true;
+    state = state.copyWith(libraries: reordered);
+    try {
+      await _api.put<Map<String, dynamic>>(
+        ApiPath.libraries.order,
+        data: {'ids': reordered.map((item) => item.id).toList()},
+        parser: (data) => Map<String, dynamic>.from(data as Map),
+      );
+    } on ApiFailure catch (failure) {
+      if (!ref.mounted || await _unauthorized(failure)) return;
+      state = state.copyWith(libraries: current, notice: _err(failure));
+    } finally {
+      _reorderingLibraries = false;
+    }
+  }
+
   void goHome() {
     _clearSearch();
     state = state.copyWith(
@@ -382,6 +417,7 @@ class WallPageViewModel extends Notifier<WallPageUiState> {
       items: const [],
     );
     unawaited(fetchPage(0, append: false));
+    unawaited(loadCollections());
   }
 
   void openSearch() {
@@ -490,7 +526,7 @@ class WallPageViewModel extends Notifier<WallPageUiState> {
     }
   }
 
-  bool get _collectionNameSearch => !state.home && state.isMovie && state.movieTab == 'collections';
+  bool get _collectionNameSearch => !state.home && state.hasCollections && state.movieTab == 'collections';
 
   void _clearSearch() {
     _searchQueries.add('');
@@ -511,6 +547,7 @@ class WallPageViewModel extends Notifier<WallPageUiState> {
   }
 
   Future<void> setMovieTab(String tab) async {
+    if (state.movieTab == tab) return;
     if (tab == 'collections') {
       state = state.copyWith(
         movieTab: tab,
@@ -527,6 +564,16 @@ class WallPageViewModel extends Notifier<WallPageUiState> {
       openedCollection: null,
       collectionWorks: const [],
     );
+    await fetchPage(0, append: false);
+  }
+
+  String _normalizedMovieTab(WallPageUiState next) {
+    final tab = next.movieTab;
+    if (tab == 'collections' && !next.hasCollections) return 'all';
+    if (tab == 'movie' && !(next.isMixedLibrary && next.hasMovies)) return 'all';
+    if (tab == 'series' && !(next.isMixedLibrary && next.hasSeriesWorks)) return 'all';
+    if (!next.showLibraryTabs && tab != 'all') return 'all';
+    return tab;
   }
 
   Future<void> loadCollections() async {
@@ -540,11 +587,19 @@ class WallPageViewModel extends Notifier<WallPageUiState> {
     try {
       final items = await _api.get(ApiPath.libraries.collections(id), parser: listParser(CollectionCard.fromJson));
       if (ref.mounted) {
-        state = state.copyWith(collections: items, collectionsLoaded: true);
+        final next = state.copyWith(collections: items, collectionsLoaded: true);
+        final tab = _normalizedMovieTab(next);
+        final leftCollections = next.movieTab == 'collections' && tab != 'collections';
+        state = next.copyWith(movieTab: tab);
+        if (leftCollections) unawaited(fetchPage(0, append: false));
       }
     } on ApiFailure catch (failure) {
       if (!ref.mounted || await _unauthorized(failure)) return;
-      state = state.copyWith(error: _err(failure), collections: const [], collectionsLoaded: false);
+      final next = state.copyWith(error: _err(failure), collections: const [], collectionsLoaded: false);
+      final tab = _normalizedMovieTab(next);
+      final leftCollections = next.movieTab == 'collections' && tab != 'collections';
+      state = next.copyWith(movieTab: tab);
+      if (leftCollections) unawaited(fetchPage(0, append: false));
     } finally {
       if (ref.mounted) state = state.copyWith(collectionsLoading: false);
     }
@@ -575,6 +630,16 @@ class WallPageViewModel extends Notifier<WallPageUiState> {
   void noteLibraryCreated(MediaLibrary library) {
     state = state.copyWith(notice: _t('wall.libraryCreated', {'name': library.name}));
     unawaited(loadLibraries());
+    unawaited(ref.read(sessionProvider.notifier).refreshTaskBadge());
+  }
+
+  void noteLibraryUpdated(MediaLibrary library) {
+    state = state.copyWith(notice: _t('wall.libraryUpdated', {'name': library.name}));
+    unawaited(loadLibraries());
+    if (!state.home && state.libraryId == library.id) {
+      unawaited(fetchPage(0, append: false));
+      unawaited(loadCollections());
+    }
     unawaited(ref.read(sessionProvider.notifier).refreshTaskBadge());
   }
 

@@ -5,6 +5,7 @@ import com.scatl.folio.entity.LibraryFile
 import com.scatl.folio.entity.MatchStatus
 import com.scatl.folio.repository.LibraryFileRepository
 import com.scatl.folio.repository.MediaLibraryRepository
+import com.scatl.folio.repository.MediaLibraryRootRepository
 import com.scatl.folio.repository.ScrapeJobRepository
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Qualifier
@@ -24,6 +25,7 @@ import kotlin.io.path.isRegularFile
 @Service
 class LibraryReconcileService(
     private val libraries: MediaLibraryRepository,
+    private val libraryRoots: MediaLibraryRootRepository,
     private val files: LibraryFileRepository,
     private val jobs: ScrapeJobRepository,
     private val ingest: FileIngestService,
@@ -78,16 +80,29 @@ class LibraryReconcileService(
             log.warn("资料库已不存在，跳过对账 libraryId={}", libraryId)
             return
         }
-        val root = Path.of(library.rootPath).toAbsolutePath().normalize()
-        if (!root.isDirectory() || !LibraryPaths.isUnderMediaRoots(root)) {
-            log.warn("资料库根目录不可用，跳过对账 libraryId={} path={}", libraryId, library.rootPath)
+        val rootRows = libraryRoots.findByMediaLibrary_IdOrderBySortOrderAscIdAsc(libraryId)
+        if (rootRows.isEmpty()) {
+            log.info("资料库无服务器目录，跳过对账 libraryId={}", libraryId)
+            return
+        }
+        val roots = rootRows.mapNotNull { row ->
+            val root = Path.of(row.rootPath).toAbsolutePath().normalize()
+            if (!root.isDirectory() || !LibraryPaths.isUnderMediaRoots(root)) {
+                log.warn("资料库根目录不可用，跳过该目录 libraryId={} path={}", libraryId, row.rootPath)
+                null
+            } else {
+                root
+            }
+        }
+        if (roots.isEmpty()) {
+            log.warn("资料库没有可用根目录，跳过对账 libraryId={}", libraryId)
             return
         }
 
         val disk = try {
-            listDiskFiles(root)
+            roots.flatMap { listDiskFiles(it) }.distinctBy { it.hash }
         } catch (e: Exception) {
-            log.error("读取资料库目录失败，跳过对账 libraryId={} path={}", libraryId, root, e)
+            log.error("读取资料库目录失败，跳过对账 libraryId={} roots={}", libraryId, roots, e)
             return
         }
         val existing = files.findByMediaLibrary_IdOrderByIdAsc(libraryId)

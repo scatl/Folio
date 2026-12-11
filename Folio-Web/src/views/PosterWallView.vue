@@ -4,10 +4,13 @@ import { computed, nextTick, onActivated, onBeforeUnmount, onMounted, ref, watch
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { deleteLibrary, getHome, getScrapeJobStats, getSettings, getWatchlist, getWorkCard, listLibraries, listLibraryCollections, listPlaylists, listReviewFiles, listWorks, putWorkWatch, reorderLibraries, scanLibrary } from '../api/client'
 import { subscribeScrapeEvents } from '../api/events'
-import type { CollectionCard, ContinueWatchItem, MediaLibrary, PlaylistSummary, ScrapeJobRow, WatchlistItem, WorkCard } from '../api/types'
+import type { CollectionCard, ContinueWatchItem, LibraryIcon, MediaLibrary, PlaylistSummary, ScrapeJobRow, WatchlistItem, WorkCard } from '../api/types'
 import { currentUser, signOut } from '../auth/session'
 import BrowseFilters from '../components/BrowseFilters.vue'
 import CreateLibraryDialog from '../components/CreateLibraryDialog.vue'
+import EditLibraryDialog from '../components/EditLibraryDialog.vue'
+import LibraryNavIcon from '../components/LibraryNavIcon.vue'
+import { normalizeLibraryIcon } from '../libraryIcons'
 import EmptyState from '../components/EmptyState.vue'
 import LoadingState from '../components/LoadingState.vue'
 import PosterCard from '../components/PosterCard.vue'
@@ -30,10 +33,6 @@ const isAdmin = computed(() => currentUser.value?.role === 'ADMIN')
 function canWriteLibrary(libraryId: number) {
   if (isAdmin.value) return true
   return libraries.value.find((item) => item.id === libraryId)?.access === 'WRITE'
-}
-
-function showLibraryMenu(libraryId: number) {
-  return isAdmin.value || canWriteLibrary(libraryId)
 }
 
 const libraries = ref<MediaLibrary[]>([])
@@ -64,6 +63,7 @@ const homeRecentOk = ref(false)
 const error = ref<string | null>(null)
 const taskBadge = ref(0)
 const showCreateLibrary = ref(false)
+const editingLibrary = ref<MediaLibrary | null>(null)
 const deletingLibraryId = ref<number | null>(null)
 const toast = ref<string | null>(null)
 let toastTimer: number | null = null
@@ -78,7 +78,7 @@ function showToast(message: string) {
 }
 const scanningLibraryId = ref<number | null>(null)
 const libraryMenuId = ref<number | null>(null)
-const movieTab = ref<'all' | 'collections'>('all')
+const movieTab = ref<'all' | 'movie' | 'series' | 'collections'>('all')
 const collections = ref<CollectionCard[]>([])
 const collectionsLoading = ref(false)
 
@@ -106,7 +106,12 @@ const noLibraries = computed(() =>
   isHome.value ? homeLibrariesOk.value && libraries.value.length === 0 : !librariesLoading.value && libraries.value.length === 0,
 )
 const homeSearching = ref(libraryIdFromRoute() == null && Object.hasOwn(route.query, 'q'))
-const isMovieLibrary = computed(() => !isHome.value && activeLibrary.value?.kind === 'movie')
+const hasCollections = computed(() => !isHome.value && collections.value.length > 0)
+const hasMovies = computed(() => !isHome.value && !!activeLibrary.value?.hasMovies)
+const hasSeriesWorks = computed(() => !isHome.value && !!activeLibrary.value?.hasSeries)
+const isMixedLibrary = computed(() => hasMovies.value && hasSeriesWorks.value)
+const showLibraryTabs = computed(() => hasCollections.value || isMixedLibrary.value)
+const showWorksPane = computed(() => movieTab.value !== 'collections')
 const visibleCollections = computed(() => {
   const q = searchInput.value.trim().toLowerCase()
   if (!q) return collections.value
@@ -139,7 +144,7 @@ const statusText = computed(() => {
     return ''
   }
   if (!activeLibrary.value) return t('wall.pickLibrary')
-  if (isMovieLibrary.value && movieTab.value === 'collections') {
+  if (movieTab.value === 'collections') {
     return t('wall.libraryCollections', { name: activeLibrary.value.name, n: collections.value.length })
   }
   return t('wall.libraryWorks', { name: activeLibrary.value.name, n: total.value })
@@ -430,6 +435,7 @@ async function loadLibraries() {
 }
 
 function onLibraryDragStart(id: number, event: DragEvent) {
+  if (!isAdmin.value) return
   draggingLibraryId.value = id
   libraryDragDirty = false
   event.dataTransfer?.setData('text/plain', String(id))
@@ -437,6 +443,7 @@ function onLibraryDragStart(id: number, event: DragEvent) {
 }
 
 function onLibraryDragOver(id: number, event: DragEvent) {
+  if (!isAdmin.value || draggingLibraryId.value == null) return
   event.preventDefault()
   if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
   const fromId = draggingLibraryId.value
@@ -449,7 +456,6 @@ function onLibraryDragOver(id: number, event: DragEvent) {
   if (!(row instanceof HTMLElement)) return
   const rect = row.getBoundingClientRect()
   const before = event.clientY < rect.top + rect.height / 2
-  // Insert relative to the hovered row, then drop the dragged item.
   const rest = current.filter((item) => item.id !== fromId)
   const overInRest = rest.findIndex((item) => item.id === id)
   if (overInRest < 0) return
@@ -549,9 +555,12 @@ async function fetchPage(nextPage: number, append: boolean) {
   const generation = wallGeneration
   let ok = false
   try {
+    const kindFilter =
+      !homeBrowse && (movieTab.value === 'movie' || movieTab.value === 'series') ? movieTab.value : undefined
     const data = await listWorks({
       libraryId: homeBrowse ? undefined : activeLibraryId.value ?? undefined,
       q: homeBrowse ? undefined : query.value || undefined,
+      kind: kindFilter,
       ...browseParams(filters.value),
       page: nextPage,
       size: 48,
@@ -769,6 +778,16 @@ async function loadCollections() {
     collections.value = []
   } finally {
     collectionsLoading.value = false
+    if (collections.value.length === 0 && movieTab.value === 'collections') {
+      movieTab.value = 'all'
+    }
+  }
+  if (!showLibraryTabs.value && movieTab.value !== 'all') {
+    movieTab.value = 'all'
+  } else if (movieTab.value === 'movie' && !hasMovies.value) {
+    movieTab.value = 'all'
+  } else if (movieTab.value === 'series' && !hasSeriesWorks.value) {
+    movieTab.value = 'all'
   }
 }
 
@@ -781,9 +800,14 @@ function openCollection(card: CollectionCard) {
   })
 }
 
-function setMovieTab(tab: 'all' | 'collections') {
+function setMovieTab(tab: 'all' | 'movie' | 'series' | 'collections') {
+  if (movieTab.value === tab) return
   movieTab.value = tab
-  if (tab === 'collections') void loadCollections()
+  if (tab === 'collections') {
+    void loadCollections()
+    return
+  }
+  void fetchPage(0, false)
 }
 
 function routeShowsCurrent(): boolean {
@@ -815,8 +839,10 @@ async function applyRoute() {
   panel.value = 'library'
   if (activeLibraryId.value !== id) {
     activeLibraryId.value = id
+    void loadCollections()
     return
   }
+  void loadCollections()
   void fetchPage(0, false)
 }
 
@@ -854,7 +880,7 @@ function selectLibrary(id: number) {
 
 function onSearchInput() {
   if (panel.value !== 'library') return
-  if (isMovieLibrary.value && movieTab.value === 'collections') return
+  if (movieTab.value === 'collections') return
   if (searchTimer) clearTimeout(searchTimer)
   searchTimer = setTimeout(() => {
     query.value = searchInput.value.trim()
@@ -1044,6 +1070,28 @@ function onLibraryCreated(library: MediaLibrary) {
   showCreateLibrary.value = false
   showToast(t('wall.libraryCreated', { name: library.name }))
   void loadLibraries().then(() => selectLibrary(library.id))
+  void loadTaskBadge()
+}
+
+function openEditLibrary(id: number) {
+  libraryMenuId.value = null
+  const library = libraries.value.find((item) => item.id === id)
+  if (!library) return
+  editingLibrary.value = library
+}
+
+function libraryIcon(library: MediaLibrary): LibraryIcon {
+  return normalizeLibraryIcon(library.icon)
+}
+
+function onLibraryUpdated(library: MediaLibrary) {
+  editingLibrary.value = null
+  showToast(t('wall.libraryUpdated', { name: library.name }))
+  void loadLibraries()
+  if (activeLibraryId.value === library.id) {
+    void fetchPage(0, false)
+    void loadCollections()
+  }
   void loadTaskBadge()
 }
 
@@ -1255,13 +1303,11 @@ onBeforeUnmount(() => {
       <button type="button" class="more-scrim" :aria-label="t('common.close')" @click="libraryMenuId = null" />
       <div class="more-menu" :style="libraryMenuStyle" role="menu">
         <button
-          v-if="libraryMenuId != null && canWriteLibrary(libraryMenuId)"
           type="button"
           role="menuitem"
-          :disabled="scanningLibraryId != null"
-          @click="libraryMenuId != null && scanOne(libraryMenuId)"
+          @click="libraryMenuId != null && openEditLibrary(libraryMenuId)"
         >
-          {{ scanningLibraryId === libraryMenuId ? t('wall.scanning') : t('wall.scan') }}
+          {{ t('wall.editLibrary') }}
         </button>
         <button
           v-if="isAdmin"
@@ -1346,39 +1392,14 @@ onBeforeUnmount(() => {
             :title="library.name"
             @click="selectLibrary(library.id)"
           >
-            <span class="library-icon" :data-kind="library.kind" aria-hidden="true">
-              <svg v-if="library.kind === 'series'" viewBox="0 0 24 24" fill="none">
-                <rect x="3" y="6" width="18" height="13" rx="2" stroke="currentColor" stroke-width="1.8" />
-                <path d="M8 3l2.5 3M16 3l-2.5 3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
-                <path d="M8 12h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
-              </svg>
-              <svg v-else viewBox="0 0 24 24" fill="none">
-                <rect x="3" y="5" width="18" height="14" rx="2" stroke="currentColor" stroke-width="1.8" />
-                <path
-                  d="M8 5v14M16 5v14M3 10h18M3 14h18"
-                  stroke="currentColor"
-                  stroke-width="1.8"
-                  stroke-linecap="round"
-                />
-              </svg>
+            <span class="library-icon" aria-hidden="true">
+              <LibraryNavIcon :icon="libraryIcon(library)" />
             </span>
             <span class="library-text">
               <strong>{{ library.name }}</strong>
-              <small>{{ library.kind === 'series' ? t('common.episode') : t('common.movie') }}</small>
+              <small>{{ t('wall.worksCount', { n: library.workCount ?? 0 }) }}</small>
             </span>
           </button>
-          <div v-if="showLibraryMenu(library.id)" class="library-more">
-            <button
-              type="button"
-              class="more-btn"
-              :aria-expanded="libraryMenuId === library.id"
-              :title="t('wall.libraryMore', { name: library.name })"
-              @click.stop="toggleLibraryMenu(library.id, $event)"
-            >
-              <span aria-hidden="true">···</span>
-              <span class="sr-only">{{ t('common.more') }}</span>
-            </button>
-          </div>
         </div>
         </TransitionGroup>
       </nav>
@@ -1784,6 +1805,27 @@ onBeforeUnmount(() => {
                 @input="onSearchInput"
               />
             </label>
+            <div v-if="activeLibrary && canWriteLibrary(activeLibrary.id)" class="library-actions">
+              <button
+                type="button"
+                class="library-scan-btn"
+                :disabled="scanningLibraryId != null"
+                :title="t('wall.scan')"
+                @click="scanOne(activeLibrary.id)"
+              >
+                {{ scanningLibraryId === activeLibrary.id ? t('wall.scanning') : t('wall.scan') }}
+              </button>
+              <button
+                type="button"
+                class="more-btn library-page-more"
+                :aria-expanded="libraryMenuId === activeLibrary.id"
+                :title="t('wall.libraryMore', { name: activeLibrary.name })"
+                @click.stop="toggleLibraryMenu(activeLibrary.id, $event)"
+              >
+                <span aria-hidden="true">···</span>
+                <span class="sr-only">{{ t('common.more') }}</span>
+              </button>
+            </div>
           </div>
         </header>
 
@@ -1795,26 +1837,47 @@ onBeforeUnmount(() => {
         </div>
 
         <BrowseFilters
-          v-if="!isMovieLibrary"
+          v-if="!showLibraryTabs"
           class="library-filters"
           v-model="filters"
           :library-id="activeLibraryId"
         />
 
-        <div v-if="isMovieLibrary" class="library-tabs" role="tablist" :aria-label="t('wall.movieBrowse')">
+        <div v-if="showLibraryTabs" class="library-tabs" role="tablist" :aria-label="t('wall.movieBrowse')">
           <button type="button" :class="{ active: movieTab === 'all' }" @click="setMovieTab('all')">{{ t('common.all') }}</button>
-          <button type="button" :class="{ active: movieTab === 'collections' }" @click="setMovieTab('collections')">
-            {{ t('browse.collection') }}
+          <button
+            v-if="isMixedLibrary && hasMovies"
+            type="button"
+            :class="{ active: movieTab === 'movie' }"
+            @click="setMovieTab('movie')"
+          >
+            {{ t('common.movie') }}
+          </button>
+          <button
+            v-if="isMixedLibrary && hasSeriesWorks"
+            type="button"
+            :class="{ active: movieTab === 'series' }"
+            @click="setMovieTab('series')"
+          >
+            {{ t('common.seriesKind') }}
+          </button>
+          <button
+            v-if="hasCollections"
+            type="button"
+            :class="{ active: movieTab === 'collections' }"
+            @click="setMovieTab('collections')"
+          >
+            {{ t('browse.movieSeries') }}
           </button>
           <BrowseFilters
-            v-if="movieTab === 'all'"
+            v-if="showWorksPane"
             class="tabs-filter"
             v-model="filters"
             :library-id="activeLibraryId"
           />
         </div>
 
-        <template v-if="!isMovieLibrary || movieTab === 'all'">
+        <template v-if="showWorksPane">
           <section v-if="loading" aria-busy="true" :aria-label="t('wall.loadingWall')">
             <LoadingState />
           </section>
@@ -1881,6 +1944,12 @@ onBeforeUnmount(() => {
       v-if="showCreateLibrary"
       @close="showCreateLibrary = false"
       @created="onLibraryCreated"
+    />
+    <EditLibraryDialog
+      v-if="editingLibrary"
+      :library="editingLibrary"
+      @close="editingLibrary = null"
+      @updated="onLibraryUpdated"
     />
   </div>
 </template>
@@ -1984,7 +2053,6 @@ onBeforeUnmount(() => {
 
 .library-sort-move {
   transition: transform 0.22s ease;
-  /* Skip a second dragover while moving up through the pointer so order does not bounce. */
   pointer-events: none;
 }
 
@@ -1993,29 +2061,21 @@ onBeforeUnmount(() => {
   min-width: 0;
 }
 
-.library-row .library-item {
-  width: 100%;
+.library-row .library-text {
+  padding-right: 2.4rem;
 }
 
-.library-more {
-  position: absolute;
-  top: 0;
-  right: 0;
-  height: var(--rail);
-  display: flex;
-  align-items: center;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.18s var(--sidebar-ease);
+.library-row .library-item {
+  width: 100%;
 }
 
 .drag-handle {
   display: grid;
   position: absolute;
   z-index: 1;
-  right: 1.7rem;
+  right: 0.35rem;
   top: 0;
-  width: 0.9rem;
+  width: 1.7rem;
   height: var(--rail);
   place-items: center;
   border: 0;
@@ -2023,12 +2083,6 @@ onBeforeUnmount(() => {
   background: transparent;
   color: var(--ink-faint);
   cursor: grab;
-  opacity: 0;
-  transform: translateX(6px) scale(0.92);
-  pointer-events: none;
-  transition:
-    opacity 0.18s var(--sidebar-ease),
-    transform 0.18s var(--sidebar-ease);
 }
 
 .drag-handle span {
@@ -2042,22 +2096,17 @@ onBeforeUnmount(() => {
   cursor: grabbing;
 }
 
-/* Match the more button: fade in after expand, hide immediately on collapse. */
-.shell:not(.collapsed) .drag-handle,
-.shell:not(.collapsed) .library-more {
-  opacity: 1;
-  pointer-events: auto;
-  transition-delay: var(--sidebar-ms);
+.shell.collapsed .drag-handle {
+  display: none;
 }
 
-.shell:not(.collapsed) .drag-handle {
-  transform: translateX(0) scale(1);
+.shell.collapsed .library-row .library-text {
+  padding-right: 0;
 }
 
 .library-row.dragging {
   z-index: 1;
   opacity: 0.45;
-  transition: none;
 }
 
 .more-btn {
@@ -2072,6 +2121,47 @@ onBeforeUnmount(() => {
   font-size: 1.05rem;
   letter-spacing: 0.04em;
   line-height: 1;
+}
+
+.library-page-more {
+  flex: none;
+  width: 2.7rem;
+  height: 2.7rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: rgba(18, 21, 28, 0.72);
+  color: var(--ink);
+}
+
+.library-scan-btn {
+  flex: none;
+  height: 2.7rem;
+  padding: 0 0.9rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: rgba(18, 21, 28, 0.72);
+  color: var(--ink);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.library-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin-left: auto;
+}
+
+.library-scan-btn:hover:not(:disabled) {
+  border-color: rgba(212, 165, 116, 0.55);
+  color: var(--copper);
+}
+
+.library-scan-btn:disabled {
+  opacity: 0.55;
+  cursor: wait;
 }
 
 .more-btn:hover,
@@ -2229,23 +2319,17 @@ onBeforeUnmount(() => {
   display: grid;
   align-content: center;
   gap: 0.05rem;
-  padding: 0 2.7rem 0 0.55rem;
+  padding: 0 0 0 0.55rem;
   overflow: hidden;
   opacity: 1;
   transition: opacity 0.16s ease;
 }
 
 .shell.collapsed .sidebar-label,
-.shell.collapsed .library-text,
-.shell.collapsed .library-more,
-.shell.collapsed .drag-handle {
+.shell.collapsed .library-text {
   opacity: 0;
   pointer-events: none;
   transition-delay: 0s;
-}
-
-.shell.collapsed .drag-handle {
-  transform: translateX(6px) scale(0.92);
 }
 
 .library-text strong {
@@ -2951,16 +3035,10 @@ onBeforeUnmount(() => {
   }
 
   .sidebar-label,
-  .library-text,
-  .shell .library-more,
-  .shell .drag-handle {
+  .library-text {
     opacity: 0;
     pointer-events: none;
     transition-delay: 0s;
-  }
-
-  .shell .drag-handle {
-    transform: translateX(6px) scale(0.92);
   }
 
   .main {
@@ -3062,23 +3140,6 @@ onBeforeUnmount(() => {
     pointer-events: auto;
   }
 
-  .shell .library-more,
-  .shell.collapsed .library-more {
-    display: flex;
-    opacity: 1;
-    pointer-events: auto;
-    transition-delay: 0s;
-  }
-
-  .shell .drag-handle,
-  .shell.collapsed .drag-handle {
-    display: grid;
-    opacity: 1;
-    transform: translateX(0) scale(1);
-    pointer-events: auto;
-    transition-delay: 0s;
-  }
-
   .library-nav,
   .library-list,
   .sidebar-foot {
@@ -3157,10 +3218,6 @@ onBeforeUnmount(() => {
     padding: 0 0.15rem;
   }
 
-  .shell .library-more,
-  .shell.collapsed .library-more,
-  .shell .drag-handle,
-  .shell.collapsed .drag-handle,
   .more-btn {
     height: 2.75rem;
   }

@@ -4,13 +4,11 @@ import com.scatl.folio.dto.CollectionCard
 import com.scatl.folio.dto.BrowseEntryView
 import com.scatl.folio.dto.BrowseView
 import com.scatl.folio.dto.CreateMediaLibraryRequest
-import com.scatl.folio.dto.MediaLibraryFileView
 import com.scatl.folio.dto.MediaLibraryView
 import com.scatl.folio.dto.ReorderLibrariesRequest
+import com.scatl.folio.dto.UpdateMediaLibraryRequest
 import com.scatl.folio.dto.WorkCard
-import com.scatl.folio.entity.LibraryFile
 import com.scatl.folio.dto.BrowseResult
-import com.scatl.folio.dto.MediaLibraryDetail
 import jakarta.validation.Valid
 import org.springframework.validation.annotation.Validated
 import org.springframework.web.bind.annotation.DeleteMapping
@@ -57,7 +55,13 @@ class MediaLibraryController(
     fun get(@PathVariable id: Long): MediaLibraryView {
         val detail = service.get(id)
         val libraryId = detail.library.id ?: id
-        return detail.toView(service.workCount(libraryId), accessOf(libraryId))
+        val kinds = service.kinds(libraryId)
+        return detail.toView(
+            workCount = service.workCount(libraryId),
+            access = accessOf(libraryId),
+            hasMovies = "movie" in kinds,
+            hasSeries = "series" in kinds,
+        )
     }
 
     @PutMapping("/order")
@@ -68,7 +72,22 @@ class MediaLibraryController(
 
     @PostMapping
     fun create(@Valid @RequestBody body: CreateMediaLibraryRequest): MediaLibraryView =
-        service.create(body.name, body.kind, body.rootPath).toView(0, "WRITE")
+        service.create(body.name, body.rootPaths, body.icon).toView(0, "WRITE")
+
+    @PutMapping("/{id}")
+    fun update(
+        @PathVariable id: Long,
+        @Valid @RequestBody body: UpdateMediaLibraryRequest,
+    ): MediaLibraryView {
+        val detail = service.update(id, body.name, body.rootPaths, body.icon)
+        val kinds = service.kinds(id)
+        return detail.toView(
+            workCount = service.workCount(id),
+            access = "WRITE",
+            hasMovies = "movie" in kinds,
+            hasSeries = "series" in kinds,
+        )
+    }
 
     @DeleteMapping("/{id}")
     fun delete(@PathVariable id: Long): Map<String, Any> {
@@ -86,27 +105,8 @@ class MediaLibraryController(
         if (libraryAccess.canWrite(libraryId)) "WRITE" else "READ"
 }
 
-private fun MediaLibraryDetail.toView(workCount: Long, access: String) = MediaLibraryView(
-    id = requireNotNull(library.id),
-    name = library.name,
-    kind = library.kind.name,
-    rootPath = library.rootPath,
-    files = files.map { it.toView() },
-    createdAt = library.createdAt,
-    workCount = workCount,
-    access = access,
-)
-
-private fun LibraryFile.toView() = MediaLibraryFileView(
-    id = requireNotNull(id),
-    fileName = fileName,
-    locator = locator,
-    status = matchStatus.name,
-)
-
 private fun BrowseResult.toView() = BrowseView(
     path = path,
     parent = parent,
     directories = directories.map { BrowseEntryView(it.name, it.path) },
 )
-

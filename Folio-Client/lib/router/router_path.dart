@@ -10,6 +10,8 @@ abstract final class RouterPath {
 
   static String library(int id) => '/libraries/$id';
 
+  static String editLibrary(int id) => '/libraries/$id/edit';
+
   static String work(int id) => '/works/$id';
 
   static String playlist(int id) => '/playlists/$id';

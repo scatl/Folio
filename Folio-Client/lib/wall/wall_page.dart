@@ -41,10 +41,10 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
   final _searchFocus = FocusNode();
   late final AnimationController _searchAnim;
   late final AnimationController _homeEnter;
-  late final TabController _movieTabs;
   bool _fieldOpen = false;
   bool _routeVisible = false;
   bool _homeEnterPlayed = false;
+  bool _libraryOrderSaving = false;
 
   bool get _isHome => widget.libraryId == null;
 
@@ -53,8 +53,6 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
     super.initState();
     _searchAnim = AnimationController(vsync: this, duration: const Duration(milliseconds: 320));
     _homeEnter = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100));
-    _movieTabs = TabController(length: 2, vsync: this);
-    _movieTabs.addListener(_onMovieTab);
   }
 
   @override
@@ -64,13 +62,6 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _syncFromRoute();
     });
-  }
-
-  void _onMovieTab() {
-    final tab = _movieTabs.index == 0 ? 'all' : 'collections';
-    final ui = ref.read(wallPageProvider);
-    if (_isHome || !ui.isMovie || ui.movieTab == tab) return;
-    ref.read(wallPageProvider.notifier).setMovieTab(tab);
   }
 
   void _armHomeEnter(WallPageUiState ui) {
@@ -121,8 +112,6 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
 
   @override
   void dispose() {
-    _movieTabs.removeListener(_onMovieTab);
-    _movieTabs.dispose();
     _searchAnim.dispose();
     _homeEnter.dispose();
     _searchFocus.dispose();
@@ -153,6 +142,16 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
   }
 
   void _closeDrawer() => _scaffoldKey.currentState?.closeDrawer();
+
+  Future<void> _saveLibraryOrder(WallPageViewModel vm, int oldIndex, int newIndex) async {
+    if (_libraryOrderSaving) return;
+    setState(() => _libraryOrderSaving = true);
+    try {
+      await vm.reorderLibraries(oldIndex, newIndex);
+    } finally {
+      if (mounted) setState(() => _libraryOrderSaving = false);
+    }
+  }
 
   Future<void> _createLibrary() async {
     _closeDrawer();
@@ -191,10 +190,6 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
         _dismissSearchField();
       } else if (next.searchText.isEmpty && _search.text.isNotEmpty) {
         _search.clear();
-      }
-      final movieIndex = next.movieTab == 'collections' ? 1 : 0;
-      if (_movieTabs.index != movieIndex && !_movieTabs.indexIsChanging) {
-        _movieTabs.index = movieIndex;
       }
       if (next.query != previous?.query) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -295,13 +290,14 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
     }
     final current = ui.library;
     if (current == null) return i18n.t('wall.pickLibrary');
-    if (ui.isMovie && ui.movieTab == 'collections') {
+    if (ui.hasCollections && ui.movieTab == 'collections') {
       return i18n.t('wall.libraryCollections', {'name': current.name, 'n': ui.collections.length});
     }
     return i18n.t('wall.libraryWorks', {'name': current.name, 'n': ui.total});
   }
 
   Widget _drawer(WallPageUiState ui, WallPageViewModel vm) {
+    final isAdmin = ref.watch(sessionProvider.select((session) => session.isAdmin));
     return Drawer(
       backgroundColor: FolioColors.bgPanel,
       child: SafeArea(
@@ -331,22 +327,56 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
                 child: Text(_t('wall.libraries'), style: const TextStyle(color: FolioColors.inkFaint, fontSize: 12)),
               ),
             Expanded(
-              child: ListView(
-                padding: EdgeInsets.zero,
-                children: [
-                  for (final library in ui.libraries)
-                    _navTile(
-                      glyph: library.isSeries ? FolioNavGlyph.series : FolioNavGlyph.movie,
-                      title: library.name,
-                      subtitle: _t(library.isSeries ? 'common.tvShow' : 'common.movie'),
-                      active: widget.libraryId == library.id,
-                      onTap: () => _openLibrary(library.id),
+              child: isAdmin
+                  ? AbsorbPointer(
+                      absorbing: _libraryOrderSaving,
+                      child: ReorderableListView.builder(
+                        padding: EdgeInsets.zero,
+                        buildDefaultDragHandles: false,
+                        itemCount: ui.libraries.length,
+                        onReorderItem: (oldIndex, newIndex) {
+                          unawaited(_saveLibraryOrder(vm, oldIndex, newIndex));
+                        },
+                        itemBuilder: (context, index) {
+                          final library = ui.libraries[index];
+                          return _navTile(
+                            key: ValueKey(library.id),
+                            glyph: libraryIconGlyph(library.icon),
+                            title: library.name,
+                            subtitle: _t('wall.worksCount', {'n': library.workCount ?? 0}),
+                            active: widget.libraryId == library.id,
+                            onTap: () => _openLibrary(library.id),
+                            trailing: ReorderableDragStartListener(
+                              index: index,
+                              child: Tooltip(
+                                message: _t('common.dragToReorder'),
+                                child: const SizedBox(
+                                  width: 48,
+                                  height: 48,
+                                  child: Icon(Icons.drag_indicator, color: FolioColors.inkFaint),
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    )
+                  : ListView(
+                      padding: EdgeInsets.zero,
+                      children: [
+                        for (final library in ui.libraries)
+                          _navTile(
+                            glyph: libraryIconGlyph(library.icon),
+                            title: library.name,
+                            subtitle: _t('wall.worksCount', {'n': library.workCount ?? 0}),
+                            active: widget.libraryId == library.id,
+                            onTap: () => _openLibrary(library.id),
+                          ),
+                      ],
                     ),
-                ],
-              ),
             ),
             const Divider(color: FolioColors.line, height: 1),
-            if (ref.watch(sessionProvider.select((session) => session.isAdmin))) ...[
+            if (isAdmin) ...[
               _navTile(glyph: FolioNavGlyph.create, title: _t('wall.newLibrary'), onTap: _createLibrary),
               _navTile(glyph: FolioNavGlyph.logs, title: _t('nav.logs'), onTap: () {
                 _closeDrawer();
@@ -373,15 +403,18 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
   }
 
   Widget _navTile({
+    Key? key,
     required FolioNavGlyph glyph,
     required String title,
     String? subtitle,
     bool active = false,
     bool danger = false,
     required VoidCallback onTap,
+    Widget? trailing,
   }) {
     final color = danger ? FolioColors.danger : (active ? FolioColors.copper : FolioColors.ink);
     return ListTile(
+      key: key,
       leading: FolioNavIcon(glyph, active: active),
       title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: color)),
       subtitle: subtitle == null
@@ -389,6 +422,7 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
           : Text(subtitle, style: const TextStyle(color: FolioColors.inkFaint, fontSize: 11, height: 1.2)),
       selected: active,
       onTap: onTap,
+      trailing: trailing,
     );
   }
 
@@ -625,6 +659,7 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
       color: FolioColors.bgPanel,
       onSelected: (value) {
         if (value == 'scan') vm.scan();
+        if (value == 'edit') _editLibrary(library);
         if (value == 'delete') _confirmDelete(library);
       },
       itemBuilder: (context) => [
@@ -634,6 +669,11 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
             enabled: !ui.scanning,
             child: Text(ui.scanning ? _t('wall.scanning') : _t('wall.scan')),
           ),
+        if (canScan)
+          PopupMenuItem(
+            value: 'edit',
+            child: Text(_t('wall.editLibrary')),
+          ),
         if (admin)
           PopupMenuItem(
             value: 'delete',
@@ -641,6 +681,15 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
           ),
       ],
     );
+  }
+
+  Future<void> _editLibrary(MediaLibrary library) async {
+    final updated = await context.push<MediaLibrary>(
+      RouterPath.editLibrary(library.id),
+      extra: library,
+    );
+    if (updated == null || !mounted) return;
+    ref.read(wallPageProvider.notifier).noteLibraryUpdated(updated);
   }
 
   Future<void> _confirmDelete(MediaLibrary library) async {
@@ -755,7 +804,7 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
     if (library == null) {
       return const Center(child: FolioLoading());
     }
-    return library.kind == 'movie' ? _movieLibrary(ui, vm) : _seriesLibrary(ui, vm);
+    return ui.showLibraryTabs ? _libraryWithTabs(ui, vm) : _libraryWorksOnly(ui, vm);
   }
 
   Widget _homePanel(WallPageUiState ui, WallPageViewModel vm) {
@@ -823,7 +872,7 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
     return EmptyHint(title: _t('wall.noLibraries'), body: _t('wall.askAdmin'));
   }
 
-  Widget _seriesLibrary(WallPageUiState ui, WallPageViewModel vm) {
+  Widget _libraryWorksOnly(WallPageUiState ui, WallPageViewModel vm) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -847,7 +896,7 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
     );
   }
 
-  Widget _movieLibrary(WallPageUiState ui, WallPageViewModel vm) {
+  Widget _libraryWithTabs(WallPageUiState ui, WallPageViewModel vm) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -856,52 +905,95 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
             child: _setupCard(),
           ),
-        TabBar(
-          controller: _movieTabs,
-          isScrollable: true,
-          tabAlignment: TabAlignment.start,
+        Padding(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-          indicatorSize: TabBarIndicatorSize.tab,
-          indicatorWeight: 0,
-          indicatorPadding: const EdgeInsets.symmetric(vertical: 6),
-          indicator: BoxDecoration(
-            borderRadius: BorderRadius.circular(999),
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [Color(0x38D4A574), Color(0x2E5FB3A8)],
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                _libraryTabChip(
+                  label: _t('common.all'),
+                  active: ui.movieTab == 'all',
+                  onTap: () => vm.setMovieTab('all'),
+                ),
+                if (ui.isMixedLibrary && ui.hasMovies) ...[
+                  const SizedBox(width: 8),
+                  _libraryTabChip(
+                    label: _t('common.movie'),
+                    active: ui.movieTab == 'movie',
+                    onTap: () => vm.setMovieTab('movie'),
+                  ),
+                ],
+                if (ui.isMixedLibrary && ui.hasSeriesWorks) ...[
+                  const SizedBox(width: 8),
+                  _libraryTabChip(
+                    label: _t('common.seriesKind'),
+                    active: ui.movieTab == 'series',
+                    onTap: () => vm.setMovieTab('series'),
+                  ),
+                ],
+                if (ui.hasCollections) ...[
+                  const SizedBox(width: 8),
+                  _libraryTabChip(
+                    label: _t('browse.movieSeries'),
+                    active: ui.movieTab == 'collections',
+                    onTap: () => vm.setMovieTab('collections'),
+                  ),
+                ],
+              ],
             ),
           ),
-          splashFactory: NoSplash.splashFactory,
-          overlayColor: const WidgetStatePropertyAll(Colors.transparent),
-          labelColor: FolioColors.ink,
-          unselectedLabelColor: FolioColors.inkMuted,
-          labelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
-          unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
-          dividerColor: Colors.transparent,
-          tabs: [Tab(text: _t('common.all')), Tab(text: _t('common.series'))],
         ),
         Expanded(
-          child: TabBarView(
-            controller: _movieTabs,
-            children: [
-              _workList(
-                works: ui.items,
-                loading: ui.loading,
-                loadingMore: ui.loadingMore,
-                hasMore: ui.hasMore,
-                error: ui.error,
-                emptyTitle: ui.browse.active ? _t('wall.emptyFilter') : _t('wall.emptyLibrary'),
-                emptyBody: ui.browse.active ? _t('wall.emptyFilterHint') : _t('wall.emptyLibraryHint'),
-                onRefresh: vm.refresh,
-                onLoadMore: vm.loadMore,
-                header: _worksStatusHeader(ui),
-              ),
-              _collectionsBody(ui, vm),
-            ],
-          ),
+          child: ui.showWorksPane
+              ? _workList(
+                  works: ui.items,
+                  loading: ui.loading,
+                  loadingMore: ui.loadingMore,
+                  hasMore: ui.hasMore,
+                  error: ui.error,
+                  emptyTitle: ui.browse.active ? _t('wall.emptyFilter') : _t('wall.emptyLibrary'),
+                  emptyBody: ui.browse.active ? _t('wall.emptyFilterHint') : _t('wall.emptyLibraryHint'),
+                  onRefresh: vm.refresh,
+                  onLoadMore: vm.loadMore,
+                  scrollController: _libraryScroll,
+                  header: _worksStatusHeader(ui),
+                )
+              : _collectionsBody(ui, vm),
         ),
       ],
+    );
+  }
+
+  Widget _libraryTabChip({
+    required String label,
+    required bool active,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(999),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(
+              color: active ? const Color(0x8CD4A574) : FolioColors.lineStrong,
+            ),
+            color: active ? const Color(0x1FD4A574) : Colors.transparent,
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              color: active ? FolioColors.copper : FolioColors.inkMuted,
+              fontWeight: FontWeight.w600,
+              fontSize: 14,
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -1139,7 +1231,7 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
   }) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final columns = constraints.maxWidth >= 720 ? 4 : 3;
+        final columns = _posterColumns(constraints.maxWidth - 40);
         final state = PagedRefreshState<WorkCard>()
           ..items = works
           ..initLoading = loading && works.isEmpty
@@ -1183,7 +1275,7 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
   }) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final columns = constraints.maxWidth >= 720 ? 4 : 3;
+        final columns = _posterColumns(constraints.maxWidth - 40);
         final state = PagedRefreshState<CollectionCard>()
           ..items = items
           ..initLoading = loading && items.isEmpty
@@ -1296,7 +1388,7 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
   }
 }
 
-int _posterColumns(double width) => width >= 720 ? 4 : 3;
+int _posterColumns(double width) => ((width + 8) / 172).floor().clamp(3, 8);
 
 double _posterTileWidth(double width) {
   final columns = _posterColumns(width);

@@ -237,13 +237,22 @@ CREATE TABLE videos (
 CREATE TABLE media_libraries (
     id BIGINT NOT NULL AUTO_INCREMENT,
     name VARCHAR(128) NOT NULL,
-    kind VARCHAR(16) NOT NULL,
-    root_path VARCHAR(1024) NOT NULL,
     sort_order INT NOT NULL DEFAULT 0,
     created_at DATETIME(6) NOT NULL,
     updated_at DATETIME(6) NOT NULL,
+    PRIMARY KEY (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE media_library_roots (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    media_library_id BIGINT NOT NULL,
+    root_path VARCHAR(1024) NOT NULL,
+    sort_order INT NOT NULL DEFAULT 0,
+    created_at DATETIME(6) NOT NULL,
     PRIMARY KEY (id),
-    KEY idx_media_library_kind (kind)
+    UNIQUE KEY uk_library_root_path (root_path),
+    KEY idx_library_roots_library (media_library_id),
+    CONSTRAINT fk_library_root_library FOREIGN KEY (media_library_id) REFERENCES media_libraries (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE library_files (

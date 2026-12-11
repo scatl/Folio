@@ -43,6 +43,7 @@ class _Libraries {
 
   final list = _base;
   final browse = '$_base/browse';
+  final order = '$_base/order';
 
   String one(int id) => '$_base/$id';
 
