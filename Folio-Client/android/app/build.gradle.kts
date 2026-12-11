@@ -50,13 +50,18 @@ android {
     }
 
     buildTypes {
+        // 有 key.properties（本机或 Release CI）用正式签名，debug/release 一致，便于覆盖安装；
+        // PR CI 无密钥时退回 Android 默认 debug 签名，仅用于编译检查。
+        val appSigning = if (keystorePropertiesFile.exists()) {
+            signingConfigs.getByName("release")
+        } else {
+            signingConfigs.getByName("debug")
+        }
+        debug {
+            signingConfig = appSigning
+        }
         release {
-            // 有 key.properties（本机或 Release CI）用正式签名；PR CI 无密钥时退回 debug，仅用于编译检查。
-            signingConfig = if (keystorePropertiesFile.exists()) {
-                signingConfigs.getByName("release")
-            } else {
-                signingConfigs.getByName("debug")
-            }
+            signingConfig = appSigning
         }
     }
 }
