@@ -121,6 +121,7 @@ class _EditLibraryPageState extends ConsumerState<EditLibraryPage> {
   @override
   Widget build(BuildContext context) {
     ref.watch(folioI18nProvider);
+    final browserHeight = (MediaQuery.sizeOf(context).height * 0.36).clamp(220.0, 360.0);
     return FolioBackdrop(
       child: Scaffold(
         backgroundColor: Colors.transparent,
@@ -138,8 +139,8 @@ class _EditLibraryPageState extends ConsumerState<EditLibraryPage> {
                 ),
               ),
               Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -153,36 +154,7 @@ class _EditLibraryPageState extends ConsumerState<EditLibraryPage> {
                       const SizedBox(height: 18),
                       Text(_t('library.serverDirs'), style: const TextStyle(color: FolioColors.inkMuted, fontSize: 13)),
                       const SizedBox(height: 10),
-                      if (_rootPaths.isEmpty)
-                        Text(_t('library.noDirs'), style: const TextStyle(color: FolioColors.inkFaint))
-                      else
-                        ...[
-                          for (final path in _rootPaths) ...[
-                            DecoratedBox(
-                              decoration: BoxDecoration(
-                                color: const Color(0xB312151C),
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(color: FolioColors.line),
-                              ),
-                              child: Padding(
-                                padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
-                                child: Row(
-                                  children: [
-                                    Expanded(
-                                      child: Text(path, style: const TextStyle(color: FolioColors.teal, height: 1.35)),
-                                    ),
-                                    TextButton(
-                                      onPressed: _submitting ? null : () => _removeDir(path),
-                                      style: TextButton.styleFrom(foregroundColor: FolioColors.danger),
-                                      child: Text(_t('library.removeDir')),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                          ],
-                        ],
+                      _rootPathsPanel(),
                       const SizedBox(height: 10),
                       Row(
                         children: [
@@ -202,29 +174,77 @@ class _EditLibraryPageState extends ConsumerState<EditLibraryPage> {
                         ],
                       ),
                       const SizedBox(height: 10),
-                      Expanded(child: _browserPanel()),
+                      SizedBox(height: browserHeight, child: _browserPanel()),
                       if (_error != null) ...[
                         const SizedBox(height: 10),
                         Text(ref.read(folioI18nProvider).localize(_error), style: const TextStyle(color: FolioColors.danger)),
                       ],
-                      const SizedBox(height: 12),
-                      FilledButton(
-                        onPressed: _name.text.trim().isEmpty || _submitting ? null : _submit,
-                        style: FilledButton.styleFrom(
-                          backgroundColor: FolioColors.copper,
-                          foregroundColor: const Color(0xFF1A1208),
-                          minimumSize: const Size.fromHeight(48),
-                        ),
-                        child: Text(_submitting ? _t('library.saving') : _t('library.saveChanges')),
-                      ),
                     ],
                   ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+                child: FilledButton(
+                  onPressed: _name.text.trim().isEmpty || _submitting ? null : _submit,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: FolioColors.copper,
+                    foregroundColor: const Color(0xFF1A1208),
+                    minimumSize: const Size.fromHeight(48),
+                  ),
+                  child: Text(_submitting ? _t('library.saving') : _t('library.saveChanges')),
                 ),
               ),
             ],
           ),
         ),
       ),
+    );
+  }
+
+  Widget _rootPathsPanel() {
+    if (_rootPaths.isEmpty) {
+      return Text(_t('library.noDirs'), style: const TextStyle(color: FolioColors.inkFaint));
+    }
+    return Column(
+      children: [
+        for (var index = 0; index < _rootPaths.length; index++) ...[
+          if (index > 0) const SizedBox(height: 6),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: const Color(0xB312151C),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: FolioColors.line),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      _rootPaths[index],
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: FolioColors.teal, fontSize: 13, height: 1.3),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: _submitting ? null : () => _removeDir(_rootPaths[index]),
+                    style: TextButton.styleFrom(
+                      foregroundColor: FolioColors.danger,
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      minimumSize: const Size(0, 36),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: Text(_t('library.removeDir'), style: const TextStyle(fontSize: 13)),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ],
     );
   }
 
@@ -346,6 +366,7 @@ class _EditLibraryPageState extends ConsumerState<EditLibraryPage> {
       );
     }
     return ListView.separated(
+      primary: false,
       padding: const EdgeInsets.fromLTRB(10, 10, 10, 12),
       itemCount: dirs.length,
       separatorBuilder: (_, _) => const SizedBox(height: 8),
