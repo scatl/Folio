@@ -15,7 +15,9 @@ import 'package:folio/settings/settings_page.dart';
 import 'package:folio/tasks/manual_match_page.dart';
 import 'package:folio/tasks/tasks_page.dart';
 import 'package:folio/theme/folio_theme.dart';
+import 'package:folio/api/entity/models.dart';
 import 'package:folio/wall/create_library_page.dart';
+import 'package:folio/wall/edit_library_page.dart';
 import 'package:folio/wall/wall_page.dart';
 import 'package:folio/work/collection_page.dart';
 import 'package:folio/work/episode_page.dart';
@@ -56,6 +58,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         if (location == RouterPath.logs ||
             location == RouterPath.tasks ||
             location == RouterPath.createLibrary ||
+            location.endsWith('/edit') ||
             location.contains('/match')) {
           return RouterPath.home;
         }
@@ -89,6 +92,16 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: RouterPath.createLibrary,
         builder: (context, state) => const CreateLibraryPage(),
+      ),
+      GoRoute(
+        path: '/libraries/:id/edit',
+        builder: (context, state) {
+          final library = state.extra is MediaLibrary ? state.extra as MediaLibrary : null;
+          if (library == null) {
+            return WallPage(libraryId: _pathId(state, 'id'));
+          }
+          return EditLibraryPage(library: library);
+        },
       ),
       GoRoute(
         path: '/libraries/:id',

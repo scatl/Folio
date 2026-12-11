@@ -595,7 +595,11 @@
     "serverSchemeOnly": "僅支援 http 或 https",
     "eventConnectFailed": "事件連線失敗 ({status})",
     "notSignedInShort": "未登入",
-    "unsupportedAdultContent": "不支援的成人內容選項"
+    "unsupportedAdultContent": "不支援的成人內容選項",
+    "libraryUpdateFailed": "更新資料庫失敗",
+    "libraryRootNested": "伺服器目錄不能互相巢狀",
+    "libraryRootInUse": "此目錄已用於其他資料庫",
+    "libraryIconInvalid": "不支援的側欄圖示"
   },
   "wall": {
     "title": "海報牆",
@@ -689,7 +693,9 @@
     "itemsCount": "{n} 項",
     "worksCountShort": "{n} 部",
     "fallbackLibrary": "資料庫",
-    "mark": "標記"
+    "mark": "標記",
+    "editLibrary": "修改資料庫",
+    "libraryUpdated": "已更新「{name}」"
   },
   "nav": {
     "settings": "設定",
@@ -1138,13 +1144,11 @@
   },
   "library": {
     "createTitle": "建立資料庫",
-    "createHint": "選擇類型與伺服器目錄。建立後會在背景掃描影片並加入刮削佇列。",
+    "createHint": "選擇伺服器目錄。建立後會在背景掃描影片並加入刮削佇列。",
     "nameOptional": "名稱（選填）",
     "namePlaceholder": "例如：家庭電影",
-    "kind": "類型",
-    "kindAria": "資料庫類型",
     "serverDir": "伺服器目錄",
-    "pathPlaceholder": "從下方選擇，或直接輸入路徑",
+    "pathPlaceholder": "請從下方目錄瀏覽中選擇",
     "browse": "目錄瀏覽",
     "browseAria": "選擇伺服器目錄",
     "parent": "上一層",
@@ -1154,11 +1158,28 @@
     "createAndScrape": "建立並開始刮削",
     "browseFailed": "瀏覽目錄失敗",
     "createFailed": "建立失敗",
-    "lede": "選擇類型與伺服器目錄。建立後會在背景掃描影片並排入刮削。",
+    "lede": "選擇伺服器目錄。建立後會在背景掃描影片並排入刮削。",
     "nameHint": "例如：家庭電影",
-    "pathHint": "從下方選擇，或直接輸入路徑",
+    "pathHint": "請從下方目錄瀏覽中選擇",
     "emptyDir": "此目錄下沒有子目錄，可直接用作資料庫路徑。",
-    "needTmdbBanner": "建立資料庫前需要先設定 TMDB API Key。填好並儲存後，再回到首頁建立。"
+    "needTmdbBanner": "建立資料庫前需要先設定 TMDB API Key。填好並儲存後，再回到首頁建立。",
+    "editTitle": "修改資料庫",
+    "editHint": "可改名稱，並增刪伺服器目錄。目錄全部移除後資料庫仍會保留，只是沒有作品。",
+    "nameRequired": "名稱",
+    "serverDirs": "伺服器目錄",
+    "addDir": "新增目錄",
+    "removeDir": "移除",
+    "noDirs": "尚未新增伺服器目錄",
+    "saving": "儲存中…",
+    "saveChanges": "儲存修改",
+    "updateFailed": "更新失敗",
+    "iconMovie": "電影",
+    "iconSeries": "劇集",
+    "iconAria": "資料庫圖示",
+    "iconFolder": "資料夾",
+    "iconStar": "星標",
+    "iconDisc": "光碟",
+    "iconPlay": "播放"
   },
   "meta": {
     "genre": {
@@ -1326,7 +1347,8 @@
     "person": "演職員",
     "showStatus": "連載狀態",
     "inCollection": "只看系列作品",
-    "subtitle": "字幕"
+    "subtitle": "字幕",
+    "movieSeries": "電影系列"
   },
   "filter": {
     "yearFrom": "年份從",

@@ -6,6 +6,7 @@ import type {
   LibraryPermission,
   BrowseResult,
   CreateMediaLibraryBody,
+  UpdateMediaLibraryBody,
   ManualMatchResult,
   MatchCandidate,
   MediaLibrary,
@@ -465,6 +466,14 @@ export function scanLibrary(id: number) {
 export function createLibrary(body: CreateMediaLibraryBody) {
   return request<MediaLibrary>('/api/libraries', {
     method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+}
+
+export function updateLibrary(id: number, body: UpdateMediaLibraryBody) {
+  return request<MediaLibrary>(`/api/libraries/${id}`, {
+    method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   })

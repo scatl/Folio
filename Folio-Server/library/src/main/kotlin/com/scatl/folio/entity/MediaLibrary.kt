@@ -1,10 +1,7 @@
 package com.scatl.folio.entity
 
-import com.scatl.folio.catalog.WorkKind
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
-import jakarta.persistence.EnumType
-import jakarta.persistence.Enumerated
 import jakarta.persistence.GeneratedValue
 import jakarta.persistence.GenerationType
 import jakarta.persistence.Id
@@ -21,12 +18,9 @@ open class MediaLibrary {
     @Column(nullable = false, length = 128)
     open var name: String = ""
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 16)
-    open var kind: WorkKind = WorkKind.movie
-
-    @Column(name = "root_path", nullable = false, length = 1024)
-    open var rootPath: String = ""
+    /** 侧栏图标：movie / series */
+    @Column(nullable = false, length = 32)
+    open var icon: String = "movie"
 
     @Column(name = "created_at", nullable = false)
     open var createdAt: Instant = Instant.EPOCH

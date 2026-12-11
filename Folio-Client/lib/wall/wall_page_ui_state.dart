@@ -95,7 +95,7 @@ class WallPageUiState {
 
   bool get showSearchResults => searchOpen && searchText.trim().isNotEmpty;
 
-  bool get collectionSearch => showSearchResults && !home && isMovie && movieTab == 'collections';
+  bool get collectionSearch => showSearchResults && !home && hasCollections && movieTab == 'collections';
 
   MediaLibrary? get library {
     for (final item in libraries) {
@@ -104,7 +104,17 @@ class WallPageUiState {
     return null;
   }
 
-  bool get isMovie => !home && library?.kind == 'movie';
+  bool get hasCollections => !home && collections.isNotEmpty;
+
+  bool get hasMovies => !home && (library?.hasMovies ?? false);
+
+  bool get hasSeriesWorks => !home && (library?.hasSeries ?? false);
+
+  bool get isMixedLibrary => hasMovies && hasSeriesWorks;
+
+  bool get showLibraryTabs => hasCollections || isMixedLibrary;
+
+  bool get showWorksPane => movieTab != 'collections';
 
   WallPageUiState copyWith({
     List<MediaLibrary>? libraries,

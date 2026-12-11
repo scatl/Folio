@@ -554,6 +554,9 @@ export const messages = {
     "seriesFolderMissing": "无法识别剧文件夹路径",
     "matchGroupMismatch": "只能匹配同一剧文件夹下的文件",
     "libraryCreateFailed": "创建资料库失败",
+    "libraryUpdateFailed": "更新资料库失败",
+    "libraryRootNested": "服务器目录不能互相嵌套",
+    "libraryRootInUse": "该目录已用于其他资料库",
     "libraryOrderIncomplete": "资料库顺序不完整",
     "libraryDeleteFailed": "删除资料库失败",
     "dirUnreadable": "无法读取目录: {detail}",
@@ -596,7 +599,8 @@ export const messages = {
     "serverSchemeOnly": "仅支持 http 或 https",
     "eventConnectFailed": "事件连接失败 ({status})",
     "notSignedInShort": "未登录",
-    "unsupportedAdultContent": "不支持的成人内容选项"
+    "unsupportedAdultContent": "不支持的成人内容选项",
+    "libraryIconInvalid": "不支持的侧栏图标"
   },
   "wall": {
     "title": "海报墙",
@@ -690,7 +694,9 @@ export const messages = {
     "itemsCount": "{n} 项",
     "worksCountShort": "{n} 部",
     "fallbackLibrary": "资料库",
-    "mark": "标记"
+    "mark": "标记",
+    "editLibrary": "修改资料库",
+    "libraryUpdated": "已更新「{name}」"
   },
   "nav": {
     "settings": "设置",
@@ -1139,27 +1145,42 @@ export const messages = {
   },
   "library": {
     "createTitle": "创建资料库",
-    "createHint": "选择类型与服务器目录。创建后会在后台扫描视频并入队刮削。",
+    "createHint": "选择服务器目录。创建后会在后台扫描视频并入队刮削。",
+    "editTitle": "修改资料库",
+    "editHint": "可改名称，并增删服务器目录。目录全部移除后资料库仍会保留，只是没有作品。",
     "nameOptional": "名称（可选）",
+    "nameRequired": "名称",
     "namePlaceholder": "例如：家庭电影",
-    "kind": "类型",
-    "kindAria": "资料库类型",
     "serverDir": "服务器目录",
-    "pathPlaceholder": "从下方选择，或直接输入路径",
+    "serverDirs": "服务器目录",
+    "pathPlaceholder": "请从下方目录浏览中选择",
     "browse": "目录浏览",
     "browseAria": "选择服务器目录",
+    "addDir": "添加目录",
+    "removeDir": "移除",
+    "noDirs": "尚未添加服务器目录",
     "parent": "上级",
     "root": "（根目录）",
     "noSubdirs": "此目录下没有子目录，可直接用作资料库路径。",
     "creating": "创建中…",
+    "saving": "保存中…",
     "createAndScrape": "创建并开始刮削",
+    "saveChanges": "保存修改",
     "browseFailed": "浏览目录失败",
     "createFailed": "创建失败",
-    "lede": "选择类型与服务器目录。创建后会在后台扫描视频并入队刮削。",
+    "updateFailed": "更新失败",
+    "lede": "选择服务器目录。创建后会在后台扫描视频并入队刮削。",
     "nameHint": "例如：家庭电影",
-    "pathHint": "从下方选择，或直接输入路径",
+    "pathHint": "请从下方目录浏览中选择",
     "emptyDir": "此目录下没有子目录，可直接用作资料库路径。",
-    "needTmdbBanner": "创建资料库前需要先配置 TMDB API Key。填好并保存后，再回到首页创建。"
+    "needTmdbBanner": "创建资料库前需要先配置 TMDB API Key。填好并保存后，再回到首页创建。",
+    "iconMovie": "电影",
+    "iconSeries": "剧集",
+    "iconAria": "资料库图标",
+    "iconFolder": "文件夹",
+    "iconStar": "星标",
+    "iconDisc": "光盘",
+    "iconPlay": "播放"
   },
   "meta": {
     "genre": {
@@ -1327,7 +1348,8 @@ export const messages = {
     "person": "演职员",
     "showStatus": "连载状态",
     "inCollection": "只看系列作品",
-    "subtitle": "字幕"
+    "subtitle": "字幕",
+    "movieSeries": "电影系列"
   },
   "filter": {
     "yearFrom": "年份从",

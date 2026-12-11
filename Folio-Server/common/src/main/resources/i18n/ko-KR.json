@@ -595,7 +595,11 @@
     "serverSchemeOnly": "http 또는 https만 지원",
     "eventConnectFailed": "이벤트 연결 실패 ({status})",
     "notSignedInShort": "로그인되지 않음",
-    "unsupportedAdultContent": "지원하지 않는 성인 콘텐츠 옵션입니다"
+    "unsupportedAdultContent": "지원하지 않는 성인 콘텐츠 옵션입니다",
+    "libraryUpdateFailed": "라이브러리 업데이트 실패",
+    "libraryRootNested": "서버 폴더는 서로 중첩될 수 없습니다",
+    "libraryRootInUse": "이 폴더는 다른 라이브러리에서 이미 사용 중입니다",
+    "libraryIconInvalid": "지원하지 않는 사이드바 아이콘입니다"
   },
   "wall": {
     "title": "포스터 벽",
@@ -689,7 +693,9 @@
     "itemsCount": "{n}개",
     "worksCountShort": "{n}편",
     "fallbackLibrary": "라이브러리",
-    "mark": "표시"
+    "mark": "표시",
+    "editLibrary": "라이브러리 수정",
+    "libraryUpdated": "「{name}」을(를) 업데이트했습니다"
   },
   "nav": {
     "settings": "설정",
@@ -1138,13 +1144,11 @@
   },
   "library": {
     "createTitle": "라이브러리 만들기",
-    "createHint": "유형과 서버 폴더를 선택하세요. 생성 후 동영상을 스캔해 스크레이프 대기열에 넣습니다.",
+    "createHint": "서버 폴더를 선택하세요. 생성 후 동영상을 스캔해 스크레이프 대기열에 넣습니다.",
     "nameOptional": "이름(선택)",
     "namePlaceholder": "예: 가족 영화",
-    "kind": "유형",
-    "kindAria": "라이브러리 유형",
     "serverDir": "서버 폴더",
-    "pathPlaceholder": "아래에서 선택하거나 경로 입력",
+    "pathPlaceholder": "아래 폴더 목록에서 선택",
     "browse": "폴더",
     "browseAria": "서버 폴더 선택",
     "parent": "상위",
@@ -1154,11 +1158,28 @@
     "createAndScrape": "만들고 스크랩 시작",
     "browseFailed": "폴더 탐색 실패",
     "createFailed": "만들기 실패",
-    "lede": "유형과 서버 폴더를 고르세요. 만들면 영상을 스캔해 스크랩 대기열에 넣습니다.",
+    "lede": "서버 폴더를 고르세요. 만들면 영상을 스캔해 스크랩 대기열에 넣습니다.",
     "nameHint": "예: 가족 영화",
-    "pathHint": "아래에서 고르거나 경로를 입력",
+    "pathHint": "아래 폴더 목록에서 선택",
     "emptyDir": "하위 폴더가 없습니다. 이 경로를 라이브러리로 쓸 수 있습니다.",
-    "needTmdbBanner": "라이브러리를 만들기 전에 TMDB API Key를 저장하세요. 그런 다음 홈으로 돌아와 만듭니다."
+    "needTmdbBanner": "라이브러리를 만들기 전에 TMDB API Key를 저장하세요. 그런 다음 홈으로 돌아와 만듭니다.",
+    "editTitle": "라이브러리 수정",
+    "editHint": "이름을 바꾸고 서버 폴더를 추가하거나 제거할 수 있습니다. 폴더를 모두 제거해도 라이브러리는 유지되며 작품만 없어집니다.",
+    "nameRequired": "이름",
+    "serverDirs": "서버 폴더",
+    "addDir": "폴더 추가",
+    "removeDir": "제거",
+    "noDirs": "서버 폴더가 없습니다",
+    "saving": "저장 중…",
+    "saveChanges": "변경 저장",
+    "updateFailed": "업데이트 실패",
+    "iconMovie": "영화",
+    "iconSeries": "드라마",
+    "iconAria": "라이브러리 아이콘",
+    "iconFolder": "폴더",
+    "iconStar": "별",
+    "iconDisc": "디스크",
+    "iconPlay": "재생"
   },
   "meta": {
     "genre": {
@@ -1326,7 +1347,8 @@
     "person": "출연·제작",
     "showStatus": "방영 상태",
     "inCollection": "시리즈 작품만",
-    "subtitle": "자막"
+    "subtitle": "자막",
+    "movieSeries": "영화 시리즈"
   },
   "filter": {
     "yearFrom": "연도부터",

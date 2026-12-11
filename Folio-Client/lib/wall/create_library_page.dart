@@ -5,8 +5,18 @@ import 'package:folio/api/entity/models.dart';
 import 'package:folio/http/api_client.dart';
 import 'package:folio/i18n/folio_i18n.dart';
 import 'package:folio/theme/folio_theme.dart';
+import 'package:folio/widget/folio_nav_icon.dart';
 import 'package:folio/widget/folio_widgets.dart';
 import 'package:go_router/go_router.dart';
+
+const _libraryIconOptions = <(String, FolioNavGlyph)>[
+  ('movie', FolioNavGlyph.movie),
+  ('series', FolioNavGlyph.series),
+  ('folder', FolioNavGlyph.folder),
+  ('star', FolioNavGlyph.star),
+  ('disc', FolioNavGlyph.disc),
+  ('play', FolioNavGlyph.play),
+];
 
 class CreateLibraryPage extends ConsumerStatefulWidget {
   const CreateLibraryPage({super.key});
@@ -19,8 +29,8 @@ class _CreateLibraryPageState extends ConsumerState<CreateLibraryPage> {
   String _t(String key, [Map<String, Object?> args = const {}]) => ref.read(folioI18nProvider).t(key, args);
 
   final _name = TextEditingController();
-  final _path = TextEditingController();
-  String _kind = 'movie';
+  String _rootPath = '';
+  String _icon = 'movie';
   bool _submitting = false;
   String? _error;
   BrowseResult? _browse;
@@ -30,16 +40,12 @@ class _CreateLibraryPageState extends ConsumerState<CreateLibraryPage> {
   @override
   void initState() {
     super.initState();
-    _path.addListener(() {
-      if (mounted) setState(() {});
-    });
     _loadBrowse();
   }
 
   @override
   void dispose() {
     _name.dispose();
-    _path.dispose();
     super.dispose();
   }
 
@@ -63,12 +69,12 @@ class _CreateLibraryPageState extends ConsumerState<CreateLibraryPage> {
   }
 
   void _selectDir(String path) {
-    _path.text = path;
+    setState(() => _rootPath = path);
     _loadBrowse(path);
   }
 
   Future<void> _submit() async {
-    final root = _path.text.trim();
+    final root = _rootPath.trim();
     if (root.isEmpty || _submitting) return;
     final name = _name.text.trim();
     setState(() {
@@ -80,8 +86,8 @@ class _CreateLibraryPageState extends ConsumerState<CreateLibraryPage> {
             ApiPath.libraries.list,
             data: {
               if (name.isNotEmpty) 'name': name,
-              'kind': _kind,
-              'rootPath': root,
+              'rootPaths': [root],
+              'icon': _icon,
             },
             parser: jsonParser(MediaLibrary.fromJson),
           );
@@ -126,18 +132,12 @@ class _CreateLibraryPageState extends ConsumerState<CreateLibraryPage> {
                       Text(_t('library.nameOptional'), style: const TextStyle(color: FolioColors.inkMuted, fontSize: 13)),
                       const SizedBox(height: 10),
                       TextField(controller: _name, decoration: InputDecoration(hintText: _t('library.nameHint'))),
-                      const SizedBox(height: 18),
-                      Text(_t('common.genre'), style: const TextStyle(color: FolioColors.inkMuted, fontSize: 13)),
-                      const SizedBox(height: 10),
-                      _kindToggle(),
-                      const SizedBox(height: 18),
-                      Text(_t('library.serverDir'), style: const TextStyle(color: FolioColors.inkMuted, fontSize: 13)),
-                      const SizedBox(height: 10),
-                      TextField(controller: _path, decoration: InputDecoration(hintText: _t('library.pathHint'))),
+                      const SizedBox(height: 14),
+                      _iconPicker(),
                       const SizedBox(height: 18),
                       Row(
                         children: [
-                          Text(_t('library.browse'), style: const TextStyle(color: FolioColors.inkMuted, fontSize: 13)),
+                          Text(_t('library.serverDir'), style: const TextStyle(color: FolioColors.inkMuted, fontSize: 13)),
                           const Spacer(),
                           _ghostButton(
                             label: _t('common.up'),
@@ -154,7 +154,7 @@ class _CreateLibraryPageState extends ConsumerState<CreateLibraryPage> {
                       ],
                       const SizedBox(height: 12),
                       FilledButton(
-                        onPressed: _path.text.trim().isEmpty || _submitting ? null : _submit,
+                        onPressed: _rootPath.trim().isEmpty || _submitting ? null : _submit,
                         style: FilledButton.styleFrom(
                           backgroundColor: FolioColors.copper,
                           foregroundColor: const Color(0xFF1A1208),
@@ -170,6 +170,39 @@ class _CreateLibraryPageState extends ConsumerState<CreateLibraryPage> {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _iconPicker() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(_t('library.iconAria'), style: const TextStyle(color: FolioColors.inkMuted, fontSize: 13)),
+        const SizedBox(height: 10),
+        Semantics(
+          label: _t('library.iconAria'),
+          child: Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              for (final option in _libraryIconOptions)
+                Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    onTap: _submitting ? null : () => setState(() => _icon = option.$1),
+                    borderRadius: BorderRadius.circular(10),
+                    child: Semantics(
+                      button: true,
+                      selected: _icon == option.$1,
+                      label: _t(libraryIconLabelKey(option.$1)),
+                      child: FolioNavIcon(option.$2, active: _icon == option.$1),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
@@ -195,8 +228,12 @@ class _CreateLibraryPageState extends ConsumerState<CreateLibraryPage> {
   }
 
   Widget _browserPanel() {
-    final current = _browse?.path.isNotEmpty == true ? _browse!.path : _t('library.root');
-    final selected = _path.text.trim();
+    final browsePath = _browse?.path ?? '';
+    final current = browsePath.isNotEmpty
+        ? browsePath
+        : (_rootPath.trim().isNotEmpty ? _rootPath : _t('library.pathHint'));
+    final empty = browsePath.isEmpty && _rootPath.trim().isEmpty;
+    final selected = _rootPath.trim();
     return DecoratedBox(
       decoration: BoxDecoration(
         color: const Color(0x590A0C10),
@@ -211,15 +248,23 @@ class _CreateLibraryPageState extends ConsumerState<CreateLibraryPage> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Padding(
-                  padding: EdgeInsets.only(top: 1),
-                  child: Icon(Icons.folder_open_rounded, size: 16, color: FolioColors.teal),
+                Padding(
+                  padding: const EdgeInsets.only(top: 1),
+                  child: Icon(
+                    Icons.folder_open_rounded,
+                    size: 16,
+                    color: empty ? FolioColors.inkFaint : FolioColors.teal,
+                  ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     current,
-                    style: const TextStyle(color: FolioColors.teal, fontSize: 13, height: 1.35),
+                    style: TextStyle(
+                      color: empty ? FolioColors.inkFaint : FolioColors.teal,
+                      fontSize: 13,
+                      height: 1.35,
+                    ),
                   ),
                 ),
               ],
@@ -312,87 +357,6 @@ class _CreateLibraryPageState extends ConsumerState<CreateLibraryPage> {
           ),
         );
       },
-    );
-  }
-
-  Widget _kindToggle() {
-    const gap = 4.0;
-    final series = _kind == 'series';
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: const Color(0x660A0C10),
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: FolioColors.line),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(gap),
-          child: SizedBox(
-            width: 188,
-            height: 36,
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final thumb = (constraints.maxWidth - gap) / 2;
-                return Stack(
-                  children: [
-                    AnimatedPositioned(
-                      duration: const Duration(milliseconds: 280),
-                      curve: Curves.easeOutCubic,
-                      left: series ? thumb + gap : 0,
-                      top: 0,
-                      bottom: 0,
-                      width: thumb,
-                      child: const DecoratedBox(
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.all(Radius.circular(999)),
-                          gradient: LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [Color(0x38D4A574), Color(0x2E5FB3A8)],
-                          ),
-                        ),
-                      ),
-                    ),
-                    Row(
-                      children: [
-                        _kindHit(_t('common.movie'), 'movie'),
-                        const SizedBox(width: gap),
-                        _kindHit(_t('common.tvShow'), 'series'),
-                      ],
-                    ),
-                  ],
-                );
-              },
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _kindHit(String label, String value) {
-    final active = _kind == value;
-    return Expanded(
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () {
-          if (_kind == value) return;
-          setState(() => _kind = value);
-        },
-        child: Center(
-          child: AnimatedDefaultTextStyle(
-            duration: const Duration(milliseconds: 220),
-            curve: Curves.easeOutCubic,
-            style: TextStyle(
-              color: active ? FolioColors.ink : FolioColors.inkMuted,
-              fontWeight: FontWeight.w600,
-              fontSize: 14,
-            ),
-            child: Text(label),
-          ),
-        ),
-      ),
     );
   }
 

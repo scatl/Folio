@@ -596,7 +596,11 @@ export const messages = {
     "serverSchemeOnly": "Only http or https is supported",
     "eventConnectFailed": "Event connection failed ({status})",
     "notSignedInShort": "Not signed in",
-    "unsupportedAdultContent": "Unsupported adult content option"
+    "unsupportedAdultContent": "Unsupported adult content option",
+    "libraryUpdateFailed": "Failed to update library",
+    "libraryRootNested": "Server folders cannot nest inside each other",
+    "libraryRootInUse": "This folder is already used by another library",
+    "libraryIconInvalid": "Unsupported sidebar icon"
   },
   "wall": {
     "title": "Poster wall",
@@ -690,7 +694,9 @@ export const messages = {
     "itemsCount": "{n} items",
     "worksCountShort": "{n} titles",
     "fallbackLibrary": "Library",
-    "mark": "Mark"
+    "mark": "Mark",
+    "editLibrary": "Edit library",
+    "libraryUpdated": "Updated \"{name}\""
   },
   "nav": {
     "settings": "Settings",
@@ -1139,13 +1145,11 @@ export const messages = {
   },
   "library": {
     "createTitle": "Create library",
-    "createHint": "Choose a type and server folder. Files will be scanned and queued for scraping.",
+    "createHint": "Choose a server folder. Files will be scanned and queued for scraping.",
     "nameOptional": "Name (optional)",
     "namePlaceholder": "e.g. Family movies",
-    "kind": "Type",
-    "kindAria": "Library type",
     "serverDir": "Server folder",
-    "pathPlaceholder": "Pick below or type a path",
+    "pathPlaceholder": "Pick a folder below",
     "browse": "Folders",
     "browseAria": "Choose server folder",
     "parent": "Up",
@@ -1155,11 +1159,28 @@ export const messages = {
     "createAndScrape": "Create and start scraping",
     "browseFailed": "Failed to browse folders",
     "createFailed": "Create failed",
-    "lede": "Choose a type and a server folder. Videos are scanned and queued for scraping after creation.",
+    "lede": "Choose a server folder. Videos are scanned and queued for scraping after creation.",
     "nameHint": "For example: Family movies",
-    "pathHint": "Pick below, or type a path",
+    "pathHint": "Pick a folder below",
     "emptyDir": "This folder has no subfolders. You can use it as the library path.",
-    "needTmdbBanner": "Set a TMDB API Key before creating a library. Save it, then come back to the home screen."
+    "needTmdbBanner": "Set a TMDB API Key before creating a library. Save it, then come back to the home screen.",
+    "editTitle": "Edit library",
+    "editHint": "Change the name and add or remove server folders. Removing every folder keeps the library; it will just have no titles.",
+    "nameRequired": "Name",
+    "serverDirs": "Server folders",
+    "addDir": "Add folder",
+    "removeDir": "Remove",
+    "noDirs": "No server folders yet",
+    "saving": "Saving…",
+    "saveChanges": "Save changes",
+    "updateFailed": "Update failed",
+    "iconMovie": "Movie",
+    "iconSeries": "TV show",
+    "iconAria": "Library icon",
+    "iconFolder": "Folder",
+    "iconStar": "Star",
+    "iconDisc": "Disc",
+    "iconPlay": "Play"
   },
   "meta": {
     "genre": {
@@ -1327,7 +1348,8 @@ export const messages = {
     "person": "Cast & crew",
     "showStatus": "Series status",
     "inCollection": "Only titles in a collection",
-    "subtitle": "Subtitles"
+    "subtitle": "Subtitles",
+    "movieSeries": "Movie collections"
   },
   "filter": {
     "yearFrom": "Year from",

@@ -143,14 +143,18 @@ export interface MediaLibraryFile {
   status: string
 }
 
+export type LibraryIcon = 'movie' | 'series' | 'folder' | 'star' | 'disc' | 'play'
+
 export interface MediaLibrary {
   id: number
   name: string
-  kind: WorkKind | string
-  rootPath: string
+  icon?: LibraryIcon | string
+  rootPaths: string[]
   files: MediaLibraryFile[]
   createdAt: string
   workCount?: number
+  hasMovies?: boolean
+  hasSeries?: boolean
   /** READ 或 WRITE；管理员对所有库为 WRITE。 */
   access?: string
 }
@@ -168,8 +172,14 @@ export interface BrowseResult {
 
 export interface CreateMediaLibraryBody {
   name?: string
-  kind: WorkKind
-  rootPath: string
+  rootPaths: string[]
+  icon?: LibraryIcon | string
+}
+
+export interface UpdateMediaLibraryBody {
+  name?: string
+  rootPaths?: string[]
+  icon?: LibraryIcon | string
 }
 
 export type JobStatus = 'queued' | 'running' | 'succeeded' | 'failed'

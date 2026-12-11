@@ -3,7 +3,29 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:folio/theme/folio_theme.dart';
 
-enum FolioNavGlyph { home, movie, series, create, logs, settings, logout }
+enum FolioNavGlyph { home, movie, series, folder, star, disc, play, create, logs, settings, logout }
+
+FolioNavGlyph libraryIconGlyph(String? icon) {
+  return switch (icon?.trim().toLowerCase()) {
+    'series' => FolioNavGlyph.series,
+    'folder' => FolioNavGlyph.folder,
+    'star' => FolioNavGlyph.star,
+    'disc' => FolioNavGlyph.disc,
+    'play' => FolioNavGlyph.play,
+    _ => FolioNavGlyph.movie,
+  };
+}
+
+String libraryIconLabelKey(String icon) {
+  return switch (icon) {
+    'series' => 'library.iconSeries',
+    'folder' => 'library.iconFolder',
+    'star' => 'library.iconStar',
+    'disc' => 'library.iconDisc',
+    'play' => 'library.iconPlay',
+    _ => 'library.iconMovie',
+  };
+}
 
 class FolioNavIcon extends StatelessWidget {
   const FolioNavIcon(this.glyph, {super.key, this.active = false});
@@ -52,6 +74,20 @@ List<String> _paths(FolioNavGlyph glyph) {
     FolioNavGlyph.movie => const [
       'M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z',
       'M8 5v14M16 5v14M3 10h18M3 14h18',
+    ],
+    FolioNavGlyph.folder => const [
+      'M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2h8.5A1.5 1.5 0 0 1 21 9.5v8A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5v-10Z',
+    ],
+    FolioNavGlyph.star => const [
+      'M12 3.6l2.35 4.76 5.25.76-3.8 3.7.9 5.24L12 15.7l-4.7 2.46.9-5.24-3.8-3.7 5.25-.76L12 3.6z',
+    ],
+    FolioNavGlyph.disc => const [
+      'M20.2 12A8.2 8.2 0 1 1 3.8 12A8.2 8.2 0 1 1 20.2 12',
+      'M14.4 12A2.4 2.4 0 1 1 9.6 12A2.4 2.4 0 1 1 14.4 12',
+    ],
+    FolioNavGlyph.play => const [
+      'M5 6.5A2.5 2.5 0 0 1 7.5 4h9A2.5 2.5 0 0 1 19 6.5v11A2.5 2.5 0 0 1 16.5 20h-9A2.5 2.5 0 0 1 5 17.5v-11z',
+      'M10 8.8v6.4l5.2-3.2z',
     ],
     FolioNavGlyph.create => const ['M12 5v14M5 12h14'],
     FolioNavGlyph.logs => const [
