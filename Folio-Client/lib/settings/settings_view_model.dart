@@ -37,6 +37,7 @@ class SettingsViewModel extends Notifier<SettingsUiState> {
       'scanIntervalMinutes',
       'playbackIgnoreBelowSeconds',
       'playbackCompleteRemainingSeconds',
+      'transcodeMaxVideo',
     ]) {
       fields[key] = TextEditingController();
     }
@@ -54,6 +55,12 @@ class SettingsViewModel extends Notifier<SettingsUiState> {
   }
 
   void setWatchEnabled(bool value) => state = state.copyWith(watchEnabled: value);
+
+  void setTranscodeHw(String value) => state = state.copyWith(transcodeHw: value);
+
+  void setTranscodeVideoEnabled(bool value) => state = state.copyWith(transcodeVideoEnabled: value);
+
+  void setRemoteQuality(String value) => state = state.copyWith(remoteQuality: value);
 
   void setTmdbLanguage(String value) => state = state.copyWith(tmdbLanguage: value);
 
@@ -125,12 +132,16 @@ class SettingsViewModel extends Notifier<SettingsUiState> {
     _set('scanIntervalMinutes', '${data.scanIntervalMinutes}');
     _set('playbackIgnoreBelowSeconds', '${data.playbackIgnoreBelowSeconds}');
     _set('playbackCompleteRemainingSeconds', '${data.playbackCompleteRemainingSeconds}');
+    _set('transcodeMaxVideo', '${data.transcodeMaxVideo}');
     tmdbKey.text = data.tmdbApiKeyConfigured ? settingsSecretMask : '';
     omdbKey.text = data.omdbApiKeyConfigured ? settingsSecretMask : '';
     tvdbKey.text = data.tvdbApiKeyConfigured ? settingsSecretMask : '';
     tvdbPin.text = data.tvdbPinConfigured ? settingsSecretMask : '';
     state = state.copyWith(
       watchEnabled: data.watchEnabled,
+      transcodeHw: data.transcodeHw,
+      transcodeVideoEnabled: data.transcodeVideoEnabled,
+      remoteQuality: data.remoteQuality,
       tmdbLanguage: data.tmdbLanguage?.isNotEmpty == true ? data.tmdbLanguage! : 'zh-CN',
       snapshot: data,
     );
@@ -165,6 +176,10 @@ class SettingsViewModel extends Notifier<SettingsUiState> {
         'watchEnabled': state.watchEnabled,
         'playbackIgnoreBelowSeconds': _int('playbackIgnoreBelowSeconds'),
         'playbackCompleteRemainingSeconds': _int('playbackCompleteRemainingSeconds'),
+        'transcodeHw': state.transcodeHw,
+        'transcodeMaxVideo': _int('transcodeMaxVideo'),
+        'transcodeVideoEnabled': state.transcodeVideoEnabled,
+        'remoteQuality': state.remoteQuality,
       };
     } on FormatException {
       state = state.copyWith(saving: false);

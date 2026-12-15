@@ -167,7 +167,7 @@ extension _PlayerGestures on _PlayerPageState {
       while (_latestSeek != null) {
         final target = _latestSeek!;
         _latestSeek = null;
-        await _player.seek(target);
+        await _seekMedia(target);
       }
     } catch (_) {
     } finally {
@@ -267,7 +267,7 @@ extension _PlayerGestures on _PlayerPageState {
       _position = target;
     });
     try {
-      await _player.seek(target);
+      await _seekMedia(target);
     } catch (_) {}
     if (!mounted || _skipRepeat != null) return;
     _showSeekResult(target);

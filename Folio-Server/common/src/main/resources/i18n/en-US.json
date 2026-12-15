@@ -426,7 +426,18 @@
     "adultContentHint": "How posters for adult-flagged titles are shown.",
     "adultContentShow": "Show normally",
     "adultContentBlur": "Blur posters",
-    "adultContentHide": "Hide"
+    "adultContentHide": "Hide",
+    "transcodeHw": "Hardware encoder",
+    "transcodeHwHint": "Uses Quick Sync or VAAPI when a GPU device is available. A failed attempt falls back to software.",
+    "transcodeHwAuto": "Auto",
+    "transcodeHwNone": "Off",
+    "transcodeHwQsv": "Intel Quick Sync",
+    "transcodeHwVaapi": "VAAPI",
+    "transcodeMaxVideo": "Video transcodes at once",
+    "transcodeVideoEnabled": "Allow video transcode",
+    "transcodeVideoEnabledHint": "Remux and audio transcode still run when this is off.",
+    "remoteQuality": "Default remote quality",
+    "remoteQualityHint": "Used on a remote connection when this device has not chosen a quality."
   },
   "error": {
     "empty": "Required",
@@ -599,7 +610,13 @@
     "libraryUpdateFailed": "Failed to update library",
     "libraryRootNested": "Server folders cannot nest inside each other",
     "libraryRootInUse": "This folder is already used by another library",
-    "libraryIconInvalid": "Unsupported sidebar icon"
+    "libraryIconInvalid": "Unsupported sidebar icon",
+    "max8": "At most 8",
+    "transcodeBusy": "Transcode is busy. Try again shortly.",
+    "transcodeDisabled": "Video transcoding is off",
+    "transcodeFailed": "Transcode failed",
+    "transcodeHwInvalid": "Unsupported hardware encoder",
+    "remoteQualityInvalid": "Unsupported remote quality"
   },
   "wall": {
     "title": "Poster wall",
@@ -833,7 +850,14 @@
     "channels": {
       "mono": "Mono",
       "stereo": "Stereo"
-    }
+    },
+    "quality": "Quality",
+    "qualityOriginal": "Original",
+    "qualityAuto": "Auto",
+    "quality2160": "4K 20 Mbps",
+    "quality1080": "1080p 8 Mbps",
+    "quality720": "720p 4 Mbps",
+    "quality480": "480p 1.5 Mbps"
   },
   "playlist": {
     "title": "Playlist",

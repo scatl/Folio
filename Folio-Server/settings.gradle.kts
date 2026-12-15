@@ -16,4 +16,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "folio-server"
-include("common", "provider", "metadata", "library", "settings", "auth", "app")
+include("common", "provider", "metadata", "library", "settings", "auth", "play", "app")

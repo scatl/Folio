@@ -75,6 +75,18 @@ open class AppSettings {
     @Column(name = "playback_complete_remaining_seconds", nullable = false)
     open var playbackCompleteRemainingSeconds: Int = 30
 
+    @Column(name = "transcode_hw", nullable = false, length = 16)
+    open var transcodeHw: String = "auto"
+
+    @Column(name = "transcode_max_video", nullable = false)
+    open var transcodeMaxVideo: Int = 1
+
+    @Column(name = "transcode_video_enabled", nullable = false)
+    open var transcodeVideoEnabled: Boolean = true
+
+    @Column(name = "remote_quality", nullable = false, length = 32)
+    open var remoteQuality: String = "auto"
+
     @Column(name = "updated_at", nullable = false)
     open var updatedAt: Instant = Instant.EPOCH
 }

@@ -1122,6 +1122,10 @@ class AppSettings {
     required this.watchEnabled,
     required this.playbackIgnoreBelowSeconds,
     required this.playbackCompleteRemainingSeconds,
+    required this.transcodeHw,
+    required this.transcodeMaxVideo,
+    required this.transcodeVideoEnabled,
+    required this.remoteQuality,
   });
 
   final bool tmdbApiKeyConfigured;
@@ -1146,6 +1150,10 @@ class AppSettings {
   final bool watchEnabled;
   final int playbackIgnoreBelowSeconds;
   final int playbackCompleteRemainingSeconds;
+  final String transcodeHw;
+  final int transcodeMaxVideo;
+  final bool transcodeVideoEnabled;
+  final String remoteQuality;
 
   factory AppSettings.fromJson(Map<String, dynamic> json) {
     return AppSettings(
@@ -1171,6 +1179,10 @@ class AppSettings {
       watchEnabled: asBool(json['watchEnabled']),
       playbackIgnoreBelowSeconds: asIntOrNull(json['playbackIgnoreBelowSeconds']) ?? 10,
       playbackCompleteRemainingSeconds: asIntOrNull(json['playbackCompleteRemainingSeconds']) ?? 30,
+      transcodeHw: json['transcodeHw']?.toString() ?? 'auto',
+      transcodeMaxVideo: asIntOrNull(json['transcodeMaxVideo']) ?? 1,
+      transcodeVideoEnabled: json['transcodeVideoEnabled'] == null ? true : asBool(json['transcodeVideoEnabled']),
+      remoteQuality: json['remoteQuality']?.toString() ?? 'auto',
     );
   }
 }

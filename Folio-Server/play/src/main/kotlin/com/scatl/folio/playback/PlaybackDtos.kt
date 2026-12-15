@@ -44,6 +44,40 @@ data class PlaybackProgressView(
     val episodeTitle: String? = null,
 )
 
+data class PlaybackOpenRequest(
+    val quality: String? = null,
+    val bandwidthBps: Long? = null,
+    val network: String? = null,
+    val audioIndex: Int? = null,
+    val startMs: Long? = null,
+    val directContainers: List<String>? = null,
+    val videoCodecs: List<String>? = null,
+    val audioCodecs: List<String>? = null,
+    val maxAudioChannels: Int? = null,
+    val hdr: Boolean? = null,
+)
+
+data class PlaybackOpenView(
+    val sessionId: String?,
+    val delivery: String,
+    val action: String,
+    val url: String,
+    val startMs: Long,
+    val appliedQuality: String,
+    val durationMs: Long? = null,
+    val sourceHeight: Int? = null,
+)
+
+data class PlaybackSeekRequest(
+    @field:Min(0)
+    val positionMs: Long,
+)
+
+data class PlaybackConfigView(
+    val remoteQuality: String,
+    val videoTranscodeEnabled: Boolean,
+)
+
 data class ContinueWatchView(
     val workId: Long,
     val workTitle: String,

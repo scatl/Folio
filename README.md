@@ -105,6 +105,23 @@ docker run -d --name folio --restart unless-stopped \
   folio:0.1.0
 ```
 
+播放转码的临时分片在容器内 `/data/transcode`（可用 `FOLIO_TRANSCODE_DIR` 改路径）。没有人在看时会清掉，启动时也会清掉上次残留。
+
+Intel Quick Sync 或 VAAPI 需要把显卡设备传进容器，否则硬件编码会回退到软编：
+
+```bash
+docker run -d --name folio --restart unless-stopped \
+  --device /dev/dri \
+  -p 32700:32700 \
+  -e MYSQL_PASSWORD='请改成强密码' \
+  -e MYSQL_ROOT_PASSWORD='请改成强密码' \
+  -v folio_data:/data \
+  -v /path/to/your/videos:/media:ro \
+  folio:0.1.0
+```
+
+Compose 里同样加上 `devices: ["/dev/dri:/dev/dri"]`。设置页「播放」里的硬件编码选「自动」时，容器里能看到 `/dev/dri` 且 ffmpeg 带对应编码器才会走硬件。
+
 ## 本地开发
 
 ### 网页端
@@ -215,6 +232,7 @@ npm run dev
 | `JAVA_OPTS` | `-Xms256m -Xmx512m` | JVM 参数 |
 | `TZ` | `Asia/Shanghai` | 容器时区（日志用）；库内时间仍为 UTC |
 | `FOLIO_LOG_FILE` | 容器内 `/data/logs/folio.log`；本机默认不写文件 | 按天滚动，启动时清理 7 天前文件 |
+| `FOLIO_TRANSCODE_DIR` | 容器内 `/data/transcode`；本机用系统临时目录下的 `folio-transcode` | 播放转码的临时分片，离开或空闲后删除 |
 
 ### 设置页（保存在数据库）
 

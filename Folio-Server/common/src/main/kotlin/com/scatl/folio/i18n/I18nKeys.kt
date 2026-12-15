@@ -433,6 +433,17 @@ object I18nKeys {
         const val adultContentShow = "settings.adultContentShow"
         const val adultContentBlur = "settings.adultContentBlur"
         const val adultContentHide = "settings.adultContentHide"
+        const val transcodeHw = "settings.transcodeHw"
+        const val transcodeHwHint = "settings.transcodeHwHint"
+        const val transcodeHwAuto = "settings.transcodeHwAuto"
+        const val transcodeHwNone = "settings.transcodeHwNone"
+        const val transcodeHwQsv = "settings.transcodeHwQsv"
+        const val transcodeHwVaapi = "settings.transcodeHwVaapi"
+        const val transcodeMaxVideo = "settings.transcodeMaxVideo"
+        const val transcodeVideoEnabled = "settings.transcodeVideoEnabled"
+        const val transcodeVideoEnabledHint = "settings.transcodeVideoEnabledHint"
+        const val remoteQuality = "settings.remoteQuality"
+        const val remoteQualityHint = "settings.remoteQualityHint"
     }
     object Error {
         const val empty = "error.empty"
@@ -606,6 +617,12 @@ object I18nKeys {
         const val notSignedInShort = "error.notSignedInShort"
         const val unsupportedAdultContent = "error.unsupportedAdultContent"
         const val libraryIconInvalid = "error.libraryIconInvalid"
+        const val max8 = "error.max8"
+        const val transcodeBusy = "error.transcodeBusy"
+        const val transcodeDisabled = "error.transcodeDisabled"
+        const val transcodeFailed = "error.transcodeFailed"
+        const val transcodeHwInvalid = "error.transcodeHwInvalid"
+        const val remoteQualityInvalid = "error.remoteQualityInvalid"
     }
     object Wall {
         const val title = "wall.title"
@@ -840,6 +857,13 @@ object I18nKeys {
             const val mono = "player.channels.mono"
             const val stereo = "player.channels.stereo"
         }
+        const val quality = "player.quality"
+        const val qualityOriginal = "player.qualityOriginal"
+        const val qualityAuto = "player.qualityAuto"
+        const val quality2160 = "player.quality2160"
+        const val quality1080 = "player.quality1080"
+        const val quality720 = "player.quality720"
+        const val quality480 = "player.quality480"
     }
     object Playlist {
         const val title = "playlist.title"

@@ -34,7 +34,7 @@ class SettingsSectionPage extends ConsumerWidget {
     final title = _sectionTitle(context, section);
     final fields = switch (section) {
       'source' => _source(context, ui, vm, fromLibrary),
-      'playback' => _playback(context, vm),
+      'playback' => _playback(context, ui, vm),
       'match' => _match(context, ui, vm),
       'worker' => _worker(context, vm),
       'advanced' => _advanced(context, ui, vm),
@@ -194,7 +194,7 @@ class SettingsSectionPage extends ConsumerWidget {
         ),
       ];
 
-  List<Widget> _playback(BuildContext context, SettingsViewModel vm) => [
+  List<Widget> _playback(BuildContext context, SettingsUiState ui, SettingsViewModel vm) => [
         _label(folioT(context, 'settings.introSkipSeconds')),
         TextField(
           controller: vm.fields['playbackIgnoreBelowSeconds'],
@@ -211,6 +211,44 @@ class SettingsSectionPage extends ConsumerWidget {
         ),
         Text(
           folioT(context, 'settings.outroCompleteHint'),
+          style: const TextStyle(color: FolioColors.inkFaint, fontSize: 12, height: 1.4),
+        ),
+        _label(folioT(context, 'settings.transcodeHw')),
+        _choice(
+          context,
+          label: _transcodeHwLabel(context, ui.transcodeHw),
+          enabled: !ui.saving,
+          onTap: () => _pickTranscodeHw(context, ui, vm),
+        ),
+        Text(
+          folioT(context, 'settings.transcodeHwHint'),
+          style: const TextStyle(color: FolioColors.inkFaint, fontSize: 12, height: 1.4),
+        ),
+        _label(folioT(context, 'settings.transcodeMaxVideo')),
+        TextField(
+          controller: vm.fields['transcodeMaxVideo'],
+          keyboardType: TextInputType.number,
+        ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(folioT(context, 'settings.transcodeVideoEnabled')),
+          subtitle: Text(
+            folioT(context, 'settings.transcodeVideoEnabledHint'),
+            style: const TextStyle(color: FolioColors.inkMuted),
+          ),
+          value: ui.transcodeVideoEnabled,
+          activeThumbColor: FolioColors.copper,
+          onChanged: ui.saving ? null : vm.setTranscodeVideoEnabled,
+        ),
+        _label(folioT(context, 'settings.remoteQuality')),
+        _choice(
+          context,
+          label: _remoteQualityLabel(context, ui.remoteQuality),
+          enabled: !ui.saving,
+          onTap: () => _pickRemoteQuality(context, ui, vm),
+        ),
+        Text(
+          folioT(context, 'settings.remoteQualityHint'),
           style: const TextStyle(color: FolioColors.inkFaint, fontSize: 12, height: 1.4),
         ),
       ];
@@ -265,6 +303,75 @@ class SettingsSectionPage extends ConsumerWidget {
       _label(folioT(context, 'settings.apiTimeout')),
       TextField(controller: vm.fields['httpTimeoutSeconds'], keyboardType: TextInputType.number),
     ];
+  }
+
+  Future<void> _pickTranscodeHw(BuildContext context, SettingsUiState ui, SettingsViewModel vm) async {
+    if (ui.saving) return;
+    final selected = await FolioSelectDialog.show<String>(
+      context,
+      title: folioT(context, 'settings.transcodeHw'),
+      hint: folioT(context, 'settings.transcodeHwHint'),
+      selected: ui.transcodeHw,
+      options: [
+        for (final id in const ['auto', 'none', 'qsv', 'vaapi'])
+          FolioSelectOption(value: id, label: _transcodeHwLabel(context, id)),
+      ],
+    );
+    if (selected == null) return;
+    vm.setTranscodeHw(selected);
+  }
+
+  Future<void> _pickRemoteQuality(BuildContext context, SettingsUiState ui, SettingsViewModel vm) async {
+    if (ui.saving) return;
+    final selected = await FolioSelectDialog.show<String>(
+      context,
+      title: folioT(context, 'settings.remoteQuality'),
+      hint: folioT(context, 'settings.remoteQualityHint'),
+      selected: ui.remoteQuality,
+      options: [
+        for (final id in const ['original', 'auto', '2160p-20', '1080p-8', '720p-4', '480p-1.5'])
+          FolioSelectOption(value: id, label: _remoteQualityLabel(context, id)),
+      ],
+    );
+    if (selected == null) return;
+    vm.setRemoteQuality(selected);
+  }
+
+  String _transcodeHwLabel(BuildContext context, String id) {
+    return switch (id) {
+      'none' => folioT(context, 'settings.transcodeHwNone'),
+      'qsv' => folioT(context, 'settings.transcodeHwQsv'),
+      'vaapi' => folioT(context, 'settings.transcodeHwVaapi'),
+      _ => folioT(context, 'settings.transcodeHwAuto'),
+    };
+  }
+
+  String _remoteQualityLabel(BuildContext context, String id) {
+    return switch (id) {
+      'auto' => folioT(context, 'player.qualityAuto'),
+      '2160p-20' => folioT(context, 'player.quality2160'),
+      '1080p-8' => folioT(context, 'player.quality1080'),
+      '720p-4' => folioT(context, 'player.quality720'),
+      '480p-1.5' => folioT(context, 'player.quality480'),
+      _ => folioT(context, 'player.qualityOriginal'),
+    };
+  }
+
+  Widget _choice(BuildContext context, {required String label, required bool enabled, required VoidCallback onTap}) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: enabled ? onTap : null,
+        child: InputDecorator(
+          decoration: const InputDecoration(
+            isDense: true,
+            suffixIcon: Icon(Icons.chevron_right, color: FolioColors.inkFaint),
+          ),
+          child: Text(label, style: const TextStyle(color: FolioColors.ink, fontSize: 16, height: 1.25)),
+        ),
+      ),
+    );
   }
 
   Widget _label(String text) {

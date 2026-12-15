@@ -39,6 +39,10 @@ data class AppSettingsView(
     val watchEnabled: Boolean,
     val playbackIgnoreBelowSeconds: Int,
     val playbackCompleteRemainingSeconds: Int,
+    val transcodeHw: String,
+    val transcodeMaxVideo: Int,
+    val transcodeVideoEnabled: Boolean,
+    val remoteQuality: String,
 )
 
 data class SetupRequest(
@@ -95,4 +99,10 @@ data class AppSettingsUpdateRequest(
     @field:Min(0, message = "error.minZeroSeconds")
     @field:Max(3600, message = "error.max3600Seconds")
     val playbackCompleteRemainingSeconds: Int,
+    val transcodeHw: String = "auto",
+    @field:Min(1, message = "error.minOne")
+    @field:Max(8, message = "error.max8")
+    val transcodeMaxVideo: Int = 1,
+    val transcodeVideoEnabled: Boolean = true,
+    val remoteQuality: String = "auto",
 )

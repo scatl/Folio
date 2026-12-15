@@ -125,7 +125,9 @@ extension _PlayerCatalogSheet on _PlayerPageState {
       _catalogError = null;
     } catch (error) {
       if (!mounted) return;
-      _catalogError = error is ApiFailure ? error.message : '$error';
+      _catalogError = error is ApiFailure
+          ? folioLocalizeMessage(error.message, error.args)
+          : '$error';
     } finally {
       if (mounted) {
         _catalogLoading = false;
@@ -467,7 +469,11 @@ extension _PlayerCatalogSheet on _PlayerPageState {
     } catch (error) {
       if (!mounted) return false;
       if (!pickFirstFile) {
-        _toast(error is ApiFailure ? error.message : folioTranslate('player.openFailed'));
+        _toast(
+          error is ApiFailure
+              ? folioLocalizeMessage(error.message, error.args)
+              : folioTranslate('player.openFailed'),
+        );
       }
       return false;
     }

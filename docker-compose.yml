@@ -18,6 +18,9 @@ services:
       - ${DATA_HOST_PATH:-folio_data}:/data
       # 按实际片库路径修改；也可在 .env 设 MEDIA_HOST_PATH
       - ${MEDIA_HOST_PATH:-/volume1/video}:/media:ro
+    # 硬件转码（Quick Sync / VAAPI）时取消注释，把显卡设备传进容器：
+    # devices:
+    #   - /dev/dri:/dev/dri
     restart: unless-stopped
 
 volumes:

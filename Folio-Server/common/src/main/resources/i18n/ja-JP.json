@@ -426,7 +426,18 @@
     "adultContentHint": "成人向け作品のポスターの表示方法を選びます。",
     "adultContentShow": "通常表示",
     "adultContentBlur": "ポスターをぼかす",
-    "adultContentHide": "非表示"
+    "adultContentHide": "非表示",
+    "transcodeHw": "ハードウェアエンコード",
+    "transcodeHwHint": "GPU があるときは Quick Sync または VAAPI を使います。失敗した回はソフトエンコードに戻します。",
+    "transcodeHwAuto": "自動",
+    "transcodeHwNone": "オフ",
+    "transcodeHwQsv": "Intel Quick Sync",
+    "transcodeHwVaapi": "VAAPI",
+    "transcodeMaxVideo": "同時の映像トランスコード数",
+    "transcodeVideoEnabled": "映像のトランスコードを許可",
+    "transcodeVideoEnabledHint": "オフでもコンテナ変換と音声変換は行います。",
+    "remoteQuality": "リモートの既定画質",
+    "remoteQualityHint": "この端末で画質を選んでいないとき、リモート再生に使います。"
   },
   "error": {
     "empty": "必須です",
@@ -599,7 +610,13 @@
     "libraryUpdateFailed": "ライブラリの更新に失敗しました",
     "libraryRootNested": "サーバーフォルダを入れ子にできません",
     "libraryRootInUse": "このフォルダは別のライブラリで使用中です",
-    "libraryIconInvalid": "未対応のサイドバーアイコンです"
+    "libraryIconInvalid": "未対応のサイドバーアイコンです",
+    "max8": "最大 8",
+    "transcodeBusy": "トランスコードが混み合っています。しばらくしてからもう一度。",
+    "transcodeDisabled": "映像のトランスコードはオフです",
+    "transcodeFailed": "トランスコードに失敗しました",
+    "transcodeHwInvalid": "未対応のハードウェアエンコードです",
+    "remoteQualityInvalid": "未対応のリモート画質です"
   },
   "wall": {
     "title": "ポスター一覧",
@@ -833,7 +850,14 @@
     "channels": {
       "mono": "モノラル",
       "stereo": "ステレオ"
-    }
+    },
+    "quality": "画質",
+    "qualityOriginal": "オリジナル",
+    "qualityAuto": "自動",
+    "quality2160": "4K 20 Mbps",
+    "quality1080": "1080p 8 Mbps",
+    "quality720": "720p 4 Mbps",
+    "quality480": "480p 1.5 Mbps"
   },
   "playlist": {
     "title": "プレイリスト",

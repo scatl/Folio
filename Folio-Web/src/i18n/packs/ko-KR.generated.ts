@@ -427,7 +427,18 @@ export const messages = {
     "adultContentHint": "성인 표시 작품의 포스터를 어떻게 보여줄지 설정합니다.",
     "adultContentShow": "정상 표시",
     "adultContentBlur": "포스터 흐리게",
-    "adultContentHide": "숨기기"
+    "adultContentHide": "숨기기",
+    "transcodeHw": "하드웨어 인코딩",
+    "transcodeHwHint": "GPU가 있으면 Quick Sync 또는 VAAPI를 씁니다. 실패한 회차는 소프트웨어로 돌아갑니다.",
+    "transcodeHwAuto": "자동",
+    "transcodeHwNone": "끄기",
+    "transcodeHwQsv": "Intel Quick Sync",
+    "transcodeHwVaapi": "VAAPI",
+    "transcodeMaxVideo": "동시에 돌릴 영상 트랜스코딩",
+    "transcodeVideoEnabled": "영상 트랜스코딩 허용",
+    "transcodeVideoEnabledHint": "꺼도 컨테이너 변환과 오디오 변환은 계속됩니다.",
+    "remoteQuality": "원격 기본 화질",
+    "remoteQualityHint": "이 기기에서 화질을 고르지 않았을 때 원격 재생에 씁니다."
   },
   "error": {
     "empty": "필수입니다",
@@ -600,7 +611,13 @@ export const messages = {
     "libraryUpdateFailed": "라이브러리 업데이트 실패",
     "libraryRootNested": "서버 폴더는 서로 중첩될 수 없습니다",
     "libraryRootInUse": "이 폴더는 다른 라이브러리에서 이미 사용 중입니다",
-    "libraryIconInvalid": "지원하지 않는 사이드바 아이콘입니다"
+    "libraryIconInvalid": "지원하지 않는 사이드바 아이콘입니다",
+    "max8": "최대 8",
+    "transcodeBusy": "트랜스코딩이 붐빕니다. 잠시 후 다시 시도하세요.",
+    "transcodeDisabled": "영상 트랜스코딩이 꺼져 있습니다",
+    "transcodeFailed": "트랜스코딩에 실패했습니다",
+    "transcodeHwInvalid": "지원하지 않는 하드웨어 인코딩입니다",
+    "remoteQualityInvalid": "지원하지 않는 원격 화질입니다"
   },
   "wall": {
     "title": "포스터 벽",
@@ -834,7 +851,14 @@ export const messages = {
     "channels": {
       "mono": "모노",
       "stereo": "스테레오"
-    }
+    },
+    "quality": "화질",
+    "qualityOriginal": "원본",
+    "qualityAuto": "자동",
+    "quality2160": "4K 20 Mbps",
+    "quality1080": "1080p 8 Mbps",
+    "quality720": "720p 4 Mbps",
+    "quality480": "480p 1.5 Mbps"
   },
   "playlist": {
     "title": "재생목록",

@@ -102,7 +102,7 @@ extension _PlayerSkip on _PlayerPageState {
     if (!mounted || generation != _skipGeneration) return;
     final target = Duration(milliseconds: action.targetMs);
     try {
-      await _player.seek(target);
+      await _seekMedia(target);
     } catch (_) {}
     if (!mounted || generation != _skipGeneration) return;
     _showSeekResult(target);

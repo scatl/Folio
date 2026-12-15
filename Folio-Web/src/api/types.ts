@@ -101,6 +101,10 @@ export interface AppSettings {
   watchEnabled: boolean
   playbackIgnoreBelowSeconds: number
   playbackCompleteRemainingSeconds: number
+  transcodeHw: string
+  transcodeMaxVideo: number
+  transcodeVideoEnabled: boolean
+  remoteQuality: string
 }
 
 export interface TmdbImageSizes {
@@ -134,6 +138,10 @@ export interface AppSettingsUpdate {
   watchEnabled: boolean
   playbackIgnoreBelowSeconds: number
   playbackCompleteRemainingSeconds: number
+  transcodeHw: string
+  transcodeMaxVideo: number
+  transcodeVideoEnabled: boolean
+  remoteQuality: string
 }
 
 export interface MediaLibraryFile {

@@ -105,6 +105,10 @@ class AppSettingsService(
         row.watchEnabled = body.watchEnabled
         row.playbackIgnoreBelowSeconds = body.playbackIgnoreBelowSeconds
         row.playbackCompleteRemainingSeconds = body.playbackCompleteRemainingSeconds
+        row.transcodeHw = normalizeHw(body.transcodeHw)
+        row.transcodeMaxVideo = body.transcodeMaxVideo
+        row.transcodeVideoEnabled = body.transcodeVideoEnabled
+        row.remoteQuality = normalizeRemoteQuality(body.remoteQuality)
     }
 
     private fun applyLanguage(row: AppSettings, incoming: String?) {
@@ -164,6 +168,10 @@ class AppSettingsService(
         watchEnabled = row.watchEnabled,
         playbackIgnoreBelowSeconds = row.playbackIgnoreBelowSeconds,
         playbackCompleteRemainingSeconds = row.playbackCompleteRemainingSeconds,
+        transcodeHw = row.transcodeHw,
+        transcodeMaxVideo = row.transcodeMaxVideo,
+        transcodeVideoEnabled = row.transcodeVideoEnabled,
+        remoteQuality = row.remoteQuality,
     )
 
     private fun toView(settings: RuntimeSettings) = AppSettingsView(
@@ -189,9 +197,31 @@ class AppSettingsService(
         watchEnabled = settings.watchEnabled,
         playbackIgnoreBelowSeconds = settings.playbackIgnoreBelowSeconds,
         playbackCompleteRemainingSeconds = settings.playbackCompleteRemainingSeconds,
+        transcodeHw = settings.transcodeHw,
+        transcodeMaxVideo = settings.transcodeMaxVideo,
+        transcodeVideoEnabled = settings.transcodeVideoEnabled,
+        remoteQuality = settings.remoteQuality,
     )
+
+    private fun normalizeHw(raw: String): String {
+        val value = raw.trim().lowercase()
+        if (value !in HARDWARE) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.transcodeHwInvalid")
+        }
+        return value
+    }
+
+    private fun normalizeRemoteQuality(raw: String): String {
+        val value = raw.trim().lowercase()
+        if (value !in REMOTE_QUALITY) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.remoteQualityInvalid")
+        }
+        return value
+    }
 
     companion object {
         private const val ROW_ID = 1L
+        private val HARDWARE = setOf("auto", "none", "qsv", "vaapi")
+        private val REMOTE_QUALITY = setOf("original", "auto", "2160p-20", "1080p-8", "720p-4", "480p-1.5")
     }
 }

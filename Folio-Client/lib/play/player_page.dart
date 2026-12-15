@@ -37,6 +37,7 @@ part 'player/player_sheets.dart';
 part 'player/side_panel.dart';
 part 'player/sheet_hardware.dart';
 part 'player/sheet_rate.dart';
+part 'player/sheet_quality.dart';
 part 'player/sheet_skip.dart';
 part 'player/sheet_audio.dart';
 part 'player/sheet_subtitles.dart';
@@ -71,7 +72,7 @@ class PlayerPage extends StatefulWidget {
 
 enum _DragAxis { undecided, horizontal, vertical }
 
-enum _TopBarAction { orientation, audio, subtitle, rate, skip, decode, info }
+enum _TopBarAction { orientation, audio, subtitle, quality, rate, skip, decode, info }
 
 class _PlayerPageState extends State<PlayerPage> with TickerProviderStateMixin {
   String _t(String key, [Map<String, Object?> args = const {}]) =>
@@ -153,6 +154,11 @@ class _PlayerPageState extends State<PlayerPage> with TickerProviderStateMixin {
   bool _didAutoPickSubtitle = false;
   String? _contentUrl;
   Map<String, String> _headers = const {};
+  bool _hls = false;
+  Duration _timelineOrigin = Duration.zero;
+  String? _sessionId;
+  String _playbackQuality = 'default';
+  int? _sourceHeight;
   bool _preparing = true;
   String? _prepareError;
   bool _ownsOrientation = false;
@@ -187,7 +193,13 @@ class _PlayerPageState extends State<PlayerPage> with TickerProviderStateMixin {
   int? _segmentsLoadedFor;
 
   bool get _playlistMode => _playlistId != null;
-  bool get _showCatalog => _catalog?.showCatalog == true;
+  bool get _showCatalog {
+    final catalog = _catalog;
+    if (catalog == null || !catalog.showCatalog) return false;
+    if (catalog.isSeries) return true;
+    if (!_catalogLoaded) return false;
+    return _catalogMates.any((mate) => mate.id != catalog.workId);
+  }
 
   bool get _segmentSeries {
     if (_playlistMode && _playlistQueue.isNotEmpty) {
@@ -244,17 +256,18 @@ class _PlayerPageState extends State<PlayerPage> with TickerProviderStateMixin {
           _seekAnchorMs = null;
           _seekAnchorUntil = null;
         }
-        if (_duration > Duration.zero && position >= _duration) return;
-        setState(() => _position = position);
+        final absolute = _hls ? position + _timelineOrigin : position;
+        if (_duration > Duration.zero && absolute >= _duration) return;
+        setState(() => _position = absolute);
         _maybeAutoSkip();
       }),
       _player.stream.duration.listen((duration) {
-        if (!mounted) return;
+        if (!mounted || _hls) return;
         setState(() => _duration = duration);
       }),
       _player.stream.buffer.listen((buffer) {
         if (!mounted) return;
-        setState(() => _buffered = buffer);
+        setState(() => _buffered = _hls ? buffer + _timelineOrigin : buffer);
       }),
       _player.stream.playing.listen((playing) {
         if (!mounted) return;
@@ -273,6 +286,7 @@ class _PlayerPageState extends State<PlayerPage> with TickerProviderStateMixin {
       _player.stream.error.listen((message) {
         if (!mounted || message.isEmpty) return;
         setState(() => _error = message);
+        unawaited(_closePlaybackSession());
       }),
     ]);
     VolumeController.instance.showSystemUI = false;
@@ -305,7 +319,7 @@ class _PlayerPageState extends State<PlayerPage> with TickerProviderStateMixin {
         if (mounted) setState(() {});
       });
     _prepareAndOpen();
-    if (_showCatalog) _ensureCatalogLoaded();
+    if (_catalog?.showCatalog == true) _ensureCatalogLoaded();
     _loadBrightness();
     _loadVolume();
   }
@@ -330,7 +344,7 @@ class _PlayerPageState extends State<PlayerPage> with TickerProviderStateMixin {
     final generation = ++_sliderCommit;
     _noteManualSeek(targetMs);
     try {
-      await _player.seek(Duration(milliseconds: targetMs));
+      await _seekMedia(Duration(milliseconds: targetMs));
     } catch (_) {}
     if (!mounted || generation != _sliderCommit || _sliderDragMs != null) return;
     _showSeekResult(Duration(milliseconds: targetMs));
@@ -340,6 +354,7 @@ class _PlayerPageState extends State<PlayerPage> with TickerProviderStateMixin {
   void dispose() {
     _progressTimer?.cancel();
     unawaited(_reportProgress(force: true));
+    unawaited(_closePlaybackSession());
     _hideTimer?.cancel();
     _skipRepeat?.cancel();
     _sidePanelAnim.dispose();
@@ -422,6 +437,8 @@ class _PlayerPageState extends State<PlayerPage> with TickerProviderStateMixin {
                   _showAudioTracks();
                 case _TopBarAction.subtitle:
                   _showSubtitles();
+                case _TopBarAction.quality:
+                  _showPlaybackQuality();
                 case _TopBarAction.rate:
                   _showPlaybackRate();
                 case _TopBarAction.skip:
@@ -458,6 +475,10 @@ class _PlayerPageState extends State<PlayerPage> with TickerProviderStateMixin {
                 PopupMenuItem(
                   value: _TopBarAction.subtitle,
                   child: item(Icons.subtitles_outlined, folioTranslate('videoInfo.subtitles')),
+                ),
+                PopupMenuItem(
+                  value: _TopBarAction.quality,
+                  child: item(Icons.hd_outlined, '${folioTranslate('player.quality')} ${_qualityLabel(_playbackQuality)}'),
                 ),
                 PopupMenuItem(
                   value: _TopBarAction.rate,
@@ -524,7 +545,7 @@ class _PlayerPageState extends State<PlayerPage> with TickerProviderStateMixin {
             onLongPressCancel: _endBoost,
           ),
         ),
-        if (_buffering && _error == null)
+        if (_buffering && !_playing && _error == null)
           const Center(child: CircularProgressIndicator()),
         if (_error != null)
           Center(

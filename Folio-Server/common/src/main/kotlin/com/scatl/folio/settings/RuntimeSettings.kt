@@ -22,6 +22,10 @@ data class RuntimeSettings(
     val watchEnabled: Boolean,
     val playbackIgnoreBelowSeconds: Int,
     val playbackCompleteRemainingSeconds: Int,
+    val transcodeHw: String,
+    val transcodeMaxVideo: Int,
+    val transcodeVideoEnabled: Boolean,
+    val remoteQuality: String,
 ) {
     fun tmdbConfigured(): Boolean = tmdbApiKey.isNotBlank()
 
