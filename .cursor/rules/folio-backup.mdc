@@ -1,0 +1,47 @@
+---
+description: Folio 备份与恢复：范围、format、校验、路径改写、写库后刷新缓存
+globs: Folio-Server/**/backup/**,Folio-Web/**/BackupRestore*,Folio-Client/**/backup*
+alwaysApply: false
+---
+
+# 备份与恢复
+
+实现在 `Folio-Server/.../backup`（JDBC）、Web `BackupRestore.vue`、Client `backup_page.dart`。API 前缀 `/api/backup`，仅 ADMIN。
+
+## 范围
+
+- Zip **只含元数据**；不含片源、转码、日志、`auth_devices` / `auth_login_logs`、`scrape_jobs`、客户端画质。
+- 表白名单与插入顺序：`BackupTables.ORDERED`。恢复是整库替换；不要在导入后再跑 library reconcile。
+- 导出用 `START TRANSACTION WITH CONSISTENT SNAPSHOT`；刮削进行中也可导出，不要为此暂停刮削。
+- 导入成功后：清空 `auth_devices` / `auth_login_logs`；仅为 `match_status=pending` 的文件各插一条 queued scrape job。
+
+## 版本与校验
+
+- `format` 是备份代码里的手写整数（当前 1），写入 `manifest.json`；**不要**用 Gradle / Flyway / package.json / Android versionName 推导。
+- 可读范围恰好是当前 `MIN`/`MAX`；更新 format 须同步改常量与校验。
+- 恢复前：白名单表齐全、禁 zip-slip、校验 FK、`app_settings` 必须有非空 `tmdb_language`。
+- 管理员校验：备份 zip 内账号 + bcrypt；失败统一 `error.backupRejected`，并删临时包。
+
+## 路径
+
+- 新根目录必须在 `/media` 下；前缀按**目录边界**改写（避免 `/media/movies` 误伤 `/media/movies-extra`）。
+- 改写后重算 `locator_hash`（`LibraryPaths.locatorHash`）；同库内哈希冲突则拒绝。
+
+## 写库后必须刷新缓存
+
+恢复用 JDBC 直接 DELETE/INSERT，**绕过** JPA。提交成功后必须：
+
+```kotlin
+appSettings.reloadFromDatabase()
+serverEndpoints.reloadFromDatabase()
+```
+
+否则内存里的 `AppSettings` / `server_identity` 仍是旧值，`/api/auth/me` 的 `scrapeLanguage` 会空，前端会一直被赶回向导。
+
+同类「JDBC 整表替换」若动到有进程内缓存的表，同样要显式 reload，并视情况发 `AppSettingsChangedEvent`。
+
+## 前端
+
+- 向导（管理员）第一步：恢复 vs 从头设置；设置里「备份与恢复」可导出/再导入。
+- 选目录走已有 `/api/libraries/browse`（仅 `/media`）；开始恢复前要有破坏性确认弹窗。
+- 文案走 i18n 五语言，不要手改生成 pack。

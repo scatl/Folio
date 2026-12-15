@@ -5,6 +5,7 @@ import 'package:folio/api/entity/models.dart';
 import 'package:folio/http/api_client.dart';
 import 'package:folio/i18n/folio_i18n.dart';
 import 'package:folio/session/session_view_model.dart';
+import 'package:folio/settings/backup_page.dart';
 import 'package:folio/theme/folio_theme.dart';
 import 'package:folio/util/scrape_language.dart';
 import 'package:folio/util/ui_locale.dart';
@@ -28,7 +29,7 @@ class _SetupPageState extends ConsumerState<SetupPage> {
   final _tvdbPin = TextEditingController();
   late String _uiLanguage;
   late String _language;
-  var _step = 1;
+  var _step = 0;
   var _saving = false;
   String? _error;
 
@@ -140,9 +141,9 @@ class _SetupPageState extends ConsumerState<SetupPage> {
   }
 
   void _goBack() {
-    if (_step <= 1 || _saving) return;
+    if (_saving || _step <= 0) return;
     setState(() {
-      _step -= 1;
+      _step = _step == 1 ? 0 : _step - 1;
       _error = null;
     });
   }
@@ -374,10 +375,7 @@ class _SetupPageState extends ConsumerState<SetupPage> {
         const SizedBox(height: 24),
         Row(
           children: [
-            OutlinedButton(
-              onPressed: _goBack,
-              child: Text(_t('common.back')),
-            ),
+            _ghostButton(label: _t('common.back'), onPressed: _goBack),
             const SizedBox(width: 12),
             FilledButton(
               onPressed: _goNext,
@@ -440,10 +438,7 @@ class _SetupPageState extends ConsumerState<SetupPage> {
         const SizedBox(height: 24),
         Row(
           children: [
-            OutlinedButton(
-              onPressed: _saving ? null : _goBack,
-              child: Text(_t('common.back')),
-            ),
+            _ghostButton(label: _t('common.back'), onPressed: _saving ? null : _goBack),
             const SizedBox(width: 12),
             FilledButton(
               onPressed: _saving ? null : _submit,
@@ -455,12 +450,68 @@ class _SetupPageState extends ConsumerState<SetupPage> {
     );
   }
 
+  Widget _ghostButton({required String label, required VoidCallback? onPressed}) {
+    return OutlinedButton(
+      onPressed: onPressed,
+      style: OutlinedButton.styleFrom(
+        foregroundColor: FolioColors.inkMuted,
+        side: const BorderSide(color: FolioColors.lineStrong),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+      ),
+      child: Text(label),
+    );
+  }
+
+  Widget _choiceStep() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(_t('setup.choiceLede'), style: const TextStyle(color: FolioColors.inkMuted, height: 1.5)),
+        const SizedBox(height: 20),
+        Row(
+          children: [
+            Expanded(
+              child: FilledButton(
+                onPressed: () => setState(() {
+                  _step = 4;
+                  _error = null;
+                }),
+                child: Text(_t('setup.restoreChoice')),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: _ghostButton(
+                label: _t('setup.freshChoice'),
+                onPressed: () => setState(() {
+                  _step = 1;
+                  _error = null;
+                }),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
   Widget _stepBody() {
     switch (_step) {
+      case 0:
+        return _choiceStep();
       case 1:
         return _uiLanguageStep();
       case 2:
         return _languageStep();
+      case 4:
+        return BackupRestoreForm(
+          onCancel: () => setState(() {
+            _step = 0;
+            _error = null;
+          }),
+          onDone: (relogin) => finishBackupRestore(context, ref, relogin),
+        );
       default:
         return _keysStep();
     }
@@ -529,17 +580,19 @@ class _SetupPageState extends ConsumerState<SetupPage> {
                           ),
                         ),
                       ] else ...[
-                        const SizedBox(height: 18),
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(child: _stepNode(1, _t('setup.stepUiLanguage'))),
-                            _stepRail(_step > 1),
-                            Expanded(child: _stepNode(2, _t('setup.stepScrapeLanguage'))),
-                            _stepRail(_step > 2),
-                            Expanded(child: _stepNode(3, _t('setup.stepApiKeys'))),
-                          ],
-                        ),
+                        if (_step > 0 && _step < 4) ...[
+                          const SizedBox(height: 18),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(child: _stepNode(1, _t('setup.stepUiLanguage'))),
+                              _stepRail(_step > 1),
+                              Expanded(child: _stepNode(2, _t('setup.stepScrapeLanguage'))),
+                              _stepRail(_step > 2),
+                              Expanded(child: _stepNode(3, _t('setup.stepApiKeys'))),
+                            ],
+                          ),
+                        ],
                         const SizedBox(height: 16),
                         AnimatedSize(
                           duration: reduceMotion ? Duration.zero : const Duration(milliseconds: 420),

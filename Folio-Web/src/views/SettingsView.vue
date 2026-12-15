@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from
 import { useRoute, useRouter } from 'vue-router'
 import {
   createUser,
+  downloadBackup,
   deleteUser,
   getSettings,
   getTmdbImageSizes,
@@ -19,7 +20,8 @@ import {
   updateUser,
 } from '../api/client'
 import type { AppSettings, AuthDevice, AuthLoginLog, AuthUser, MediaLibrary, TmdbImageSizes, UserImageSizes } from '../api/types'
-import { changeAccount, currentUser, loadSession, refreshUserImageSizes, sessionEpoch, signOut } from '../auth/session'
+import { changeAccount, currentUser, loadSession, reloadSession, refreshUserImageSizes, sessionEpoch, signOut } from '../auth/session'
+import BackupRestore from '../components/BackupRestore.vue'
 import FolioCheck from '../components/FolioCheck.vue'
 import FolioRadio from '../components/FolioRadio.vue'
 import FolioSelect from '../components/FolioSelect.vue'
@@ -62,7 +64,8 @@ function showToast(message: string) {
 }
 const snapshot = ref<AppSettings | null>(null)
 const isAdmin = computed(() => currentUser.value?.role === 'ADMIN')
-const section = ref<'appearance' | 'account' | 'images' | 'source' | 'playback' | 'match' | 'worker' | 'advanced'>(
+const backupBusy = ref(false)
+const section = ref<'appearance' | 'account' | 'images' | 'source' | 'playback' | 'match' | 'worker' | 'advanced' | 'backup'>(
   isAdmin.value ? 'source' : 'appearance',
 )
 
@@ -271,6 +274,28 @@ async function pickImageSize(size: string) {
   }
 }
 
+async function exportBackup() {
+  if (backupBusy.value) return
+  backupBusy.value = true
+  try {
+    await downloadBackup()
+  } catch (e) {
+    showToast(e instanceof Error ? e.message : t('settings.saveFailed'))
+  } finally {
+    backupBusy.value = false
+  }
+}
+
+async function onBackupRestored(relogin: boolean) {
+  if (relogin) {
+    await signOut()
+    await router.replace({ name: 'login' })
+    return
+  }
+  await reloadSession()
+  showToast(t('settings.saved'))
+}
+
 function onSizeDialogKey(e: KeyboardEvent) {
   if (e.key !== 'Escape') return
   if (sizeDialog.value) sizeDialog.value = null
@@ -294,6 +319,7 @@ const nav = computed(() => {
     { id: 'match' as const, label: t('settings.match') },
     { id: 'worker' as const, label: t('settings.worker') },
     { id: 'advanced' as const, label: t('settings.advanced') },
+    { id: 'backup' as const, label: t('settings.backup') },
   ]
   return isAdmin.value
     ? all
@@ -752,7 +778,7 @@ async function removeUser(user: AuthUser) {
 }
 
 async function save() {
-  if (!isAdmin.value) return
+  if (!isAdmin.value || section.value === 'backup') return
   saving.value = true
   error.value = null
   try {
@@ -843,7 +869,7 @@ onMounted(async () => {
       <div class="mast-actions">
         <p v-if="statusText" :class="['status', { err: !!error }]">{{ statusText }}</p>
         <button
-          v-else-if="isAdmin"
+          v-else-if="isAdmin && section !== 'backup'"
           type="submit"
           form="settings-form"
           class="primary"
@@ -1333,6 +1359,18 @@ onMounted(async () => {
             <span>{{ t('settings.apiTimeout') }}</span>
             <input v-model.number="form.httpTimeoutSeconds" type="number" min="1" max="120" step="1" />
           </label>
+        </section>
+
+        <section v-show="section === 'backup'">
+          <h2>{{ t('settings.backup') }}</h2>
+          <p class="lede">{{ t('settings.backupLede') }}</p>
+          <div class="backup-actions">
+            <button class="primary" type="button" :disabled="backupBusy" @click="exportBackup">
+              {{ t('settings.exportBackup') }}
+            </button>
+          </div>
+          <h2 class="backup-import">{{ t('settings.importBackup') }}</h2>
+          <BackupRestore @done="onBackupRestored" />
         </section>
       </div>
     </form>
@@ -1957,6 +1995,15 @@ select:focus {
   display: flex;
   justify-content: flex-end;
   margin-top: 0.85rem;
+}
+
+.backup-actions {
+  display: flex;
+  justify-content: flex-start;
+}
+
+.backup-import {
+  margin-top: 1.15rem;
 }
 
 .primary {

@@ -35,6 +35,12 @@ export function clearSession() {
   void applyUiLocalePreference(null)
 }
 
+export async function reloadSession(): Promise<AuthUser | null> {
+  currentUser.value = null
+  inflight = null
+  return loadSession()
+}
+
 export async function loadSession(): Promise<AuthUser | null> {
   if (currentUser.value) return currentUser.value
   if (!inflight) {

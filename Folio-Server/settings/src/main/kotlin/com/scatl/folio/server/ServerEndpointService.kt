@@ -24,6 +24,14 @@ class ServerEndpointService(
 
     fun connections(): ServerConnectionsView = toView(current())
 
+    /** Clear cache after backup restore rewrites server_identity via JDBC. */
+    fun reloadFromDatabase() {
+        synchronized(this) {
+            cached = null
+            cached = load()
+        }
+    }
+
     @Transactional
     fun updateRemote(body: RemoteUrlUpdateRequest): ServerConnectionsView {
         val remoteUrl = ServerUrls.normalizeRemote(body.remoteUrl)

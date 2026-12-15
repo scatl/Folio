@@ -33,6 +33,18 @@ class AppSettingsService(
 
     fun view(): AppSettingsView = toView(current())
 
+    /** Reload after out-of-band DB writes (e.g. backup restore) so /auth/me sees fresh scrape language. */
+    fun reloadFromDatabase() {
+        val previous = cached
+        val next = synchronized(this) {
+            cached = null
+            val loaded = load()
+            cached = loaded
+            loaded
+        }
+        events.publishEvent(AppSettingsChangedEvent(this, previous, next))
+    }
+
     @Transactional
     fun completeSetup(body: SetupRequest): AppSettingsView {
         val language = ScrapeLanguages.normalize(body.tmdbLanguage)

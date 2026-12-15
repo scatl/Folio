@@ -10,6 +10,7 @@ import 'package:folio/settings/appearance_page.dart';
 import 'package:folio/settings/devices_page.dart';
 import 'package:folio/settings/login_logs_page.dart';
 import 'package:folio/settings/image_source_page.dart';
+import 'package:folio/settings/backup_page.dart';
 import 'package:folio/settings/settings_hub_page.dart';
 import 'package:folio/settings/settings_page.dart';
 import 'package:folio/tasks/manual_match_page.dart';
@@ -156,6 +157,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: 'advanced',
             builder: (context, state) => const SettingsSectionPage(section: 'advanced'),
+          ),
+          GoRoute(
+            path: 'backup',
+            builder: (context, state) => const BackupSettingsPage(),
           ),
         ],
       ),
