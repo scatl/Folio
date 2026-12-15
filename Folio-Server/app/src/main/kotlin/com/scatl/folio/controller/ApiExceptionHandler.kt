@@ -1,5 +1,6 @@
 package com.scatl.folio.controller
 
+import com.scatl.folio.backup.BackupException
 import com.scatl.folio.dto.ApiResponse
 import com.scatl.folio.i18n.I18nMessages
 import com.scatl.folio.i18n.RequestLocales
@@ -29,6 +30,16 @@ class ApiExceptionHandler {
     fun clientGone(exception: Exception) {
         // SSE / 长连接：浏览器刷新或关掉页时连接已断，无需写 JSON 响应
         log.debug("客户端已断开: {}", exception.message)
+    }
+
+    @ExceptionHandler(BackupException::class)
+    fun backup(
+        exception: BackupException,
+        request: HttpServletRequest,
+    ): ResponseEntity<ApiResponse<Nothing>> {
+        val locale = localeOf(request)
+        val msg = I18nMessages.translate(locale, exception.key, "error.requestFailed")
+        return ResponseEntity.badRequest().body(ApiResponse.fail(400, msg))
     }
 
     @ExceptionHandler(ResponseStatusException::class)

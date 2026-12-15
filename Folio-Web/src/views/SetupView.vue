@@ -3,7 +3,8 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { completeSetup, updateUiLocale } from '../api/client'
-import { currentUser } from '../auth/session'
+import { currentUser, reloadSession, signOut } from '../auth/session'
+import BackupRestore from '../components/BackupRestore.vue'
 import FolioFlowLight from '../components/FolioFlowLight.vue'
 import FolioSelect from '../components/FolioSelect.vue'
 import { applyUiLocalePreference } from '../i18n'
@@ -16,7 +17,7 @@ const FOLLOW_SYSTEM = ''
 const { t, locale } = useI18n()
 const router = useRouter()
 const isAdmin = computed(() => currentUser.value?.role === 'ADMIN')
-const step = ref(1)
+const step = ref(0)
 /** First-run wizard defaults to follow system. */
 const uiLanguage = ref(FOLLOW_SYSTEM)
 const language = ref(browserUiLocale())
@@ -27,7 +28,9 @@ const tvdbPin = ref('')
 const submitting = ref(false)
 const error = ref<string | null>(null)
 const bodyEl = ref<HTMLElement | null>(null)
+const panel0 = ref<HTMLElement | null>(null)
 const panel1 = ref<HTMLElement | null>(null)
+const panelRestore = ref<HTMLElement | null>(null)
 const panel2 = ref<HTMLElement | null>(null)
 const panel3 = ref<HTMLElement | null>(null)
 const flowActive = ref(true)
@@ -59,12 +62,14 @@ onUnmounted(() => {
   heightAnimation = null
 })
 
-watch([error, locale], () => {
+watch([error, locale, isAdmin, step], () => {
   nextTick(() => syncBodyHeight(true))
   document.title = String(t('setup.documentTitle'))
 })
 
 function activePanel() {
+  if (step.value === 0) return panel0.value
+  if (step.value === 4) return panelRestore.value
   if (step.value === 1) return panel1.value
   if (step.value === 2) return panel2.value
   return panel3.value
@@ -172,9 +177,26 @@ async function goNext() {
 }
 
 function goBack() {
-  if (step.value <= 1 || submitting.value) return
+  if (submitting.value) return
+  if (step.value <= 0) return
   error.value = null
-  setStep(step.value - 1)
+  setStep(step.value === 1 ? 0 : step.value - 1)
+}
+
+async function onRestored(relogin: boolean) {
+  if (relogin) {
+    await signOut()
+    await router.replace({ name: 'login' })
+    return
+  }
+  const session = await reloadSession()
+  if (!session?.scrapeLanguage) {
+    step.value = 0
+    nextTick(() => syncBodyHeight(false))
+    error.value = t('settings.saveFailed')
+    return
+  }
+  await router.replace({ name: 'wall' })
 }
 
 async function submit() {
@@ -211,7 +233,7 @@ async function submit() {
       <header class="head">
         <p class="mark">{{ t('common.appName') }}</p>
         <h1>{{ t('setup.title') }}</h1>
-        <template v-if="isAdmin">
+        <template v-if="isAdmin && step > 0 && step < 4">
           <ol class="steps" aria-label="setup">
             <li :class="{ active: step === 1, done: step > 1 }">
               <span class="dot">1</span>
@@ -237,6 +259,18 @@ async function submit() {
 
       <section v-if="isAdmin" class="card">
         <div ref="bodyEl" class="body">
+          <div ref="panel0" class="panel" :class="{ on: step === 0 }" :inert="step !== 0">
+            <p class="lede">{{ t('setup.choiceLede') }}</p>
+            <div class="actions">
+              <button class="play-primary" type="button" @click="setStep(4)">{{ t('setup.restoreChoice') }}</button>
+              <button class="ghost" type="button" @click="setStep(1)">{{ t('setup.freshChoice') }}</button>
+            </div>
+          </div>
+
+          <div ref="panelRestore" class="panel" :class="{ on: step === 4 }" :inert="step !== 4">
+            <BackupRestore show-cancel @cancel="setStep(0)" @done="onRestored" @layout="() => nextTick(() => syncBodyHeight(true))" />
+          </div>
+
           <div ref="panel1" class="panel" :class="{ on: step === 1 }" :inert="step !== 1">
             <p class="lede">{{ t('setup.uiLanguageLede') }}</p>
             <label>

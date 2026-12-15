@@ -24,6 +24,7 @@ class SettingsHubPage extends ConsumerWidget {
         _SettingsEntry('match', folioT(context, 'settings.match'), folioT(context, 'settings.hubMatchSub'), Icons.manage_search),
         _SettingsEntry('worker', folioT(context, 'settings.worker'), folioT(context, 'settings.hubWorkerSub'), Icons.bolt_outlined),
         _SettingsEntry('advanced', folioT(context, 'settings.advanced'), folioT(context, 'settings.hubAdvancedSub'), Icons.tune),
+        _SettingsEntry('backup', folioT(context, 'settings.backup'), folioT(context, 'settings.hubBackupSub'), Icons.archive_outlined),
       ],
     ];
     return FolioBackdrop(

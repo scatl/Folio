@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:cookie_jar/cookie_jar.dart';
 import 'package:dio/dio.dart';
 import 'package:dio_cookie_manager/dio_cookie_manager.dart';
@@ -94,6 +97,54 @@ class ApiClient {
       },
       parser,
     );
+  }
+
+  Future<Map<String, dynamic>> postMultipart(String path, FormData data) async {
+    final raw = await _request<dynamic>(
+      () {
+        final connection = _requireConnection();
+        return dio.post<dynamic>(
+          resolveUrl(connection, path),
+          data: data,
+          options: Options(
+            sendTimeout: const Duration(minutes: 10),
+            receiveTimeout: const Duration(minutes: 10),
+          ),
+        );
+      },
+      null,
+    );
+    if (raw is Map) return Map<String, dynamic>.from(raw);
+    throw const ApiFailure(message: 'error.invalidResponse');
+  }
+
+  Future<Uint8List> getBytes(String path) async {
+    try {
+      final connection = _requireConnection();
+      final response = await dio.get<List<int>>(
+        resolveUrl(connection, path),
+        options: Options(
+          responseType: ResponseType.bytes,
+          receiveTimeout: const Duration(minutes: 10),
+        ),
+      );
+      final data = response.data;
+      if (data == null || data.isEmpty) throw const ApiFailure(message: 'error.emptyResponse');
+      return Uint8List.fromList(data);
+    } on DioException catch (error) {
+      final body = error.response?.data;
+      if (body is List<int>) {
+        try {
+          final decoded = jsonDecode(utf8.decode(body));
+          if (decoded is Map && decoded['msg'] is String && (decoded['msg'] as String).isNotEmpty) {
+            throw ApiFailure(message: decoded['msg'] as String, statusCode: error.response?.statusCode);
+          }
+        } catch (caught) {
+          if (caught is ApiFailure) rethrow;
+        }
+      }
+      throw ApiFailure.from(error);
+    }
   }
 
   Future<T> post<T>(

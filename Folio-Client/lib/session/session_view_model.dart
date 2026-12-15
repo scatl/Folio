@@ -162,6 +162,8 @@ class SessionViewModel extends Notifier<SessionUiState> {
     if (state.isAdmin) unawaited(refreshTaskBadge());
   }
 
+  Future<void> reloadProfile() => _loadProfile();
+
   void finishSetup(String language) {
     activeScrapeLanguage = language;
     state = state.copyWith(scrapeLanguage: language, setupComplete: true);

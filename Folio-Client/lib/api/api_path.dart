@@ -8,6 +8,10 @@ abstract final class ApiPath {
   static const watchlist = _Watchlist();
   static const playlists = _Playlists();
   static const settings = '/api/settings';
+  static const backupExport = '/api/backup/export';
+  static const backupUpload = '/api/backup/upload';
+  static const backupVerify = '/api/backup/verify';
+  static const backupRestore = '/api/backup/restore';
   static const setup = '/api/settings/setup';
   static const tmdbImageSizes = '/api/settings/tmdb-image-sizes';
   static const home = '/api/home';

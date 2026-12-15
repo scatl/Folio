@@ -113,6 +113,7 @@ class SecurityConfig {
                 // 图片尺寸选项是展示偏好，任意登录用户可拉
                 auth.requestMatchers(HttpMethod.GET, "/api/settings/tmdb-image-sizes").authenticated()
                 auth.requestMatchers("/api/settings", "/api/settings/**").hasRole("ADMIN")
+                auth.requestMatchers("/api/backup", "/api/backup/**").hasRole("ADMIN")
                 auth.requestMatchers(HttpMethod.POST, "/api/libraries").hasRole("ADMIN")
                 auth.requestMatchers(HttpMethod.PUT, "/api/libraries/order").hasRole("ADMIN")
                 auth.requestMatchers(HttpMethod.GET, "/api/libraries/browse").hasRole("ADMIN")
