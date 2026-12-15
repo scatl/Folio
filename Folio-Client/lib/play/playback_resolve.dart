@@ -3,23 +3,147 @@ import 'package:folio/api/api_path.dart';
 import 'package:folio/api/entity/models.dart';
 import 'package:folio/http/api_client.dart';
 import 'package:folio/util/app_log.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-/// 选址 + Cookie，供播放页准备阶段调用。
-Future<({String url, Map<String, String> headers})> resolvePlaybackMedia(
+const playbackQualityKey = 'folio.player.quality';
+
+const playbackQualities = [
+  'original',
+  'auto',
+  '2160p-20',
+  '1080p-8',
+  '720p-4',
+  '480p-1.5',
+];
+
+Future<String> readPlaybackQuality() async {
+  final prefs = await SharedPreferences.getInstance();
+  final raw = prefs.getString(playbackQualityKey);
+  if (raw != null && playbackQualities.contains(raw)) return raw;
+  return 'default';
+}
+
+Future<void> writePlaybackQuality(String quality) async {
+  final prefs = await SharedPreferences.getInstance();
+  await prefs.setString(playbackQualityKey, quality);
+}
+
+class ResolvedPlayback {
+  const ResolvedPlayback({
+    required this.url,
+    required this.headers,
+    required this.hls,
+    required this.originMs,
+    required this.sessionId,
+    required this.durationMs,
+    this.sourceHeight,
+  });
+
+  final String url;
+  final Map<String, String> headers;
+  final bool hls;
+  final int originMs;
+  final String? sessionId;
+  final int? durationMs;
+  final int? sourceHeight;
+}
+
+/// 选址 + Cookie，再向服务器要直出或 HLS。
+Future<ResolvedPlayback> resolvePlaybackMedia(
   ApiClient api,
-  int fileId,
-) async {
+  int fileId, {
+  int startMs = 0,
+  String? quality,
+}) async {
   final base = await resolvePlaybackBase(api);
   final cookie = await _sessionCookie(api);
-  return (
-    url: ApiClient.resolveUrl(
-      ServerConnection.parse(base),
-      ApiPath.libraryFiles.content(fileId),
-    ),
-    headers: {
-      if (cookie.isNotEmpty) 'Cookie': cookie,
+  final headers = {
+    if (cookie.isNotEmpty) 'Cookie': cookie,
+  };
+  final chosenQuality = quality ?? await readPlaybackQuality();
+  final opened = await api.post(
+    ApiPath.playback.sessions(fileId),
+    data: {
+      'quality': chosenQuality == 'default' ? null : chosenQuality,
+      'network': _network(base),
+      'startMs': startMs,
+      'audioIndex': 0,
+      'maxAudioChannels': 8,
+      'hdr': true,
+      'directContainers': ['mp4', 'm4v', 'mkv', 'webm', 'mov', 'avi', 'ts', 'm2ts'],
+      'videoCodecs': ['h264', 'hevc', 'av1', 'vp9', 'mpeg4'],
+      'audioCodecs': ['aac', 'mp3', 'opus', 'ac3', 'eac3', 'dts', 'truehd', 'flac', 'vorbis'],
     },
+    parser: (data) => data is Map ? Map<String, dynamic>.from(data) : <String, dynamic>{},
   );
+  final relative = opened['url']?.toString() ?? '';
+  final delivery = opened['delivery']?.toString() ?? 'direct';
+  final hls = delivery == 'hls';
+  final origin = (opened['startMs'] as num?)?.toInt() ?? 0;
+  return ResolvedPlayback(
+    url: relative.startsWith('http')
+        ? relative
+        : ApiClient.resolveUrl(ServerConnection.parse(base), relative),
+    headers: headers,
+    hls: hls,
+    originMs: hls ? origin : 0,
+    sessionId: opened['sessionId']?.toString(),
+    durationMs: (opened['durationMs'] as num?)?.toInt(),
+    sourceHeight: (opened['sourceHeight'] as num?)?.toInt(),
+  );
+}
+
+Future<ResolvedPlayback> seekPlaybackMedia(
+  ApiClient api,
+  String sessionId,
+  int positionMs,
+  Map<String, String> headers,
+) async {
+  final base = await resolvePlaybackBase(api);
+  final opened = await api.post(
+    ApiPath.playback.sessionSeek(sessionId),
+    data: {'positionMs': positionMs},
+    parser: (data) => data is Map ? Map<String, dynamic>.from(data) : <String, dynamic>{},
+  );
+  final relative = opened['url']?.toString() ?? '';
+  final origin = (opened['startMs'] as num?)?.toInt() ?? positionMs;
+  return ResolvedPlayback(
+    url: relative.startsWith('http')
+        ? relative
+        : ApiClient.resolveUrl(ServerConnection.parse(base), relative),
+    headers: headers,
+    hls: true,
+    originMs: origin,
+    sessionId: sessionId,
+    durationMs: (opened['durationMs'] as num?)?.toInt(),
+    sourceHeight: (opened['sourceHeight'] as num?)?.toInt(),
+  );
+}
+
+List<String> offeredPlaybackQualities(int? height) {
+  const tiers = <(String, int)>[
+    ('2160p-20', 2160),
+    ('1080p-8', 1080),
+    ('720p-4', 720),
+    ('480p-1.5', 480),
+  ];
+  return [
+    'original',
+    'auto',
+    for (final tier in tiers)
+      if (height == null || height <= 0 || tier.$2 <= height) tier.$1,
+  ];
+}
+
+String _network(String base) {
+  final host = Uri.tryParse(base)?.host ?? '';
+  if (host == 'localhost' || host == '127.0.0.1' || host == '::1' || host.endsWith('.local')) {
+    return 'local';
+  }
+  if (host.startsWith('10.') || host.startsWith('192.168.') || RegExp(r'^172\.(1[6-9]|2\d|3[0-1])\.').hasMatch(host)) {
+    return 'local';
+  }
+  return 'remote';
 }
 
 Future<String> resolvePlaybackBase(ApiClient api) async {

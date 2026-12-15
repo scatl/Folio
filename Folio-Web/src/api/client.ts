@@ -281,6 +281,52 @@ export async function fetchSubtitleBytes(fileId: number, name: string): Promise<
   return new Uint8Array(await res.arrayBuffer())
 }
 
+export interface PlaybackOpen {
+  sessionId: string | null
+  delivery: 'direct' | 'hls' | string
+  action: string
+  url: string
+  startMs: number
+  appliedQuality: string
+}
+
+export interface PlaybackClientCaps {
+  directContainers: string[]
+  videoCodecs: string[]
+  audioCodecs: string[]
+  maxAudioChannels: number
+  hdr: boolean
+}
+
+export function openPlaybackSession(
+  fileId: number,
+  body: PlaybackClientCaps & {
+    quality?: string
+    bandwidthBps?: number | null
+    network?: string
+    audioIndex?: number
+    startMs?: number
+  },
+) {
+  return request<PlaybackOpen>(`/api/playback/sessions?fileId=${fileId}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+}
+
+export function seekPlaybackSession(id: string, positionMs: number) {
+  return request<PlaybackOpen>(`/api/playback/sessions/${id}/seek`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ positionMs }),
+  })
+}
+
+export function closePlaybackSession(id: string) {
+  return request<{ closed: boolean }>(`/api/playback/sessions/${id}`, { method: 'DELETE' })
+}
+
 export function getFilePlayback(libraryFileId: number) {
   return requestNullable<PlaybackProgress>(`/api/playback/progress?libraryFileId=${libraryFileId}`)
 }

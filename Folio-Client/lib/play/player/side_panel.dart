@@ -1,7 +1,7 @@
 part of '../player_page.dart';
 
 /// 分屏会话页。设置菜单 / 子设置 / 选集共用同一宿主。
-enum _SplitKind { menu, audio, subtitle, rate, skip, decode, info, catalog, playlist }
+enum _SplitKind { menu, audio, subtitle, quality, rate, skip, decode, info, catalog, playlist }
 
 extension _PlayerSidePanel on _PlayerPageState {
   bool get _isLandscape =>
@@ -107,6 +107,7 @@ extension _PlayerSidePanel on _PlayerPageState {
         _SplitKind.menu => folioTranslate('common.settings'),
         _SplitKind.audio => folioTranslate('player.audioTrack'),
         _SplitKind.subtitle => folioTranslate('player.subtitles'),
+        _SplitKind.quality => folioTranslate('player.quality'),
         _SplitKind.rate => folioTranslate('player.speed'),
         _SplitKind.skip => folioTranslate('player.skipTitle'),
         _SplitKind.decode => folioTranslate('player.decode'),
@@ -217,6 +218,7 @@ extension _PlayerSidePanel on _PlayerPageState {
             _SplitKind.menu => _buildSideMenu(),
             _SplitKind.audio => _buildAudioPanel(),
             _SplitKind.subtitle => _buildSubtitlePanel(),
+            _SplitKind.quality => _buildQualityPanel(),
             _SplitKind.rate => _buildRatePanel(),
             _SplitKind.skip => _buildSkipPanel(),
             _SplitKind.decode => _buildDecodePanel(),
@@ -243,6 +245,7 @@ extension _PlayerSidePanel on _PlayerPageState {
       ),
       (Icons.audiotrack, folioTranslate('player.audioTrack'), _showAudioTracks),
       (Icons.subtitles_outlined, folioTranslate('videoInfo.subtitles'), _showSubtitles),
+      (Icons.hd_outlined, '${folioTranslate('player.quality')}\n${_qualityLabel(_playbackQuality)}', _showPlaybackQuality),
       (Icons.speed, '${folioTranslate('player.speed')}\n${_rateLabel(_playbackRate)}', _showPlaybackRate),
       (Icons.skip_next, '${folioTranslate('player.skipTitle')}\n${skipModeLabel(_skipMode)}', _showSkipSettings),
       (

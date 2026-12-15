@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import Hls from 'hls.js'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 import {
@@ -7,8 +8,11 @@ import {
   fetchSubtitleBytes,
   getEpisode,
   getFile,
+  closePlaybackSession,
   getFilePlayback,
   getMediaSegments,
+  openPlaybackSession,
+  seekPlaybackSession,
   getPlaylistQueue,
   getSeason,
   getWork,
@@ -35,6 +39,15 @@ import {
   type SubtitleCandidate,
 } from '../lib/playback'
 import { dropAssSubtitle, showAssSubtitle } from '../lib/assSubtitle'
+import {
+  measureBandwidth,
+  offeredQualities,
+  playbackNetwork,
+  readStoredQuality,
+  webHdrSupport,
+  webPlaybackCaps,
+  writeStoredQuality,
+} from '../lib/playbackSession'
 import { displayImageUrl } from '../lib/imageSource'
 import { localizeMessage } from '../i18n'
 
@@ -49,6 +62,7 @@ let narrowQuery: MediaQueryList | null = null
 
 const pageError = ref<string | null>(null)
 const mediaFailed = ref(false)
+const directFailure = ref(false)
 const mediaDetail = ref('')
 const opening = ref(true)
 const title = ref('')
@@ -74,7 +88,13 @@ const buffering = ref(true)
 const controlsVisible = ref(true)
 const fullscreen = ref(false)
 const menuOpen = ref(false)
-const sheet = ref<'subtitle' | 'rate' | 'version' | 'info' | 'catalog' | 'skip' | null>(null)
+const sheet = ref<'subtitle' | 'rate' | 'version' | 'info' | 'catalog' | 'skip' | 'quality' | null>(null)
+const playbackQuality = ref(readStoredQuality())
+const useHls = ref(false)
+const nativeHls = ref(false)
+const timelineOriginMs = ref(0)
+const sessionId = ref<string | null>(null)
+let hls: Hls | null = null
 const skipMode = ref<SkipMode>(readSkipMode())
 const segments = ref<MediaSegment[]>([])
 const skipEpoch = ref(0)
@@ -122,7 +142,12 @@ const currentFile = computed(() => files.value.find((file) => file.id === active
 const durationMs = computed(() => mediaDurationMs.value || currentFile.value?.durationMs || 0)
 const shownPosition = computed(() => (scrubbing.value ? scrubMs.value : positionMs.value))
 const multipleFiles = computed(() => files.value.length > 1)
-const showCatalog = computed(() => catalog.value?.showCatalog === true)
+const showCatalog = computed(() => {
+  const current = catalog.value
+  if (current?.showCatalog !== true) return false
+  if (current.kind === 'series') return true
+  return catalogLoaded.value && catalogMates.value.some((mate) => mate.id !== current.workId)
+})
 const playlistId = computed(() => {
   const raw = route.query.playlist
   const value = Number(Array.isArray(raw) ? raw[0] : raw)
@@ -149,6 +174,7 @@ const chromeOn = computed(() => controlsVisible.value || pageError.value || medi
 const sheetTitle = computed(() => {
   if (sheet.value === 'subtitle') return t('player.subtitles')
   if (sheet.value === 'rate') return t('player.speed')
+  if (sheet.value === 'quality') return t('player.quality')
   if (sheet.value === 'version') return t('common.version')
   if (sheet.value === 'skip') return t('player.skipTitle')
   if (sheet.value === 'catalog') return showPlaylist.value ? t('playlist.title') : t('player.episodes')
@@ -255,6 +281,10 @@ function resetPlaybackState() {
   scrubbing.value = false
   positionMs.value = 0
   mediaDurationMs.value = 0
+  useHls.value = false
+  nativeHls.value = false
+  directFailure.value = false
+  timelineOriginMs.value = 0
   bufferedMs.value = 0
   subtitles.value = []
   embeddedSubtitles.value = []
@@ -269,6 +299,7 @@ function resetPlaybackState() {
 
 async function openFile() {
   const generation = ++loadGeneration
+  void closeSession()
   resetPlaybackState()
   const raw = route.params.fileId
   const fileId = Number(Array.isArray(raw) ? raw[0] : raw)
@@ -306,7 +337,7 @@ async function openFile() {
     if (!startAtZero && progress?.resumePositionMs != null && progress.resumePositionMs > 0) {
       pendingResumeMs = progress.resumePositionMs
     }
-    contentUrl.value = `/api/library/files/${fileId}/content`
+    await beginPlayback(fileId, pendingResumeMs ?? 0, generation)
     void loadSubtitleList(fileId, file.fileName, generation)
   } catch (error) {
     if (generation !== loadGeneration) return
@@ -710,12 +741,197 @@ watch([videoRef, activeSubtitle, activeEmbedded], () => {
   void mountSubtitle(loadGeneration)
 })
 
+function destroyHls() {
+  hls?.destroy()
+  hls = null
+}
+
+function releaseSession() {
+  const id = sessionId.value
+  if (!id) return
+  sessionId.value = null
+  destroyHls()
+  void fetch(`/api/playback/sessions/${id}`, {
+    method: 'DELETE',
+    credentials: 'include',
+    keepalive: true,
+  })
+}
+
+async function closeSession() {
+  const id = sessionId.value
+  sessionId.value = null
+  destroyHls()
+  if (!id) return
+  try {
+    await closePlaybackSession(id)
+  } catch {
+    void fetch(`/api/playback/sessions/${id}`, {
+      method: 'DELETE',
+      credentials: 'include',
+      keepalive: true,
+    })
+  }
+}
+
+function failHls(player: Hls) {
+  if (hls !== player || mediaFailed.value) return
+  directFailure.value = false
+  mediaFailed.value = true
+  mediaDetail.value = t('error.transcodeFailed')
+  opening.value = false
+  buffering.value = false
+  stopTicker()
+  void closeSession()
+}
+
+function attachHls(video: HTMLVideoElement, url: string) {
+  destroyHls()
+  const useNative = !Hls.isSupported() && video.canPlayType('application/vnd.apple.mpegurl') === 'probably'
+  if (useNative) {
+    nativeHls.value = true
+    video.src = url
+    return
+  }
+  nativeHls.value = false
+  video.removeAttribute('src')
+  const player = new Hls({ enableWorker: true })
+  hls = player
+  let recovered = false
+  player.on(Hls.Events.ERROR, (_event, data) => {
+    if (!data.fatal || hls !== player) return
+    if (!recovered && data.type === Hls.ErrorTypes.MEDIA_ERROR) {
+      recovered = true
+      player.recoverMediaError()
+      return
+    }
+    console.warn('hls', data.type, data.details, data.response?.code, data.error)
+    failHls(player)
+  })
+  player.on(Hls.Events.MANIFEST_PARSED, () => {
+    applyResume()
+  })
+  player.on(Hls.Events.FRAG_BUFFERED, () => {
+    applyResume()
+    kickPlayback()
+  })
+  player.loadSource(url)
+  player.attachMedia(video)
+}
+
+async function beginPlayback(fileId: number, startMs: number, generation: number) {
+  playGeneration += 1
+  playAttempt = false
+  await closeSession()
+  const caps = webPlaybackCaps()
+  const hdr = await webHdrSupport()
+  const quality = playbackQuality.value
+  const bandwidth = quality === 'auto' ? await measureBandwidth(fileId) : null
+  if (generation !== loadGeneration) return
+  const opened = await openPlaybackSession(fileId, {
+    ...caps,
+    hdr,
+    quality: quality === 'default' ? undefined : quality,
+    network: playbackNetwork(),
+    bandwidthBps: bandwidth ?? undefined,
+    audioIndex: 0,
+    startMs,
+  })
+  if (generation !== loadGeneration) {
+    if (opened.sessionId) void closePlaybackSession(opened.sessionId)
+    return
+  }
+  useHls.value = opened.delivery === 'hls'
+  timelineOriginMs.value = useHls.value ? opened.startMs : 0
+  sessionId.value = opened.sessionId
+  contentUrl.value = opened.url
+  await nextTick()
+  const video = videoRef.value
+  if (!video) return
+  if (useHls.value) attachHls(video, opened.url)
+  else {
+    destroyHls()
+    nativeHls.value = false
+    video.src = opened.url
+  }
+}
+
+async function seekAbsolute(ms: number) {
+  const video = videoRef.value
+  if (!video) return
+  if (!useHls.value || !sessionId.value) {
+    video.currentTime = ms / 1000
+    return
+  }
+  const local = ms - timelineOriginMs.value
+  const bufferedEnd = video.buffered.length ? video.buffered.end(video.buffered.length - 1) * 1000 : 0
+  if (local >= 0 && local <= bufferedEnd + 1500) {
+    video.currentTime = local / 1000
+    return
+  }
+  const generation = loadGeneration
+  const opened = await seekPlaybackSession(sessionId.value, ms)
+  if (generation !== loadGeneration) return
+  timelineOriginMs.value = opened.startMs
+  positionMs.value = opened.startMs
+  contentUrl.value = opened.url
+  await nextTick()
+  const nextVideo = videoRef.value
+  if (nextVideo) {
+    pendingAutoplay = true
+    playGeneration += 1
+    playAttempt = false
+    attachHls(nextVideo, opened.url)
+  }
+}
+
+function qualityLabel(id: string) {
+  if (id === 'original' || id === 'default') return t('player.qualityOriginal')
+  if (id === 'auto') return t('player.qualityAuto')
+  if (id === '2160p-20') return t('player.quality2160')
+  if (id === '1080p-8') return t('player.quality1080')
+  if (id === '720p-4') return t('player.quality720')
+  if (id === '480p-1.5') return t('player.quality480')
+  return id
+}
+
+async function chooseQuality(id: string) {
+  sheet.value = null
+  playbackQuality.value = id
+  writeStoredQuality(id)
+  const at = positionMs.value
+  pendingResumeMs = at
+  resumeApplied = false
+  pendingAutoplay = true
+  startAtZero = at <= 0
+  opening.value = true
+  buffering.value = false
+  mediaFailed.value = false
+  directFailure.value = false
+  try {
+    await beginPlayback(activeFileId.value, at, loadGeneration)
+  } catch (error) {
+    directFailure.value = false
+    mediaFailed.value = true
+    mediaDetail.value = error instanceof Error ? localizeMessage(error.message) : t('player.cannotOpen')
+    opening.value = false
+    buffering.value = false
+    void closeSession()
+  }
+}
+
 function applyResume() {
   const video = videoRef.value
   if (!video) return false
   video.volume = volume.value
   video.playbackRate = playbackRate.value
-  if (resumeApplied || video.readyState < 1) return false
+  if (resumeApplied) return false
+  if (useHls.value) {
+    if (timelineOriginMs.value > 0) positionMs.value = timelineOriginMs.value
+    resumeApplied = true
+    return false
+  }
+  if (video.readyState < 1) return false
   const resume = pendingResumeMs
   if (startAtZero || resume == null || resume <= 0) {
     resumeApplied = true
@@ -731,13 +947,25 @@ function applyResume() {
   return false
 }
 
+let playAttempt = false
+let playGeneration = 0
+
 function kickPlayback() {
-  if (!pendingAutoplay) return
+  if (!pendingAutoplay || playAttempt) return
   const video = videoRef.value
   if (!video || mediaFailed.value || pageError.value || !resumeApplied) return
-  pendingAutoplay = false
-  void video.play().catch(() => {
+  const generation = ++playGeneration
+  playAttempt = true
+  void video.play().then(() => {
+    if (generation !== playGeneration) return
+    pendingAutoplay = false
+  }).catch(() => {
+    if (generation !== playGeneration) return
     paused.value = true
+    opening.value = false
+    buffering.value = false
+  }).finally(() => {
+    if (generation === playGeneration) playAttempt = false
   })
 }
 
@@ -787,23 +1015,27 @@ function onEnded() {
 function onTime() {
   const video = videoRef.value
   if (!video || scrubbing.value || video.seeking) return
-  positionMs.value = Math.round(video.currentTime * 1000)
-  if (Number.isFinite(video.duration) && video.duration > 0) {
+  const local = Math.round((Number.isFinite(video.currentTime) ? video.currentTime : 0) * 1000)
+  positionMs.value = timelineOriginMs.value + local
+  if (!useHls.value && Number.isFinite(video.duration) && video.duration > 0) {
     mediaDurationMs.value = Math.round(video.duration * 1000)
   }
   if (video.buffered.length > 0) {
-    bufferedMs.value = Math.round(video.buffered.end(video.buffered.length - 1) * 1000)
+    bufferedMs.value = timelineOriginMs.value + Math.round(video.buffered.end(video.buffered.length - 1) * 1000)
   }
 }
 
 function onMediaError(event: Event) {
   const video = event.target
   if (!(video instanceof HTMLVideoElement) || video !== videoRef.value || !contentUrl.value) return
+  if (useHls.value && !nativeHls.value) return
   buffering.value = false
   opening.value = false
   stopTicker()
+  directFailure.value = true
   mediaFailed.value = true
   mediaDetail.value = playbackFailureDetail(currentFile.value)
+  void closeSession()
 }
 
 function togglePlay() {
@@ -837,8 +1069,7 @@ function commitScrub(raw: number) {
   noteManualSeek(next)
   scrubMs.value = next
   positionMs.value = next
-  const video = videoRef.value
-  if (video && Number.isFinite(next)) video.currentTime = next / 1000
+  if (Number.isFinite(next)) void seekAbsolute(next)
   scrubbing.value = false
   showControls()
 }
@@ -854,14 +1085,12 @@ function onScrubPointerUp(event: PointerEvent) {
 }
 
 function seekBy(seconds: number) {
-  const video = videoRef.value
-  if (!video || mediaFailed.value) return
-  const duration = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : durationMs.value / 1000
-  const next = Math.min(Math.max(0, video.currentTime + seconds), duration || video.currentTime + seconds)
-  const nextMs = Math.round(next * 1000)
+  if (mediaFailed.value) return
+  const duration = durationMs.value
+  const nextMs = Math.min(Math.max(0, positionMs.value + Math.round(seconds * 1000)), duration || positionMs.value + Math.round(seconds * 1000))
   noteManualSeek(nextMs)
-  video.currentTime = next
   positionMs.value = nextMs
+  void seekAbsolute(nextMs)
 }
 
 function showToast(message: string, duration = 1600) {
@@ -1061,7 +1290,7 @@ async function playAdjacent(delta: number) {
     await playAdjacentPlaylist(delta)
     return
   }
-  if (!showCatalog.value) {
+  if (catalog.value?.showCatalog !== true) {
     showToast(delta > 0 ? t('player.lastVideo') : t('player.firstVideo'))
     return
   }
@@ -1268,7 +1497,7 @@ function onSkipOffer() {
   void performSkip(action)
 }
 
-function openSheet(next: 'subtitle' | 'rate' | 'version' | 'info' | 'catalog' | 'skip') {
+function openSheet(next: 'subtitle' | 'rate' | 'version' | 'info' | 'catalog' | 'skip' | 'quality') {
   menuOpen.value = false
   sheet.value = next
   showControls()
@@ -1397,10 +1626,12 @@ async function reportProgress(force: boolean, keepalive = false) {
   if (!hasPlayed || !activeFileId.value) return
   const video = videoRef.value
   if (!video) return
-  let position = Math.round((Number.isFinite(video.currentTime) ? video.currentTime : 0) * 1000)
-  const duration = Number.isFinite(video.duration) && video.duration > 0
-    ? Math.round(video.duration * 1000)
-    : currentFile.value?.durationMs || 0
+  let position = timelineOriginMs.value + Math.round((Number.isFinite(video.currentTime) ? video.currentTime : 0) * 1000)
+  const duration = useHls.value
+    ? currentFile.value?.durationMs || 0
+    : Number.isFinite(video.duration) && video.duration > 0
+      ? Math.round(video.duration * 1000)
+      : currentFile.value?.durationMs || 0
   if ((video.ended || ended.value) && duration > 0) position = duration
   if (!force && Math.abs(position - lastReported) < 2000) return
   lastReported = position
@@ -1442,6 +1673,7 @@ function stopTicker() {
 
 function onPageHide() {
   void reportProgress(true, true)
+  releaseSession()
 }
 
 function onVisibility() {
@@ -1492,6 +1724,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('pagehide', onPageHide)
   document.removeEventListener('visibilitychange', onVisibility)
   void reportProgress(true, true)
+  releaseSession()
   clearSubtitle()
 })
 </script>
@@ -1502,7 +1735,6 @@ onBeforeUnmount(() => {
       v-if="contentUrl && !pageError"
       :key="activeFileId"
       ref="videoRef"
-      :src="contentUrl"
       playsinline
       preload="auto"
       @loadedmetadata="applyResume"
@@ -1558,7 +1790,7 @@ onBeforeUnmount(() => {
     </div>
     <div v-else-if="mediaFailed" class="stage-message">
       <p v-if="mediaDetail" class="stage-title">{{ mediaDetail }}</p>
-      <p>{{ t('common.cannotPlay') }}</p>
+      <p v-if="directFailure">{{ t('common.cannotPlay') }}</p>
     </div>
     <div v-else-if="buffering && !opening" class="spinner" role="status" :aria-label="t('common.buffering')" />
 
@@ -1591,6 +1823,10 @@ onBeforeUnmount(() => {
             <button type="button" role="menuitem" @click="openSheet('subtitle')">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zM7 15H5v-2h2v2zm0-4H5V9h2v2zm4 4H9v-2h2v2zm0-4H9V9h2v2zm8 4h-6v-2h6v2zm0-4h-6V9h6v2z" /></svg>
               {{ t('player.subtitles') }}
+            </button>
+            <button type="button" role="menuitem" @click="openSheet('quality')">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v2H4zm2 5h12v2H6zm2 5h8v2H8z" /></svg>
+              {{ t('player.quality') }} {{ qualityLabel(playbackQuality) }}
             </button>
             <button type="button" role="menuitem" @click="openSheet('rate')">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.38 8.57l-1.23 1.85a8 8 0 0 1-.22 7.58H5.07A8 8 0 0 1 15.58 6.85l1.85-1.23A10 10 0 0 0 3.35 19a2 2 0 0 0 1.72 1h13.85a2 2 0 0 0 1.74-1 10 10 0 0 0-.27-10.44zM10.59 15.41a2 2 0 0 0 2.83 0l5.66-8.49-8.49 5.66a2 2 0 0 0 0 2.83z" /></svg>
@@ -1765,6 +2001,18 @@ onBeforeUnmount(() => {
         >
           <strong>{{ mode.label }}</strong>
           <small>{{ mode.hint }}</small>
+        </button>
+      </div>
+      <div v-else-if="sheet === 'quality'" class="sheet-list" role="listbox">
+        <button
+          v-for="id in offeredQualities(currentFile?.videoHeight)"
+          :key="id"
+          type="button"
+          role="option"
+          :aria-selected="playbackQuality === id || (playbackQuality === 'default' && id === 'original')"
+          @click="chooseQuality(id)"
+        >
+          {{ qualityLabel(id) }}
         </button>
       </div>
       <div v-else-if="sheet === 'rate'" class="sheet-list" role="listbox">

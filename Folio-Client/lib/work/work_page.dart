@@ -71,6 +71,75 @@ TextStyle _caption({Color color = FolioColors.inkMuted, double size = 13, FontSt
   return TextStyle(fontFamily: folioSystemFont(), fontSize: size, color: color, fontStyle: style);
 }
 
+class _PlayButton extends StatelessWidget {
+  const _PlayButton({
+    required this.title,
+    required this.onPressed,
+    this.subtitle = '',
+  });
+
+  final String title;
+  final String subtitle;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final onPrimary = Theme.of(context).colorScheme.onPrimary;
+    final hasSubtitle = subtitle.isNotEmpty;
+    return FilledButton(
+      onPressed: onPressed,
+      style: FilledButton.styleFrom(
+        padding: EdgeInsets.fromLTRB(14, hasSubtitle ? 8 : 10, 18, hasSubtitle ? 8 : 10),
+        shape: const StadiumBorder(),
+        minimumSize: const Size(0, 44),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.play_arrow_rounded, size: hasSubtitle ? 30 : 26, color: onPrimary),
+          const SizedBox(width: 4),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 220),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontFamily: folioSystemFont(),
+                    fontSize: 16,
+                    height: 1.15,
+                    fontWeight: FontWeight.w600,
+                    color: onPrimary,
+                  ),
+                ),
+                if (hasSubtitle)
+                  Text(
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontFamily: folioSystemFont(),
+                      fontSize: 12,
+                      height: 1.25,
+                      color: onPrimary.withValues(alpha: 0.68),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 String? _firstLogoUrl(WorkDetail work) {
   for (final art in work.artworks) {
     if (art.kind == 'logo' && art.remoteUrl.isNotEmpty) return art.remoteUrl;
@@ -348,7 +417,9 @@ class _DetailBodyState extends State<_DetailBody> {
                                         ].join(' · ')
                                       : '';
                                   final title = continuing ? folioT(context, 'work.continueWatching') : folioT(context, 'common.play');
-                                  return FilledButton.icon(
+                                  return _PlayButton(
+                                    title: title,
+                                    subtitle: subtitle,
                                     onPressed: () => playWorkDetail(
                                       context,
                                       ref,
@@ -356,20 +427,6 @@ class _DetailBodyState extends State<_DetailBody> {
                                       showCollectionCatalog: widget.parts.any((part) => part.hasLocalMedia),
                                       progress: progress,
                                     ),
-                                    icon: const Icon(Icons.play_arrow_rounded),
-                                    label: subtitle.isEmpty
-                                        ? Text(title)
-                                        : Column(
-                                            mainAxisSize: MainAxisSize.min,
-                                            crossAxisAlignment: CrossAxisAlignment.start,
-                                            children: [
-                                              Text(title),
-                                              Text(
-                                                subtitle,
-                                                style: _caption(size: 11, color: FolioColors.ink.withValues(alpha: 0.72)),
-                                              ),
-                                            ],
-                                          ),
                                   );
                                 },
                               ),

@@ -42,3 +42,5 @@ folio:
   library:
     ffprobe: ${FOLIO_FFPROBE:ffprobe}
     ffmpeg: ${FOLIO_FFMPEG:ffmpeg}
+  transcode:
+    dir: ${FOLIO_TRANSCODE_DIR:}

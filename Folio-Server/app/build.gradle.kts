@@ -23,6 +23,7 @@ dependencies {
     implementation(project(":library"))
     implementation(project(":settings"))
     implementation(project(":auth"))
+    implementation(project(":play"))
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
     implementation("org.springframework.boot:spring-boot-starter-security")
     implementation("org.springframework.boot:spring-boot-starter-validation")

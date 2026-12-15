@@ -22,6 +22,7 @@ import type { AppSettings, AuthDevice, AuthLoginLog, AuthUser, MediaLibrary, Tmd
 import { changeAccount, currentUser, loadSession, refreshUserImageSizes, sessionEpoch, signOut } from '../auth/session'
 import FolioCheck from '../components/FolioCheck.vue'
 import FolioRadio from '../components/FolioRadio.vue'
+import FolioSelect from '../components/FolioSelect.vue'
 import { applyUiLocalePreference } from '../i18n'
 import { ADULT_CONTENT_MODES, normalizeAdultContent, type AdultContentMode } from '../lib/adultContent'
 import { confirmDialog } from '../lib/confirm'
@@ -117,6 +118,10 @@ const form = reactive({
   watchEnabled: true,
   playbackIgnoreBelowSeconds: 10,
   playbackCompleteRemainingSeconds: 30,
+  transcodeHw: 'auto',
+  transcodeMaxVideo: 1,
+  transcodeVideoEnabled: true,
+  remoteQuality: 'auto',
 })
 
 const languageDialogOpen = ref(false)
@@ -472,6 +477,10 @@ function apply(data: AppSettings) {
   form.watchEnabled = data.watchEnabled
   form.playbackIgnoreBelowSeconds = data.playbackIgnoreBelowSeconds ?? 10
   form.playbackCompleteRemainingSeconds = data.playbackCompleteRemainingSeconds ?? 30
+  form.transcodeHw = data.transcodeHw || 'auto'
+  form.transcodeMaxVideo = data.transcodeMaxVideo ?? 1
+  form.transcodeVideoEnabled = data.transcodeVideoEnabled !== false
+  form.remoteQuality = data.remoteQuality || 'auto'
   tmdbApiKey.value = data.tmdbApiKeyConfigured ? MASK : ''
   omdbApiKey.value = data.omdbApiKeyConfigured ? MASK : ''
   tvdbApiKey.value = data.tvdbApiKeyConfigured ? MASK : ''
@@ -769,6 +778,10 @@ async function save() {
       watchEnabled: form.watchEnabled,
       playbackIgnoreBelowSeconds: Number(form.playbackIgnoreBelowSeconds),
       playbackCompleteRemainingSeconds: Number(form.playbackCompleteRemainingSeconds),
+      transcodeHw: form.transcodeHw,
+      transcodeMaxVideo: Number(form.transcodeMaxVideo),
+      transcodeVideoEnabled: form.transcodeVideoEnabled,
+      remoteQuality: form.remoteQuality,
     })
     apply(updated)
     if (currentUser.value && updated.tmdbLanguage) {
@@ -1216,6 +1229,45 @@ onMounted(async () => {
             <span>{{ t('settings.outroCompleteSeconds') }}</span>
             <input v-model.number="form.playbackCompleteRemainingSeconds" type="number" min="0" max="3600" step="1" />
             <small class="hint">{{ t('settings.outroCompleteHint') }}</small>
+          </label>
+          <label>
+            <span>{{ t('settings.transcodeHw') }}</span>
+            <FolioSelect
+              :model-value="form.transcodeHw"
+              :options="[
+                { id: 'auto', label: t('settings.transcodeHwAuto') },
+                { id: 'none', label: t('settings.transcodeHwNone') },
+                { id: 'qsv', label: t('settings.transcodeHwQsv') },
+                { id: 'vaapi', label: t('settings.transcodeHwVaapi') },
+              ]"
+              @update:model-value="form.transcodeHw = String($event)"
+            />
+            <small class="hint">{{ t('settings.transcodeHwHint') }}</small>
+          </label>
+          <label>
+            <span>{{ t('settings.transcodeMaxVideo') }}</span>
+            <input v-model.number="form.transcodeMaxVideo" type="number" min="1" max="8" step="1" />
+          </label>
+          <label class="check">
+            <FolioCheck v-model="form.transcodeVideoEnabled" />
+            {{ t('settings.transcodeVideoEnabled') }}
+          </label>
+          <small class="hint">{{ t('settings.transcodeVideoEnabledHint') }}</small>
+          <label>
+            <span>{{ t('settings.remoteQuality') }}</span>
+            <FolioSelect
+              :model-value="form.remoteQuality"
+              :options="[
+                { id: 'original', label: t('player.qualityOriginal') },
+                { id: 'auto', label: t('player.qualityAuto') },
+                { id: '2160p-20', label: t('player.quality2160') },
+                { id: '1080p-8', label: t('player.quality1080') },
+                { id: '720p-4', label: t('player.quality720') },
+                { id: '480p-1.5', label: t('player.quality480') },
+              ]"
+              @update:model-value="form.remoteQuality = String($event)"
+            />
+            <small class="hint">{{ t('settings.remoteQualityHint') }}</small>
           </label>
         </section>
 

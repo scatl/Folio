@@ -171,6 +171,12 @@ class _Playback {
   final progress = '$_base/progress';
   final continueWatching = '$_base/continue';
 
+  String sessions(int fileId) => '$_base/sessions?fileId=$fileId';
+
+  String sessionSeek(String id) => '$_base/sessions/$id/seek';
+
+  String session(String id) => '$_base/sessions/$id';
+
   String workProgress(int workId) => '$_base/progress/work/$workId';
 
   String workWatch(int workId) => '$_base/works/$workId';

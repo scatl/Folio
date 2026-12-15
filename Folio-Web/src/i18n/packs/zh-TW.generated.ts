@@ -427,7 +427,18 @@ export const messages = {
     "adultContentHint": "控制成人標記作品的海報如何顯示。",
     "adultContentShow": "正常顯示",
     "adultContentBlur": "模糊海報",
-    "adultContentHide": "隱藏"
+    "adultContentHide": "隱藏",
+    "transcodeHw": "硬體編碼",
+    "transcodeHwHint": "有核顯裝置時自動使用 Quick Sync 或 VAAPI。這一路失敗會改用軟編。",
+    "transcodeHwAuto": "自動",
+    "transcodeHwNone": "關閉",
+    "transcodeHwQsv": "Intel Quick Sync",
+    "transcodeHwVaapi": "VAAPI",
+    "transcodeMaxVideo": "同時轉影片的路數",
+    "transcodeVideoEnabled": "允許轉影片",
+    "transcodeVideoEnabledHint": "關閉後仍可換封裝和轉音訊。",
+    "remoteQuality": "外網預設畫質",
+    "remoteQualityHint": "這台裝置沒選過畫質時，外網播放使用這一檔。"
   },
   "error": {
     "empty": "不能為空",
@@ -600,7 +611,13 @@ export const messages = {
     "libraryUpdateFailed": "更新資料庫失敗",
     "libraryRootNested": "伺服器目錄不能互相巢狀",
     "libraryRootInUse": "此目錄已用於其他資料庫",
-    "libraryIconInvalid": "不支援的側欄圖示"
+    "libraryIconInvalid": "不支援的側欄圖示",
+    "max8": "最多 8",
+    "transcodeBusy": "轉碼忙碌，請稍後再試",
+    "transcodeDisabled": "已關閉影片轉碼",
+    "transcodeFailed": "轉碼失敗",
+    "transcodeHwInvalid": "不支援的硬體編碼",
+    "remoteQualityInvalid": "不支援的外網畫質"
   },
   "wall": {
     "title": "海報牆",
@@ -834,7 +851,14 @@ export const messages = {
     "channels": {
       "mono": "單聲道",
       "stereo": "立體聲"
-    }
+    },
+    "quality": "畫質",
+    "qualityOriginal": "原畫",
+    "qualityAuto": "自動",
+    "quality2160": "4K 20 Mbps",
+    "quality1080": "1080p 8 Mbps",
+    "quality720": "720p 4 Mbps",
+    "quality480": "480p 1.5 Mbps"
   },
   "playlist": {
     "title": "播放清單",

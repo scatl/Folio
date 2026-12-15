@@ -42,10 +42,33 @@ extension _PlayerPlayback on _PlayerPageState {
     try {
       await _loadPlaybackRules();
       await _ensureResumeHint();
-      final media = await resolvePlaybackMedia(widget.api, _fileId);
-      if (!mounted) return;
+      final startMs = _pendingResume?.inMilliseconds ?? 0;
+      _playbackQuality = await readPlaybackQuality();
+      await _closePlaybackSession();
+      final media = await resolvePlaybackMedia(
+        widget.api,
+        _fileId,
+        startMs: startMs,
+        quality: _playbackQuality,
+      );
+      if (!mounted) {
+        _sessionId = media.sessionId;
+        await _closePlaybackSession();
+        return;
+      }
       _contentUrl = media.url;
       _headers = media.headers;
+      _hls = media.hls;
+      _timelineOrigin = Duration(milliseconds: media.originMs);
+      _sessionId = media.sessionId;
+      _sourceHeight = media.sourceHeight;
+      if (media.hls) {
+        _pendingResume = null;
+        final duration = media.durationMs;
+        if (duration != null && duration > 0) {
+          _duration = Duration(milliseconds: duration);
+        }
+      }
       _update(() => _prepareError = null);
       // 底层先开播，准备页同时淡出。
       final opening = _open();
@@ -56,7 +79,9 @@ extension _PlayerPlayback on _PlayerPageState {
       await _loadFolderSubtitles();
     } catch (error) {
       if (!mounted) return;
-      final message = error is ApiFailure ? error.message : '$error';
+      final message = error is ApiFailure
+          ? folioLocalizeMessage(error.message, error.args)
+          : '$error';
       _update(() {
         _preparing = false;
         _prepareError = message;
@@ -128,6 +153,8 @@ extension _PlayerPlayback on _PlayerPageState {
     } catch (_) {}
     _contentUrl = null;
     _headers = const {};
+    _hls = false;
+    _timelineOrigin = Duration.zero;
     _error = null;
     _playbackReady = false;
     _folderSubsReady = false;
@@ -179,6 +206,43 @@ extension _PlayerPlayback on _PlayerPageState {
     await _prepareAndOpen();
   }
 
+  Future<void> _closePlaybackSession() async {
+    final id = _sessionId;
+    _sessionId = null;
+    if (id == null || id.isEmpty) return;
+    try {
+      await widget.api.delete<bool>(
+        ApiPath.playback.session(id),
+        parser: (_) => true,
+      );
+    } catch (_) {}
+  }
+
+  Future<void> _seekMedia(Duration target) async {
+    if (!_hls || _sessionId == null) {
+      await _player.seek(target);
+      return;
+    }
+    final origin = _timelineOrigin.inMilliseconds;
+    final local = target.inMilliseconds - origin;
+    final bufferedLocal = _buffered.inMilliseconds - origin;
+    if (local >= 0 && local <= bufferedLocal + 1500) {
+      await _player.seek(Duration(milliseconds: local));
+      return;
+    }
+    final media = await seekPlaybackMedia(
+      widget.api,
+      _sessionId!,
+      target.inMilliseconds,
+      _headers,
+    );
+    if (!mounted) return;
+    _timelineOrigin = Duration(milliseconds: media.originMs);
+    _contentUrl = media.url;
+    _headers = media.headers;
+    await _player.open(Media(media.url, httpHeaders: _headers), play: true);
+  }
+
   Future<void> _open() async {
     final url = _contentUrl;
     if (url == null || url.isEmpty) return;
@@ -207,6 +271,7 @@ extension _PlayerPlayback on _PlayerPageState {
       if (!_openIsCurrent(generation)) return;
       _holdProgress = false;
       _update(() => _error = folioTranslate('player.cannotPlay', {'error': error}));
+      await _closePlaybackSession();
     }
   }
 
@@ -293,7 +358,7 @@ extension _PlayerPlayback on _PlayerPageState {
     } on ApiFailure catch (error) {
       if (!mounted || _playlistId != id) return;
       _update(() {
-        _playlistError = error.message;
+        _playlistError = folioLocalizeMessage(error.message, error.args);
       });
     } catch (error) {
       if (!mounted || _playlistId != id) return;
@@ -386,7 +451,7 @@ extension _PlayerPlayback on _PlayerPageState {
       await _playAdjacentPlaylist(delta);
       return;
     }
-    if (!_showCatalog) {
+    if (_catalog?.showCatalog != true) {
       _toast(delta > 0 ? folioTranslate('player.lastVideo') : folioTranslate('player.firstVideo'));
       return;
     }

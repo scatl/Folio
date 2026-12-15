@@ -427,7 +427,18 @@ export const messages = {
     "adultContentHint": "控制成人标记作品的海报如何显示。",
     "adultContentShow": "正常显示",
     "adultContentBlur": "模糊海报",
-    "adultContentHide": "隐藏"
+    "adultContentHide": "隐藏",
+    "transcodeHw": "硬件编码",
+    "transcodeHwHint": "有核显设备时自动使用 Quick Sync 或 VAAPI。这一路失败会改用软编。",
+    "transcodeHwAuto": "自动",
+    "transcodeHwNone": "关闭",
+    "transcodeHwQsv": "Intel Quick Sync",
+    "transcodeHwVaapi": "VAAPI",
+    "transcodeMaxVideo": "同时转视频的路数",
+    "transcodeVideoEnabled": "允许转视频",
+    "transcodeVideoEnabledHint": "关闭后仍可换封装和转音频。",
+    "remoteQuality": "外网默认画质",
+    "remoteQualityHint": "这台设备没有选过画质时，外网播放使用这一档。"
   },
   "error": {
     "empty": "不能为空",
@@ -600,7 +611,13 @@ export const messages = {
     "eventConnectFailed": "事件连接失败 ({status})",
     "notSignedInShort": "未登录",
     "unsupportedAdultContent": "不支持的成人内容选项",
-    "libraryIconInvalid": "不支持的侧栏图标"
+    "libraryIconInvalid": "不支持的侧栏图标",
+    "max8": "最多 8",
+    "transcodeBusy": "转码忙，请稍后再试",
+    "transcodeDisabled": "已关闭视频转码",
+    "transcodeFailed": "转码失败",
+    "transcodeHwInvalid": "不支持的硬件编码",
+    "remoteQualityInvalid": "不支持的外网画质"
   },
   "wall": {
     "title": "海报墙",
@@ -834,7 +851,14 @@ export const messages = {
     "channels": {
       "mono": "单声道",
       "stereo": "立体声"
-    }
+    },
+    "quality": "画质",
+    "qualityOriginal": "原画",
+    "qualityAuto": "自动",
+    "quality2160": "4K 20 Mbps",
+    "quality1080": "1080p 8 Mbps",
+    "quality720": "720p 4 Mbps",
+    "quality480": "480p 1.5 Mbps"
   },
   "playlist": {
     "title": "播放列表",
