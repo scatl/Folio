@@ -123,6 +123,7 @@ class SecurityConfig {
                 auth.requestMatchers("/api/scrape-jobs", "/api/scrape-jobs/**").hasRole("ADMIN")
                 auth.requestMatchers("/api/logs/server", "/api/logs/server/**").hasRole("ADMIN")
                 auth.requestMatchers(HttpMethod.GET, "/api/server/connections").hasRole("ADMIN")
+                auth.requestMatchers(HttpMethod.GET, "/api/server/resources").hasRole("ADMIN")
                 auth.requestMatchers(HttpMethod.PUT, "/api/server/remote").hasRole("ADMIN")
                 auth.requestMatchers(HttpMethod.GET, "/api/playback/sessions/*/*").permitAll()
                 auth.requestMatchers(HttpMethod.POST, "/api/playback/sessions/*/seek").permitAll()

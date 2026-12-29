@@ -19,6 +19,7 @@ import 'package:folio/widget/folio_widgets.dart';
 import 'package:folio/widget/refresh/paged_refresh_list.dart';
 import 'package:folio/widget/refresh/paged_refresh_state.dart';
 import 'package:folio/i18n/folio_i18n.dart';
+import 'package:folio/i18n/keys.generated.dart';
 import 'package:go_router/go_router.dart';
 
 class WallPage extends ConsumerStatefulWidget {
@@ -381,6 +382,10 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
               _navTile(glyph: FolioNavGlyph.logs, title: _t('nav.logs'), onTap: () {
                 _closeDrawer();
                 context.push(RouterPath.logs);
+              }),
+              _navTile(glyph: FolioNavGlyph.resources, title: _t(I18nKeys.navResources), onTap: () {
+                _closeDrawer();
+                context.push(RouterPath.resources);
               }),
             ],
             _navTile(glyph: FolioNavGlyph.settings, title: _t('nav.settings'), onTap: () {

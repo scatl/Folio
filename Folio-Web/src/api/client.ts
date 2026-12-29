@@ -21,6 +21,7 @@ import type {
   SeasonDetailView,
   ServerConnections,
   ServerIdentity,
+  ServerResources,
   CollectionCard,
   CollectionDetail,
   PersonDetail,
@@ -649,6 +650,10 @@ export function getServerIdentity() {
 
 export function getServerConnections() {
   return request<ServerConnections>('/api/server/connections')
+}
+
+export function getServerResources() {
+  return request<ServerResources>('/api/server/resources')
 }
 
 export function updateServerRemote(remoteUrl: string | null) {

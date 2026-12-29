@@ -46,6 +46,14 @@ open class ScrapeJobQueryService(
     open fun activeCount(): Long =
         jobs.countByStatusIn(listOf(JobStatus.queued, JobStatus.running))
 
+    @Transactional(readOnly = true)
+    open fun runningCount(): Long =
+        jobs.countByStatusIn(listOf(JobStatus.running))
+
+    @Transactional(readOnly = true)
+    open fun queuedCount(): Long =
+        jobs.countByStatusIn(listOf(JobStatus.queued))
+
     @Transactional
     open fun delete(id: Long) {
         val job = jobs.findDetailedById(id)

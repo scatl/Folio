@@ -13,6 +13,16 @@ data class WorkWatchView(
     val watchState: String,
 )
 
+data class PlaybackLiveSessionView(
+    val id: String,
+    val fileId: Long,
+    val fileName: String,
+    val action: String,
+    val hardware: String,
+    val pid: Long?,
+    val alive: Boolean,
+)
+
 data class PlaybackProgressEvent(
     val workId: Long,
     val username: String,

@@ -4,6 +4,7 @@ import LoginView from '../views/LoginView.vue'
 import PosterWallView from '../views/PosterWallView.vue'
 import ScrapeTasksView from '../views/ScrapeTasksView.vue'
 import LogsView from '../views/LogsView.vue'
+import ResourcesView from '../views/ResourcesView.vue'
 import SettingsView from '../views/SettingsView.vue'
 import SetupView from '../views/SetupView.vue'
 import CollectionDetailView from '../views/CollectionDetailView.vue'
@@ -48,6 +49,12 @@ const router = createRouter({
       path: '/logs',
       name: 'logs',
       component: LogsView,
+      meta: { admin: true },
+    },
+    {
+      path: '/resources',
+      name: 'resources',
+      component: ResourcesView,
       meta: { admin: true },
     },
     {

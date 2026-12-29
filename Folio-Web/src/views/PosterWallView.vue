@@ -19,6 +19,7 @@ import PosterWallSkeleton from '../components/PosterWallSkeleton.vue'
 import { browseActive, browseParams, emptyBrowseFilter } from '../lib/browse'
 import { confirmDialog } from '../lib/confirm'
 import { noteWatch, playlistTick, watchlistTick, watchMarks } from '../lib/watchMarks'
+import { I18nKeys } from '../i18n/keys.generated'
 
 const { t } = useI18n()
 
@@ -402,6 +403,11 @@ function openSettings() {
 function openLogs() {
   closeNav()
   void router.push({ name: 'logs' })
+}
+
+function openResources() {
+  closeNav()
+  void router.push({ name: 'resources' })
 }
 
 async function logout() {
@@ -1431,6 +1437,16 @@ onBeforeUnmount(() => {
           </span>
           <span class="library-text">
             <strong>{{ t('nav.logs') }}</strong>
+          </span>
+        </button>
+        <button v-if="isAdmin" type="button" class="library-item" :title="t(I18nKeys.nav.resources)" @click="openResources">
+          <span class="library-icon settings-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none">
+              <path d="M4 19V9M10 19V5M16 19v-7M22 19H2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+            </svg>
+          </span>
+          <span class="library-text">
+            <strong>{{ t(I18nKeys.nav.resources) }}</strong>
           </span>
         </button>
         <button type="button" class="library-item" :title="t('nav.settings')" @click="openSettings">
