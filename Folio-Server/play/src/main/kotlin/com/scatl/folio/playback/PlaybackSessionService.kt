@@ -39,6 +39,31 @@ class PlaybackSessionService(
         return PlaybackConfigView(current.remoteQuality, current.transcodeVideoEnabled)
     }
 
+    fun transcodeDirectory(): Path = root()
+
+    fun liveSessions(): List<PlaybackLiveSessionView> =
+        sessions.values.map { session ->
+            val process = session.process
+            PlaybackLiveSessionView(
+                id = session.id,
+                fileId = session.fileId,
+                fileName = Path.of(session.input).fileName?.toString() ?: session.input,
+                action = session.action.name.lowercase(),
+                hardware = hardwareOf(process),
+                pid = process?.pid(),
+                alive = process?.isAlive == true,
+            )
+        }.sortedWith(compareBy({ it.fileName }, { it.id }))
+
+    private fun hardwareOf(process: Process?): String {
+        val text = process?.info()?.arguments()?.orElse(null)?.joinToString(" ").orEmpty().lowercase()
+        return when {
+            text.contains("qsv") -> "qsv"
+            text.contains("vaapi") -> "vaapi"
+            else -> "software"
+        }
+    }
+
     fun open(username: String, fileId: Long, body: PlaybackOpenRequest): PlaybackOpenView {
         access.requireFileReadable(fileId)
         val userId = progress.requireUserId(username)

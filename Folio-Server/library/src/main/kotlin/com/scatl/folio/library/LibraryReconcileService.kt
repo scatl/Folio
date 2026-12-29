@@ -45,6 +45,8 @@ class LibraryReconcileService(
         rescan.remove(libraryId)
     }
 
+    fun scanningLibraryIds(): Set<Long> = scanning.toSet()
+
     fun requestScan(libraryId: Long) {
         if (libraryId in abandoned) return
         if (!scanning.add(libraryId)) {

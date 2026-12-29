@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:folio/login/login_page.dart';
 import 'package:folio/logs/logs_page.dart';
+import 'package:folio/resources/resources_page.dart';
 import 'package:folio/router/router_path.dart';
 import 'package:folio/session/session_view_model.dart';
 import 'package:folio/setup/setup_page.dart';
@@ -57,6 +58,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       // 首页的 auth/me 还没回来时先按普通用户，不要因此把深链踢走。
       if (session.profileReady && !session.isAdmin) {
         if (location == RouterPath.logs ||
+            location == RouterPath.resources ||
             location == RouterPath.tasks ||
             location == RouterPath.createLibrary ||
             location.endsWith('/edit') ||
@@ -167,6 +169,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: RouterPath.logs,
         builder: (context, state) => const LogsPage(),
+      ),
+      GoRoute(
+        path: RouterPath.resources,
+        builder: (context, state) => const ResourcesPage(),
       ),
       GoRoute(
         path: RouterPath.tasks,

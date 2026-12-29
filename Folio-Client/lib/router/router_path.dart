@@ -5,6 +5,7 @@ abstract final class RouterPath {
   static const setup = '/setup';
   static const settings = '/settings';
   static const logs = '/logs';
+  static const resources = '/resources';
   static const tasks = '/tasks';
   static const createLibrary = '/libraries/create';
 

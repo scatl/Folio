@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:folio/theme/folio_theme.dart';
 
-enum FolioNavGlyph { home, movie, series, folder, star, disc, play, create, logs, settings, logout }
+enum FolioNavGlyph { home, movie, series, folder, star, disc, play, create, logs, resources, settings, logout }
 
 FolioNavGlyph libraryIconGlyph(String? icon) {
   return switch (icon?.trim().toLowerCase()) {
@@ -37,12 +37,12 @@ class FolioNavIcon extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = switch (glyph) {
       FolioNavGlyph.logout => FolioColors.danger,
-      FolioNavGlyph.create || FolioNavGlyph.logs || FolioNavGlyph.settings => FolioColors.inkMuted,
+      FolioNavGlyph.create || FolioNavGlyph.logs || FolioNavGlyph.resources || FolioNavGlyph.settings => FolioColors.inkMuted,
       _ => FolioColors.copper,
     };
     final background = switch (glyph) {
       FolioNavGlyph.logout => const Color(0x1EE07A6B),
-      FolioNavGlyph.create || FolioNavGlyph.logs || FolioNavGlyph.settings => const Color(0x0AFFFFFF),
+      FolioNavGlyph.create || FolioNavGlyph.logs || FolioNavGlyph.resources || FolioNavGlyph.settings => const Color(0x0AFFFFFF),
       _ => active ? const Color(0x47D4A574) : const Color(0x1AD4A574),
     };
     return Container(
@@ -95,6 +95,12 @@ List<String> _paths(FolioNavGlyph glyph) {
       'M15 3v3h3',
       'M9 12h6',
       'M9 16h4',
+    ],
+    FolioNavGlyph.resources => const [
+      'M4 19V9',
+      'M10 19V5',
+      'M16 19v-7',
+      'M22 19H2',
     ],
     FolioNavGlyph.settings => const [
       'M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6z',

@@ -116,6 +116,7 @@ class _Server {
 
   final identity = '$_base/identity';
   final connections = '$_base/connections';
+  final resources = '$_base/resources';
   final remote = '$_base/remote';
 }
 
