@@ -533,14 +533,16 @@ extension _PlayerPlayback on _PlayerPageState {
     } catch (_) {}
     if (_PlayerPageState._openCount <= 1) {
       _stopOrientationFollow();
-      await SystemChrome.setPreferredOrientations(const [
-        DeviceOrientation.portraitUp,
-      ]);
-      final deadline = DateTime.now().add(const Duration(milliseconds: 400));
-      while (mounted &&
-          MediaQuery.orientationOf(context) != Orientation.portrait &&
-          DateTime.now().isBefore(deadline)) {
-        await Future<void>.delayed(const Duration(milliseconds: 16));
+      if (!_tvPlayer) {
+        await SystemChrome.setPreferredOrientations(const [
+          DeviceOrientation.portraitUp,
+        ]);
+        final deadline = DateTime.now().add(const Duration(milliseconds: 400));
+        while (mounted &&
+            MediaQuery.orientationOf(context) != Orientation.portrait &&
+            DateTime.now().isBefore(deadline)) {
+          await Future<void>.delayed(const Duration(milliseconds: 16));
+        }
       }
     }
     unawaited(_reportProgress(force: true));
@@ -615,11 +617,42 @@ extension _PlayerPlayback on _PlayerPageState {
   }
 
   Future<void> _maybeAutoSelectMatchedSubtitle() async {
-    if (_didAutoPickSubtitle || !_playbackReady || !_folderSubsReady) return;
+    if (_didAutoPickSubtitle || !_playbackReady) return;
     if (_activeSubtitle != null) {
       _didAutoPickSubtitle = true;
       return;
     }
+    final pref = await readSubtitlePreference();
+    if (!mounted || _didAutoPickSubtitle) return;
+    if (pref == subtitlePrefOff) {
+      _didAutoPickSubtitle = true;
+      await _player.setSubtitleTrack(SubtitleTrack.no());
+      return;
+    }
+    if (pref.isNotEmpty) {
+      final embedded = _embeddedSubtitleTracks().where((track) {
+        return _subtitleLangMatch(track.language, pref) || _subtitleLangMatch(track.title, pref);
+      }).toList();
+      if (embedded.isNotEmpty) {
+        _didAutoPickSubtitle = true;
+        await _player.setSubtitleTrack(embedded.first);
+        if (!mounted) return;
+        _update(() => _activeSubtitle = _subtitleLabel(embedded.first));
+        return;
+      }
+      if (!_folderSubsReady) return;
+      SubtitleCandidate? named;
+      for (final candidate in _subtitles) {
+        if (_subtitleLangMatch(candidate.name, pref)) {
+          named = candidate;
+          break;
+        }
+      }
+      _didAutoPickSubtitle = true;
+      if (named != null && mounted) await _loadRemoteSubtitle(named, quiet: true);
+      return;
+    }
+    if (!_folderSubsReady) return;
     SubtitleCandidate? match;
     for (final candidate in _subtitles) {
       if (candidate.recommended) {
@@ -630,6 +663,27 @@ extension _PlayerPlayback on _PlayerPageState {
     _didAutoPickSubtitle = true;
     if (match == null || !mounted) return;
     await _loadRemoteSubtitle(match, quiet: true);
+  }
+
+  bool _subtitleLangMatch(String? raw, String pref) {
+    final value = (raw ?? '').trim().toLowerCase();
+    if (value.isEmpty) return false;
+    final compact = value.replaceAll(RegExp(r'[^a-z0-9]'), '');
+    switch (pref) {
+      case 'zh':
+        if (compact.contains('hant') || compact.contains('cht') || value.contains('繁')) return false;
+        return compact.contains('zh') || compact.contains('chi') || compact.contains('chs') || value.contains('简') || value.contains('中');
+      case 'zh-Hant':
+        return compact.contains('hant') || compact.contains('cht') || compact.contains('tw') || compact.contains('hk') || value.contains('繁');
+      case 'en':
+        return compact.startsWith('en') || compact.contains('eng') || value.contains('英');
+      case 'ja':
+        return compact.startsWith('ja') || compact.contains('jpn') || value.contains('日');
+      case 'ko':
+        return compact.startsWith('ko') || compact.contains('kor') || value.contains('한') || value.contains('韩');
+      default:
+        return compact.contains(pref.toLowerCase());
+    }
   }
 
   Future<void> _loadRemoteSubtitle(

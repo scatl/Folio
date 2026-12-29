@@ -75,6 +75,11 @@ class LoginPageViewModel extends Notifier<LoginPageUiState> {
     state = state.copyWith(serverLink: ServerLink.idle, error: null);
   }
 
+  void resetServer() {
+    if (state.serverLink == ServerLink.checking) return;
+    state = state.copyWith(serverLink: ServerLink.idle, error: null, posters: const []);
+  }
+
   void dismissError() {
     if (state.error == null || state.serverLink == ServerLink.checking) return;
     state = state.copyWith(error: null);

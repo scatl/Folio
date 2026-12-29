@@ -16,13 +16,14 @@ extension _PlayerSheets on _PlayerPageState {
     required VoidCallback onTap,
     /// 为 true 时标题完整换行显示（如字幕文件名）。
     bool wrapTitle = false,
+    bool autofocus = false,
   }) {
     final accent = Theme.of(context).colorScheme.primary;
     final titleColor = selected ? accent : FolioColors.ink;
     final subtitleColor =
         selected ? accent.withValues(alpha: 0.72) : FolioColors.inkMuted;
     final hasSubtitle = subtitle != null && subtitle.isNotEmpty;
-    return Material(
+    final tile = Material(
       type: MaterialType.transparency,
       child: InkWell(
         onTap: onTap,
@@ -97,6 +98,15 @@ extension _PlayerSheets on _PlayerPageState {
         ),
       ),
     );
+    if (!tvUiEnabled(context)) return tile;
+    return TvFocus(
+      autofocus: autofocus,
+      scale: 1.02,
+      inset: 2,
+      borderRadius: BorderRadius.circular(8),
+      onPressed: onTap,
+      child: tile,
+    );
   }
 
   Future<T?> _showSheet<T>(
@@ -127,14 +137,15 @@ extension _PlayerSheets on _PlayerPageState {
   }
 
   Widget _animatedControls({required bool fromTop, required Widget child}) {
+    final visible = _showControls || _sidePanelOpen;
     return IgnorePointer(
-      ignoring: !_showControls,
+      ignoring: !visible,
       child: AnimatedSlide(
-        offset: _showControls ? Offset.zero : Offset(0, fromTop ? -1 : 1),
+        offset: visible ? Offset.zero : Offset(0, fromTop ? -1 : 1),
         duration: const Duration(milliseconds: 220),
         curve: Curves.easeOutCubic,
         child: AnimatedOpacity(
-          opacity: _showControls ? 1 : 0,
+          opacity: visible ? 1 : 0,
           duration: const Duration(milliseconds: 220),
           curve: Curves.easeOutCubic,
           child: child,

@@ -182,6 +182,7 @@ open class CatalogService(
         }
         work.kind = WorkKind.valueOf(canonical.kind)
         work.originalTitle = limit(canonical.originalTitle?.takeIf { it.isNotBlank() } ?: "Untitled", 512)!!
+        work.originalTitlePinyin = TitlePinyin.compact(work.originalTitle)
         work.originalLanguage = canonical.originalLanguage
         work.releaseYear = canonical.year
         work.premiereDate = canonical.premiereDate
@@ -199,6 +200,7 @@ open class CatalogService(
         work.numberOfEpisodes = canonical.numberOfEpisodes
         work.collectionExternalId = canonical.collectionExternalId
         work.collectionName = limit(canonical.collectionName, 512)
+        work.collectionNamePinyin = TitlePinyin.compact(work.collectionName)
         work.sourceProvider = canonical.sourceProvider
         work.updatedAt = now
         val saved = works.saveAndFlush(work)
@@ -271,6 +273,7 @@ open class CatalogService(
                 this.workId = workId
                 locale = incoming.locale
                 title = limit(incoming.title, 512)!!
+                titlePinyin = TitlePinyin.compact(incoming.title)
                 overview = incoming.overview
                 tagline = limit(incoming.tagline, 1024)
             })
@@ -278,6 +281,9 @@ open class CatalogService(
         }
         if (overwrite || existing.title.isBlank()) {
             existing.title = limit(incoming.title, 512)!!
+            existing.titlePinyin = TitlePinyin.compact(existing.title)
+        } else if (existing.titlePinyin == null) {
+            existing.titlePinyin = TitlePinyin.compact(existing.title)
         }
         if (overwrite || existing.overview.isNullOrBlank()) {
             existing.overview = incoming.overview

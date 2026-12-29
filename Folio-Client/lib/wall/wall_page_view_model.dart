@@ -425,6 +425,19 @@ class WallPageViewModel extends Notifier<WallPageUiState> {
     state = state.copyWith(searchOpen: true, searchError: null);
   }
 
+  /// TV 搜索始终查全部作品，不跟当前资料库走。
+  void openGlobalSearch() {
+    if (state.searchOpen && state.home) return;
+    state = state.copyWith(
+      home: true,
+      libraryId: null,
+      movieTab: 'all',
+      browse: const WorkBrowseFilter(),
+      searchOpen: true,
+      searchError: null,
+    );
+  }
+
   void closeSearch() {
     _clearSearch();
   }

@@ -117,6 +117,7 @@ extension _PlayerSkip on _PlayerPageState {
             title: skipModeLabel(mode),
             subtitle: _skipModeHint(mode),
             selected: mode == _skipMode,
+            autofocus: mode == _skipMode,
             onTap: () => _applySkipMode(mode),
           ),
       ],

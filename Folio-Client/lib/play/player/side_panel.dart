@@ -42,20 +42,34 @@ extension _PlayerSidePanel on _PlayerPageState {
   bool get _sidePanelChromeActive =>
       _sidePanel != null || _sidePanelAnim.value > 0;
 
-  bool _isSplitRoot(_SplitKind kind) =>
-      kind == _SplitKind.menu || kind == _SplitKind.catalog || kind == _SplitKind.playlist;
+  bool _isSplitRoot(_SplitKind kind) => kind == (_sidePanelRoot ?? _SplitKind.menu);
 
-  /// 打开分屏根页（设置菜单或选集）。
+  void _queueSidePanelFocus() {
+    void focusPanel() {
+      if (!mounted || _sidePanel == null || !_sidePanelFocus.canRequestFocus) return;
+      final next = _sidePanelFocus.traversalDescendants.where((node) => node.canRequestFocus).firstOrNull;
+      (next ?? _sidePanelFocus).requestFocus();
+    }
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      focusPanel();
+      WidgetsBinding.instance.addPostFrameCallback((_) => focusPanel());
+    });
+  }
+
+  /// 打开分屏根页（设置菜单、音轨或选集）。
   void _openSplit(_SplitKind kind) {
     _sidePanelPush = true;
+    _hideTimer?.cancel();
     _update(() {
+      _sidePanelRoot = kind;
       _sidePanel = kind;
       _showControls = true;
     });
     if (_sidePanelAnim.value == 0) {
       _sidePanelAnim.forward();
     }
-    _scheduleHide();
+    _queueSidePanelFocus();
   }
 
   void _openSidePanel() => _openSplit(_SplitKind.menu);
@@ -64,13 +78,23 @@ extension _PlayerSidePanel on _PlayerPageState {
     if (_sidePanel == null && _sidePanelAnim.value == 0) return;
     if (!animate) {
       _sidePanelAnim.value = 0;
-      _update(() => _sidePanel = null);
+      _update(() {
+        _sidePanel = null;
+        _sidePanelRoot = null;
+      });
+      if (_tvChromeFocus.canRequestFocus) _tvChromeFocus.requestFocus();
+      if (_playing) _scheduleHide();
       return;
     }
     _sidePanelAnim.reverse().whenComplete(() {
       if (!mounted) return;
       if (_sidePanelAnim.value == 0) {
-        _update(() => _sidePanel = null);
+        _update(() {
+          _sidePanel = null;
+          _sidePanelRoot = null;
+        });
+        if (_tvChromeFocus.canRequestFocus) _tvChromeFocus.requestFocus();
+        if (_playing) _scheduleHide();
       }
     });
   }
@@ -79,10 +103,17 @@ extension _PlayerSidePanel on _PlayerPageState {
   void _pushSplitPage(_SplitKind kind) {
     _sidePanelPush = true;
     _update(() => _sidePanel = kind);
+    _queueSidePanelFocus();
   }
 
-  /// 兼容旧调用名。
-  void _openSidePanelPage(_SplitKind kind) => _pushSplitPage(kind);
+  /// 兼容旧调用名。侧栏未打开时直接作为分屏根页展开。
+  void _openSidePanelPage(_SplitKind kind) {
+    if (_sidePanel == null || _sidePanelAnim.value == 0) {
+      _openSplit(kind);
+    } else {
+      _pushSplitPage(kind);
+    }
+  }
 
   void _sidePanelBack() {
     if (_sidePanel == null || _isSplitRoot(_sidePanel!)) {
@@ -90,7 +121,8 @@ extension _PlayerSidePanel on _PlayerPageState {
       return;
     }
     _sidePanelPush = false;
-    _update(() => _sidePanel = _SplitKind.menu);
+    _update(() => _sidePanel = _sidePanelRoot ?? _SplitKind.menu);
+    _queueSidePanelFocus();
   }
 
   bool _handleSidePanelPop() {
@@ -132,10 +164,10 @@ extension _PlayerSidePanel on _PlayerPageState {
               child: Row(
                 children: [
                   if (!root)
-                    IconButton(
+                    _tvPanelIcon(
                       tooltip: folioTranslate('common.backNav'),
                       onPressed: _sidePanelBack,
-                      icon: const Icon(Icons.arrow_back),
+                      icon: Icons.arrow_back,
                     )
                   else
                     const SizedBox(width: 8),
@@ -151,21 +183,19 @@ extension _PlayerSidePanel on _PlayerPageState {
                   ),
                   if (kind == _SplitKind.catalog &&
                       _catalog?.isSeries == true) ...[
-                    IconButton(
+                    _tvPanelIcon(
                       tooltip: _catalogGridMode ? folioTranslate('player.listMode') : folioTranslate('player.gridMode'),
                       onPressed: () =>
                           _update(() => _catalogGridMode = !_catalogGridMode),
-                      icon: Icon(
-                        _catalogGridMode
-                            ? Icons.view_list_rounded
-                            : Icons.grid_view_rounded,
-                      ),
+                      icon: _catalogGridMode
+                          ? Icons.view_list_rounded
+                          : Icons.grid_view_rounded,
                     ),
                   ],
-                  IconButton(
+                  _tvPanelIcon(
                     tooltip: folioTranslate('skip.off'),
                     onPressed: _closeSidePanel,
-                    icon: const Icon(Icons.close),
+                    icon: Icons.close,
                   ),
                 ],
               ),
@@ -234,15 +264,17 @@ extension _PlayerSidePanel on _PlayerPageState {
   Widget _buildSideMenu() {
     final landscape = _isLandscape;
     final scheme = Theme.of(context).colorScheme;
+    final tv = tvUiEnabled(context);
     final items = <(IconData, String, VoidCallback)>[
-      (
-        landscape ? Icons.stay_current_portrait : Icons.stay_current_landscape,
-        landscape ? folioTranslate('player.portrait') : folioTranslate('player.landscape'),
-        () async {
-          _closeSidePanel();
-          await _toggleOrientation();
-        },
-      ),
+      if (!tv)
+        (
+          landscape ? Icons.stay_current_portrait : Icons.stay_current_landscape,
+          landscape ? folioTranslate('player.portrait') : folioTranslate('player.landscape'),
+          () async {
+            _closeSidePanel();
+            await _toggleOrientation();
+          },
+        ),
       (Icons.audiotrack, folioTranslate('player.audioTrack'), _showAudioTracks),
       (Icons.subtitles_outlined, folioTranslate('videoInfo.subtitles'), _showSubtitles),
       (Icons.hd_outlined, '${folioTranslate('player.quality')}\n${_qualityLabel(_playbackQuality)}', _showPlaybackQuality),
@@ -253,7 +285,7 @@ extension _PlayerSidePanel on _PlayerPageState {
         _PlayerPageState._hardwareDecode ? folioTranslate('player.hwDecode') : folioTranslate('player.swDecode'),
         _showHardwareDecode,
       ),
-      (Icons.info_outline, 'INFO', _showMediaInfo),
+      (Icons.info_outline, folioTranslate('player.mediaInfo'), _showMediaInfo),
     ];
 
     return GridView.builder(
@@ -267,38 +299,76 @@ extension _PlayerSidePanel on _PlayerPageState {
       itemCount: items.length,
       itemBuilder: (context, index) {
         final (icon, label, onTap) = items[index];
+        final body = Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 26, color: scheme.onSurface.withValues(alpha: 0.78)),
+              const SizedBox(height: 6),
+              Flexible(
+                child: Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    height: 1.15,
+                    color: scheme.onSurface.withValues(alpha: 0.88),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+        if (tv) {
+          return TvFocus(
+            autofocus: index == 0,
+            borderRadius: BorderRadius.circular(12),
+            scale: 1.04,
+            inset: 2,
+            onPressed: onTap,
+            child: Container(
+              decoration: BoxDecoration(
+                color: scheme.onSurface.withValues(alpha: 0.06),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: body,
+            ),
+          );
+        }
         return Material(
           color: scheme.onSurface.withValues(alpha: 0.06),
           borderRadius: BorderRadius.circular(12),
           child: InkWell(
             borderRadius: BorderRadius.circular(12),
             onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(icon, size: 26, color: scheme.onSurface.withValues(alpha: 0.78)),
-                  const SizedBox(height: 6),
-                  Flexible(
-                    child: Text(
-                      label,
-                      textAlign: TextAlign.center,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12,
-                        height: 1.15,
-                        color: scheme.onSurface.withValues(alpha: 0.88),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+            child: body,
           ),
         );
       },
+    );
+  }
+
+  Widget _tvPanelIcon({
+    required String tooltip,
+    required VoidCallback onPressed,
+    required IconData icon,
+  }) {
+    if (!tvUiEnabled(context)) {
+      return IconButton(tooltip: tooltip, onPressed: onPressed, icon: Icon(icon));
+    }
+    return TvFocus(
+      borderRadius: BorderRadius.circular(22),
+      scale: 1.06,
+      inset: 2,
+      onPressed: onPressed,
+      child: SizedBox(
+        width: 40,
+        height: 40,
+        child: Icon(icon),
+      ),
     );
   }
 }

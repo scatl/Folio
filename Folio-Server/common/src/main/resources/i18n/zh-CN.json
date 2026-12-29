@@ -269,6 +269,27 @@
     "serverScheme": "仅支持 http 或 https",
     "selfHosted": "自托管影库"
   },
+  "tv": {
+    "home": "首页",
+    "libraries": "资料库",
+    "signOut": "退出登录",
+    "emptyContinue": "还没有可继续观看的内容",
+    "emptyLibrary": "这个资料库还没有作品",
+    "emptyHome": "还没有作品。请先在手机或网页创建资料库。",
+    "setupTitle": "需要完成初始设置",
+    "setupBody": "请在手机或网页完成初始设置后再用电视观看。",
+    "forceOn": "已打开电视界面预览",
+    "forceOff": "已关闭电视界面预览",
+    "files": "文件",
+    "episodes": "剧集",
+    "noPlayable": "没有可播放的文件",
+    "search": "搜索",
+    "space": "空格",
+    "delete": "删除",
+    "clear": "清空",
+    "subtitleLanguage": "默认字幕",
+    "subtitleMatchName": "按文件名"
+  },
   "setup": {
     "documentTitle": "Folio · 初始设置",
     "title": "初始设置",

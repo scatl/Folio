@@ -4,6 +4,11 @@ import 'package:folio/logs/logs_page.dart';
 import 'package:folio/router/router_path.dart';
 import 'package:folio/session/session_view_model.dart';
 import 'package:folio/setup/setup_page.dart';
+import 'package:folio/tv/tv_home_page.dart';
+import 'package:folio/tv/tv_login_page.dart';
+import 'package:folio/tv/tv_mode.dart';
+import 'package:folio/tv/tv_setup_page.dart';
+import 'package:folio/tv/tv_work_page.dart';
 import 'package:folio/settings/account_security_hub_page.dart';
 import 'package:folio/settings/account_settings_page.dart';
 import 'package:folio/settings/appearance_page.dart';
@@ -38,8 +43,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     refreshListenable: refresh,
     redirect: (context, state) {
       final session = ref.read(sessionProvider);
+      final tv = ref.read(tvModeProvider);
       final location = state.matchedLocation;
-      if (session.bootstrapping) {
+      if (session.bootstrapping || !tv.ready) {
         return location == RouterPath.splash ? null : RouterPath.splash;
       }
       if (!session.signedIn) {
@@ -53,6 +59,19 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       }
       if (session.profileReady && session.setupComplete && location == RouterPath.setup) {
         return RouterPath.home;
+      }
+      if (tv.enabled) {
+        if (location == RouterPath.logs ||
+            location == RouterPath.tasks ||
+            location == RouterPath.createLibrary ||
+            location.startsWith('/settings') ||
+            location.startsWith('/playlists/') ||
+            location.startsWith('/collections/') ||
+            location.startsWith('/people/') ||
+            location.endsWith('/edit') ||
+            location.contains('/match')) {
+          return RouterPath.home;
+        }
       }
       // 首页的 auth/me 还没回来时先按普通用户，不要因此把深链踢走。
       if (session.profileReady && !session.isAdmin) {
@@ -80,15 +99,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: RouterPath.login,
-        builder: (context, state) => const LoginPage(),
+        builder: (context, state) => const _TvGate(tv: TvLoginPage(), phone: LoginPage()),
       ),
       GoRoute(
         path: RouterPath.setup,
-        builder: (context, state) => const SetupPage(),
+        builder: (context, state) => const _TvGate(tv: TvSetupPage(), phone: SetupPage()),
       ),
       GoRoute(
         path: RouterPath.home,
-        builder: (context, state) => const WallPage(),
+        builder: (context, state) => const _TvGate(tv: TvHomePage(), phone: WallPage()),
       ),
       GoRoute(
         path: RouterPath.createLibrary,
@@ -106,7 +125,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/libraries/:id',
-        builder: (context, state) => WallPage(libraryId: _pathId(state, 'id')),
+        builder: (context, state) => _TvGate(
+          tv: const TvHomePage(),
+          phone: WallPage(libraryId: _pathId(state, 'id')),
+        ),
       ),
       GoRoute(
         path: RouterPath.settings,
@@ -202,7 +224,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/works/:id',
-        builder: (context, state) => WorkPage(id: _pathId(state, 'id')),
+        builder: (context, state) => _TvGate(
+          tv: TvWorkPage(id: _pathId(state, 'id')),
+          phone: WorkPage(id: _pathId(state, 'id')),
+        ),
         routes: [
           GoRoute(
             path: 'seasons/:season',
@@ -249,6 +274,19 @@ int _pathId(GoRouterState state, String name) => int.tryParse(state.pathParamete
 class _RouterRefresh extends ChangeNotifier {
   _RouterRefresh(Ref ref) {
     ref.listen(sessionProvider, (previous, next) => notifyListeners());
+    ref.listen(tvModeProvider, (previous, next) => notifyListeners());
+  }
+}
+
+class _TvGate extends ConsumerWidget {
+  const _TvGate({required this.tv, required this.phone});
+
+  final Widget tv;
+  final Widget phone;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return ref.watch(tvModeProvider).enabled ? tv : phone;
   }
 }
 

@@ -4,9 +4,8 @@ extension _PlayerGestures on _PlayerPageState {
   void _scheduleHide() {
     _hideTimer?.cancel();
     _hideTimer = Timer(const Duration(seconds: 4), () {
-      if (mounted && _playing && !_boosting) {
-        _update(() => _showControls = false);
-      }
+      if (!mounted || !_playing || _boosting || _sidePanelOpen) return;
+      _update(() => _showControls = false);
     });
   }
 

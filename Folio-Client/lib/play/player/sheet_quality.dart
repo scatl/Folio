@@ -35,6 +35,7 @@ extension _PlayerQualitySheet on _PlayerPageState {
           _settingsTile(
             title: _qualityLabel(id),
             selected: id == _playbackQuality || (_playbackQuality == 'default' && id == 'original'),
+            autofocus: id == _playbackQuality || (_playbackQuality == 'default' && id == 'original'),
             onTap: () => _applyPlaybackQuality(id),
           ),
       ],

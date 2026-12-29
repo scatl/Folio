@@ -26,6 +26,8 @@ import 'package:folio/play/skip_segments.dart';
 import 'package:folio/play/subtitles.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:folio/theme/folio_theme.dart';
+import 'package:folio/tv/tv_focus.dart';
+import 'package:folio/tv/tv_mode.dart';
 import 'package:folio/widget/folio_widgets.dart';
 import 'package:folio/widget/rating_chip.dart';
 import 'package:folio/widget/sheet/blur_modal_bottom_sheet.dart';
@@ -43,6 +45,7 @@ part 'player/sheet_audio.dart';
 part 'player/sheet_subtitles.dart';
 part 'player/sheet_info.dart';
 part 'player/sheet_catalog.dart';
+part 'player/tv_chrome.dart';
 
 class PlayerPage extends StatefulWidget {
   const PlayerPage({
@@ -84,6 +87,8 @@ class _PlayerPageState extends State<PlayerPage> with TickerProviderStateMixin {
   late final Player _player;
   late final VideoController _controller;
   late final AnimationController _sidePanelAnim;
+  final _sidePanelFocus = FocusScopeNode();
+  final _tvChromeFocus = FocusScopeNode();
   /// 1 = 准备页可见，0 = 已淡出。
   late final AnimationController _prepareFade;
   final List<StreamSubscription<dynamic>> _subscriptions = [];
@@ -139,6 +144,8 @@ class _PlayerPageState extends State<PlayerPage> with TickerProviderStateMixin {
   int _openGeneration = 0;
   bool _holdProgress = false;
   _SplitKind? _sidePanel;
+  /// 本次分屏从哪一页打开；返回到这一页再按返回则关闭。
+  _SplitKind? _sidePanelRoot;
   /// 侧栏页切换方向：true 推进（从右入），false 返回（从左入）。
   bool _sidePanelPush = true;
   List<AudioTrack> _panelAudioTracks = const [];
@@ -162,6 +169,9 @@ class _PlayerPageState extends State<PlayerPage> with TickerProviderStateMixin {
   bool _preparing = true;
   String? _prepareError;
   bool _ownsOrientation = false;
+  bool _tvPlayer = false;
+  DateTime? _autoNextAt;
+  bool _tvPreferScrubFocus = false;
   bool _orientationListening = false;
   StreamSubscription<dynamic>? _gravitySub;
   Timer? _orientationHoldTimer;
@@ -269,6 +279,15 @@ class _PlayerPageState extends State<PlayerPage> with TickerProviderStateMixin {
         if (!mounted) return;
         setState(() => _buffered = _hls ? buffer + _timelineOrigin : buffer);
       }),
+      _player.stream.completed.listen((done) {
+        if (!done || !mounted || !_tvPlayer) return;
+        if (!_playlistMode && _catalog?.isSeries != true) return;
+        final now = DateTime.now();
+        final last = _autoNextAt;
+        if (last != null && now.difference(last) < const Duration(seconds: 8)) return;
+        _autoNextAt = now;
+        unawaited(_playNext());
+      }),
       _player.stream.playing.listen((playing) {
         if (!mounted) return;
         setState(() => _playing = playing);
@@ -324,6 +343,14 @@ class _PlayerPageState extends State<PlayerPage> with TickerProviderStateMixin {
     _loadVolume();
   }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final tv = tvUiEnabled(context);
+    _tvPlayer = tv;
+    if (tv && _orientationListening) _stopOrientationFollow();
+  }
+
   void _update(VoidCallback fn) {
     if (!mounted) return;
     setState(fn);
@@ -358,6 +385,8 @@ class _PlayerPageState extends State<PlayerPage> with TickerProviderStateMixin {
     _hideTimer?.cancel();
     _skipRepeat?.cancel();
     _sidePanelAnim.dispose();
+    _sidePanelFocus.dispose();
+    _tvChromeFocus.dispose();
     _prepareFade.dispose();
     for (final subscription in _subscriptions) {
       subscription.cancel();
@@ -370,12 +399,20 @@ class _PlayerPageState extends State<PlayerPage> with TickerProviderStateMixin {
     if (_ownsOrientation) _stopOrientationFollow();
     if (_openCount == 0) {
       VolumeController.instance.showSystemUI = true;
-      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-      SystemChrome.setPreferredOrientations(const [
-        DeviceOrientation.portraitUp,
-        DeviceOrientation.landscapeLeft,
-        DeviceOrientation.landscapeRight,
-      ]);
+      if (_tvPlayer) {
+        SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+        SystemChrome.setPreferredOrientations(const [
+          DeviceOrientation.landscapeLeft,
+          DeviceOrientation.landscapeRight,
+        ]);
+      } else {
+        SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+        SystemChrome.setPreferredOrientations(const [
+          DeviceOrientation.portraitUp,
+          DeviceOrientation.landscapeLeft,
+          DeviceOrientation.landscapeRight,
+        ]);
+      }
     }
     super.dispose();
   }
@@ -383,7 +420,7 @@ class _PlayerPageState extends State<PlayerPage> with TickerProviderStateMixin {
   String get _chromeTitle {
     final scraped = _prepareMeta?.chromeTitle?.trim();
     if (scraped != null && scraped.isNotEmpty) return scraped;
-    return _fileName;
+    return '';
   }
 
   Widget _buildTopBar() {
@@ -513,6 +550,12 @@ class _PlayerPageState extends State<PlayerPage> with TickerProviderStateMixin {
     final played = shown.inMilliseconds.clamp(0, maxMillis.round()).toDouble();
     final cached = _buffered.inMilliseconds.clamp(0, maxMillis.round()).toDouble();
     final buffered = cached < played ? played : cached;
+    if (tvUiEnabled(context)) {
+      return FocusScope(
+        node: _tvChromeFocus,
+        child: _buildTvPlayerStage(shown: shown, played: played, buffered: buffered, maxMillis: maxMillis),
+      );
+    }
     return Stack(
       children: [
         Positioned.fill(
@@ -790,7 +833,7 @@ class _PlayerPageState extends State<PlayerPage> with TickerProviderStateMixin {
         if (mounted && !_isLandscape) _closeSidePanel(animate: false);
       });
     }
-    return PopScope(
+    final shell = PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
@@ -857,7 +900,10 @@ class _PlayerPageState extends State<PlayerPage> with TickerProviderStateMixin {
                         height: constraints.maxHeight,
                         child: _sidePanel == null
                             ? const SizedBox.shrink()
-                            : _buildSidePanel(),
+                            : FocusScope(
+                                node: _sidePanelFocus,
+                                child: _buildSidePanel(),
+                              ),
                       ),
                     ),
                   ),
@@ -868,6 +914,53 @@ class _PlayerPageState extends State<PlayerPage> with TickerProviderStateMixin {
         ),
       ),
     );
+    if (!tvUiEnabled(context)) return shell;
+    if (_showControls || _sidePanelOpen) {
+      return CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.mediaPlayPause): _onTvSelect,
+        },
+        child: shell,
+      );
+    }
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.select): _onTvRevealOrPlay,
+        const SingleActivator(LogicalKeyboardKey.enter): _onTvRevealOrPlay,
+        const SingleActivator(LogicalKeyboardKey.space): _onTvRevealOrPlay,
+        const SingleActivator(LogicalKeyboardKey.arrowLeft): () => _onTvSeek(-10),
+        const SingleActivator(LogicalKeyboardKey.arrowRight): () => _onTvSeek(10),
+        const SingleActivator(LogicalKeyboardKey.arrowUp): _onTvRevealControls,
+        const SingleActivator(LogicalKeyboardKey.arrowDown): _onTvRevealControls,
+        const SingleActivator(LogicalKeyboardKey.mediaPlayPause): _onTvSelect,
+      },
+      child: Focus(autofocus: true, child: shell),
+    );
+  }
+
+  void _onTvSelect() {
+    if (_sidePanelOpen) return;
+    unawaited(_togglePlay());
+  }
+
+  void _onTvRevealControls() {
+    if (_sidePanelOpen) return;
+    _tvPreferScrubFocus = false;
+    _update(() => _showControls = true);
+    _scheduleHide();
+  }
+
+  void _onTvRevealOrPlay() {
+    if (_sidePanelOpen) return;
+    _onTvRevealControls();
+  }
+
+  void _onTvSeek(int seconds) {
+    if (_sidePanelOpen) return;
+    _tvPreferScrubFocus = true;
+    _update(() => _showControls = true);
+    unawaited(_skipBy(seconds));
+    _scheduleHide();
   }
 
   /// 按钮始终留在树上，只切换透明度。拖进片头或片尾时如果把它插进或移出 Stack，
@@ -909,7 +1002,7 @@ class _PlayerPageState extends State<PlayerPage> with TickerProviderStateMixin {
     final meta = _prepareMeta;
     final title = meta?.title?.trim().isNotEmpty == true
         ? meta!.title!.trim()
-        : _fileName;
+        : (meta?.playbackTitle?.trim().isNotEmpty == true ? meta!.playbackTitle!.trim() : '');
     final subtitle = meta?.subtitle?.trim();
     final metaLine = meta?.metaLine;
     final genresLine = meta?.genresLine;

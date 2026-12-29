@@ -136,6 +136,18 @@ extension _PlayerCatalogSheet on _PlayerPageState {
     }
   }
 
+  Widget _tvPress(Widget child, VoidCallback? onPressed, {bool autofocus = false}) {
+    if (!tvUiEnabled(context) || onPressed == null) return child;
+    return TvFocus(
+      autofocus: autofocus,
+      scale: 1.03,
+      inset: 2,
+      borderRadius: BorderRadius.circular(8),
+      onPressed: onPressed,
+      child: child,
+    );
+  }
+
   Widget _buildCatalogPanel() {
     if (_catalogLoading && !_catalogLoaded) {
       return const Center(child: CircularProgressIndicator(color: FolioColors.copper));
@@ -181,7 +193,8 @@ extension _PlayerCatalogSheet on _PlayerPageState {
         final mate = _catalogMates[index];
         final selected = mate.id == currentId;
         final accent = Theme.of(context).colorScheme.primary;
-        return InkWell(
+        return _tvPress(
+          InkWell(
           onTap: selected ? null : () => _playCatalogMovie(mate),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
@@ -229,6 +242,9 @@ extension _PlayerCatalogSheet on _PlayerPageState {
               ],
             ),
           ),
+        ),
+          () => _playCatalogMovie(mate),
+          autofocus: index == 0,
         );
       },
     );
@@ -278,7 +294,8 @@ extension _PlayerCatalogSheet on _PlayerPageState {
         _catalog?.episodeNumber == episode.number;
     final accent = Theme.of(context).colorScheme.primary;
     final scheme = Theme.of(context).colorScheme;
-    return Material(
+    return _tvPress(
+      Material(
       color: selected
           ? accent.withValues(alpha: 0.22)
           : scheme.onSurface.withValues(alpha: playable ? 0.08 : 0.03),
@@ -315,6 +332,9 @@ extension _PlayerCatalogSheet on _PlayerPageState {
           ),
         ),
       ),
+    ),
+      playable ? () => _playCatalogEpisode(seasonNumber, episode) : null,
+      autofocus: selected,
     );
   }
 
@@ -360,7 +380,8 @@ extension _PlayerCatalogSheet on _PlayerPageState {
       if (title != null && title.isNotEmpty) title,
       ?runtime,
     ].join(' · ');
-    return InkWell(
+    return _tvPress(
+      InkWell(
       onTap: playable ? () => _playCatalogEpisode(seasonNumber, episode) : null,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
@@ -429,6 +450,9 @@ extension _PlayerCatalogSheet on _PlayerPageState {
           ],
         ),
       ),
+    ),
+      playable ? () => _playCatalogEpisode(seasonNumber, episode) : null,
+      autofocus: selected,
     );
   }
 
@@ -575,7 +599,8 @@ extension _PlayerCatalogSheet on _PlayerPageState {
                   style: const TextStyle(color: FolioColors.inkMuted, fontSize: 13),
                 ),
               ),
-            ListTile(
+            _tvPress(
+              ListTile(
               selected: selected,
               selectedColor: FolioColors.copper,
               textColor: FolioColors.ink,
@@ -593,6 +618,12 @@ extension _PlayerCatalogSheet on _PlayerPageState {
                       beforePlay?.call();
                       unawaited(_playPlaylistEntry(entry));
                     },
+            ),
+              () {
+                beforePlay?.call();
+                unawaited(_playPlaylistEntry(entry));
+              },
+              autofocus: index == 0,
             ),
           ],
         );

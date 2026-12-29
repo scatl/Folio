@@ -131,6 +131,37 @@ class WorkBrowseFilter {
   final List<String> audioCodecs;
   final String? subtitle;
 
+  WorkBrowseFilter copyWith({
+    Object? watch = _keep,
+    String? sort,
+    List<String>? genreIds,
+  }) {
+    return WorkBrowseFilter(
+      watch: identical(watch, _keep) ? this.watch : watch as String?,
+      sort: sort ?? this.sort,
+      genreIds: genreIds ?? this.genreIds,
+      yearFrom: yearFrom,
+      yearTo: yearTo,
+      ratingProvider: ratingProvider,
+      ratingMin: ratingMin,
+      countries: countries,
+      languages: languages,
+      runtimes: runtimes,
+      keywordIds: keywordIds,
+      personId: personId,
+      personLabel: personLabel,
+      companyIds: companyIds,
+      collectionIds: collectionIds,
+      inCollection: inCollection,
+      showStatuses: showStatuses,
+      resolutions: resolutions,
+      dynamicRanges: dynamicRanges,
+      videoCodecs: videoCodecs,
+      audioCodecs: audioCodecs,
+      subtitle: subtitle,
+    );
+  }
+
   bool get active => toQuery().isNotEmpty;
 
   int get extraCount {

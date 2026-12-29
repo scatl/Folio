@@ -10,6 +10,7 @@ import 'package:folio/login/login_page_view_model.dart';
 import 'package:folio/session/session_view_model.dart';
 import 'package:folio/theme/folio_theme.dart';
 import 'package:folio/widget/folio_flow_light.dart';
+import 'package:folio/tv/tv_mode.dart';
 import 'package:folio/widget/folio_widgets.dart';
 
 part 'poster_stage.dart';
@@ -314,7 +315,10 @@ class _LoginPageState extends ConsumerState<LoginPage> with TickerProviderStateM
         const SizedBox(height: 12),
         _rise(
           _brand,
-          Text('Folio', style: folioDisplay(size: 60)),
+          GestureDetector(
+            onLongPress: () => toggleForceTvUi(context, ref),
+            child: Text('Folio', style: folioDisplay(size: 60)),
+          ),
           slide: 22,
         ),
         AnimatedBuilder(

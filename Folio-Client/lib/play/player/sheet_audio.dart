@@ -51,7 +51,7 @@ extension _PlayerAudioSheet on _PlayerPageState {
       return ListView(
         padding: EdgeInsets.zero,
         children: [
-          _settingsTile(title: folioTranslate('player.noAudio'), selected: false, onTap: () {}),
+          _settingsTile(title: folioTranslate('player.noAudio'), selected: false, autofocus: true, onTap: () {}),
         ],
       );
     }
@@ -59,17 +59,18 @@ extension _PlayerAudioSheet on _PlayerPageState {
       padding: EdgeInsets.zero,
       children: [
         for (var i = 0; i < tracks.length; i++)
-          _settingsTile(
-            title: _audioLabel(tracks[i], i),
-            subtitle: _audioSummaryLine(tracks[i]),
-            leading: const Icon(Icons.audiotrack),
-            selected: tracks[i].id == selected,
-            onTap: () async {
-              await _player.setAudioTrack(tracks[i]);
-              if (!mounted) return;
-              _update(() => _panelAudioSelectedId = tracks[i].id);
-            },
-          ),
+              _settingsTile(
+                title: _audioLabel(tracks[i], i),
+                subtitle: _audioSummaryLine(tracks[i]),
+                leading: const Icon(Icons.audiotrack),
+                selected: tracks[i].id == selected,
+                autofocus: tracks[i].id == selected || (i == 0 && (selected == null || selected.isEmpty)),
+                onTap: () async {
+                  await _player.setAudioTrack(tracks[i]);
+                  if (!mounted) return;
+                  _update(() => _panelAudioSelectedId = tracks[i].id);
+                },
+              ),
       ],
     );
   }

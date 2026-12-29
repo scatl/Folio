@@ -22,6 +22,7 @@ extension _PlayerRateSheet on _PlayerPageState {
           _settingsTile(
             title: _rateLabel(rate),
             selected: (rate - _playbackRate).abs() < 0.01,
+            autofocus: (rate - _playbackRate).abs() < 0.01,
             onTap: () => _applyPlaybackRate(rate),
           ),
       ],

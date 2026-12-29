@@ -161,6 +161,7 @@ extension _PlayerSubtitleSheet on _PlayerPageState {
           title: folioTranslate('player.closeSubtitles'),
           leading: const Icon(Icons.subtitles_off_outlined),
           selected: subtitlesOff,
+          autofocus: subtitlesOff,
           onTap: () async {
             onCloseHost?.call();
             await _clearSubtitle();
@@ -183,6 +184,7 @@ extension _PlayerSubtitleSheet on _PlayerPageState {
             _settingsTile(
               title: _subtitleLabel(track),
               selected: track.id == selectedId,
+              autofocus: track.id == selectedId,
               onTap: () async {
                 onCloseHost?.call();
                 await _player.setSubtitleTrack(track);
@@ -206,6 +208,7 @@ extension _PlayerSubtitleSheet on _PlayerPageState {
               subtitle: candidate.recommended ? folioTranslate('player.nameMatched') : null,
               selected: candidate.name == selectedFile,
               wrapTitle: true,
+              autofocus: candidate.name == selectedFile,
               onTap: () async {
                 onCloseHost?.call();
                 await _loadRemoteSubtitle(candidate);

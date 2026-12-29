@@ -28,6 +28,9 @@ open class Work {
     @Column(name = "original_title", nullable = false, length = 512)
     open var originalTitle: String = ""
 
+    @Column(name = "original_title_pinyin", length = 1024)
+    open var originalTitlePinyin: String? = null
+
     @Column(name = "original_language", length = 16)
     open var originalLanguage: String? = null
 
@@ -75,6 +78,9 @@ open class Work {
 
     @Column(name = "collection_name", length = 512)
     open var collectionName: String? = null
+
+    @Column(name = "collection_name_pinyin", length = 1024)
+    open var collectionNamePinyin: String? = null
 
     @Column(length = 1024)
     open var awards: String? = null

@@ -6,6 +6,11 @@ import 'package:folio/util/app_log.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const playbackQualityKey = 'folio.player.quality';
+const playbackSubtitleKey = 'folio.player.subtitleLang';
+
+/// 空字符串表示沿用文件名匹配；`off` 表示开播时关闭字幕。
+const subtitlePrefMatch = '';
+const subtitlePrefOff = 'off';
 
 const playbackQualities = [
   'original',
@@ -26,6 +31,16 @@ Future<String> readPlaybackQuality() async {
 Future<void> writePlaybackQuality(String quality) async {
   final prefs = await SharedPreferences.getInstance();
   await prefs.setString(playbackQualityKey, quality);
+}
+
+Future<String> readSubtitlePreference() async {
+  final prefs = await SharedPreferences.getInstance();
+  return prefs.getString(playbackSubtitleKey) ?? subtitlePrefMatch;
+}
+
+Future<void> writeSubtitlePreference(String value) async {
+  final prefs = await SharedPreferences.getInstance();
+  await prefs.setString(playbackSubtitleKey, value);
 }
 
 class ResolvedPlayback {

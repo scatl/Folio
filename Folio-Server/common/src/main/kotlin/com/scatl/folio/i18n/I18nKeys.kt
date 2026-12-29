@@ -275,6 +275,27 @@ object I18nKeys {
         const val serverScheme = "login.serverScheme"
         const val selfHosted = "login.selfHosted"
     }
+    object Tv {
+        const val home = "tv.home"
+        const val libraries = "tv.libraries"
+        const val signOut = "tv.signOut"
+        const val emptyContinue = "tv.emptyContinue"
+        const val emptyLibrary = "tv.emptyLibrary"
+        const val emptyHome = "tv.emptyHome"
+        const val setupTitle = "tv.setupTitle"
+        const val setupBody = "tv.setupBody"
+        const val forceOn = "tv.forceOn"
+        const val forceOff = "tv.forceOff"
+        const val files = "tv.files"
+        const val episodes = "tv.episodes"
+        const val noPlayable = "tv.noPlayable"
+        const val search = "tv.search"
+        const val space = "tv.space"
+        const val delete = "tv.delete"
+        const val clear = "tv.clear"
+        const val subtitleLanguage = "tv.subtitleLanguage"
+        const val subtitleMatchName = "tv.subtitleMatchName"
+    }
     object Setup {
         const val documentTitle = "setup.documentTitle"
         const val title = "setup.title"

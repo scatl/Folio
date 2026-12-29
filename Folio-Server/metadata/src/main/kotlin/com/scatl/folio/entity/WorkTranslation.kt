@@ -23,6 +23,9 @@ open class WorkTranslation {
     @Column(nullable = false, length = 512)
     open var title: String = ""
 
+    @Column(name = "title_pinyin", length = 1024)
+    open var titlePinyin: String? = null
+
     @Column(columnDefinition = "TEXT")
     open var overview: String? = null
 

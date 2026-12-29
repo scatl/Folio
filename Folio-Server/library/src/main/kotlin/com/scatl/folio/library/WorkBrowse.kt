@@ -206,10 +206,10 @@ class WorkBrowse(private val em: EntityManager) {
 
     private fun appendSearch(where: StringBuilder, sql: Sql, raw: String?, text: String?, year: Int?) {
         if (raw.isNullOrBlank()) return
-        val parts = mutableListOf(likeGroup(":rawLike"))
+        val parts = mutableListOf(likeGroup(":rawLike", pinyinParam(sql, "rawPinyinLike", raw)))
         sql["rawLike"] = like(raw)
         if (year != null) {
-            val textClause = if (text.isNullOrBlank()) "1 = 1" else likeGroup(":textLike")
+            val textClause = if (text.isNullOrBlank()) "1 = 1" else likeGroup(":textLike", pinyinParam(sql, "textPinyinLike", text))
             if (!text.isNullOrBlank()) sql["textLike"] = like(text)
             parts += "(w.release_year = :searchYear AND ($textClause))"
             sql["searchYear"] = year
@@ -695,9 +695,16 @@ class WorkBrowse(private val em: EntityManager) {
 
         private fun like(raw: String) = "%${raw.lowercase()}%"
 
-        private fun likeGroup(param: String) = """
+        private fun pinyinParam(sql: Sql, name: String, raw: String?): String? {
+            val query = com.scatl.folio.catalog.TitlePinyin.query(raw) ?: return null
+            sql[name] = "%$query%"
+            return ":$name"
+        }
+
+        private fun likeGroup(param: String, pinyinParam: String? = null) = """
             LOWER(w.original_title) LIKE $param
             OR LOWER(w.collection_name) LIKE $param
+            ${pinyinClause(pinyinParam)}
             OR EXISTS (
               SELECT 1 FROM work_translations translation
               WHERE translation.work_id = w.id AND LOWER(translation.title) LIKE $param
@@ -717,6 +724,21 @@ class WorkBrowse(private val em: EntityManager) {
               WHERE credit.owner_type = 'work' AND credit.owner_id = w.id AND LOWER(person.name) LIKE $param
             )
         """.trimIndent()
+
+        private fun pinyinClause(param: String?) = if (param == null) {
+            ""
+        } else {
+            """
+            OR (w.original_title_pinyin <> '' AND w.original_title_pinyin LIKE $param)
+            OR (w.collection_name_pinyin <> '' AND w.collection_name_pinyin LIKE $param)
+            OR EXISTS (
+              SELECT 1 FROM work_translations pinyin_title
+              WHERE pinyin_title.work_id = w.id
+                AND pinyin_title.title_pinyin <> ''
+                AND pinyin_title.title_pinyin LIKE $param
+            )
+            """.trimIndent()
+        }
 
         private fun runtimeClause(bucket: String) = when (bucket) {
             "lt90" -> "w.runtime_minutes IS NOT NULL AND w.runtime_minutes < 90"

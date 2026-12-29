@@ -15,6 +15,15 @@ interface WorkRepository : JpaRepository<Work, Long> {
     @Query(
         """
         select w from Work w
+        where w.originalTitlePinyin is null
+           or (w.collectionName is not null and w.collectionNamePinyin is null)
+        """,
+    )
+    fun findNeedingTitlePinyin(pageable: Pageable): List<Work>
+
+    @Query(
+        """
+        select w from Work w
         where w.collectionExternalId is not null
           and w.collectionExternalId <> ''
           and exists (

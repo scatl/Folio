@@ -269,6 +269,27 @@
     "serverScheme": "http または https のみ対応しています",
     "selfHosted": "セルフホストライブラリ"
   },
+  "tv": {
+    "home": "ホーム",
+    "libraries": "ライブラリ",
+    "signOut": "サインアウト",
+    "emptyContinue": "続きを再生できる作品はまだありません",
+    "emptyLibrary": "このライブラリには作品がありません",
+    "emptyHome": "作品がありません。先にスマホまたはウェブでライブラリを作成してください。",
+    "setupTitle": "初期設定が必要です",
+    "setupBody": "テレビで視聴する前に、スマホまたはウェブで初期設定を完了してください。",
+    "forceOn": "テレビ画面のプレビューをオンにしました",
+    "forceOff": "テレビ画面のプレビューをオフにしました",
+    "files": "ファイル",
+    "episodes": "エピソード",
+    "noPlayable": "再生できるファイルがありません",
+    "search": "検索",
+    "space": "スペース",
+    "delete": "削除",
+    "clear": "クリア",
+    "subtitleLanguage": "デフォルト字幕",
+    "subtitleMatchName": "ファイル名で合わせる"
+  },
   "setup": {
     "documentTitle": "Folio · 初期設定",
     "title": "初期設定",

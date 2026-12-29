@@ -20,6 +20,7 @@ extension _PlayerHardwareSheet on _PlayerPageState {
           subtitle: folioTranslate('player.hwHint'),
           leading: const Icon(Icons.memory),
           selected: hw,
+          autofocus: hw,
           onTap: () => _applyHardwareDecode(true),
         ),
         _settingsTile(
@@ -27,6 +28,7 @@ extension _PlayerHardwareSheet on _PlayerPageState {
           subtitle: folioTranslate('player.swHint'),
           leading: const Icon(Icons.memory_outlined),
           selected: !hw,
+          autofocus: !hw,
           onTap: () => _applyHardwareDecode(false),
         ),
       ],
