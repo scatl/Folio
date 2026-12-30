@@ -367,12 +367,14 @@ onUnmounted(() => document.removeEventListener('pointerdown', onDocPointerDown))
                       <circle cx="12" cy="18.5" r="1.6" fill="currentColor" />
                     </svg>
                   </button>
+                  <Transition name="folio-pop">
                   <div v-if="moreOpen" class="chip-menu" role="menu">
                     <button type="button" role="menuitem" @click="playlistOpen = true; moreOpen = false">
                       {{ t('playlist.addTo') }}
                     </button>
                     <button v-if="episode.files.length" type="button" role="menuitem" @click="openVideoInfo">{{ t('player.videoInfo') }}</button>
                   </div>
+                  </Transition>
                 </div>
               </div>
             </div>
@@ -454,17 +456,21 @@ onUnmounted(() => document.removeEventListener('pointerdown', onDocPointerDown))
     </div>
   </div>
 
-  <VideoInfoDialog
-    v-if="videoFiles"
-    :files="videoFiles"
-    @close="videoFiles = null"
-    @updated="onVideoInfoUpdated"
-  />
-  <PlaylistPickerDialog
-    v-if="playlistOpen && detail"
-    :work-id="detail.workId"
-    @close="playlistOpen = false"
-  />
+  <Transition name="folio-dialog">
+    <VideoInfoDialog
+      v-if="videoFiles"
+      :files="videoFiles"
+      @close="videoFiles = null"
+      @updated="onVideoInfoUpdated"
+    />
+  </Transition>
+  <Transition name="folio-dialog">
+    <PlaylistPickerDialog
+      v-if="playlistOpen && detail"
+      :work-id="detail.workId"
+      @close="playlistOpen = false"
+    />
+  </Transition>
 </template>
 
 <style scoped>

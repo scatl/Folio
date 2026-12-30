@@ -159,9 +159,121 @@ img {
   }
 }
 
+.folio-pop-enter-active,
+.folio-pop-leave-active {
+  transition:
+    opacity 0.16s ease,
+    transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+  transform-origin: top right;
+}
+
+.folio-pop-enter-from,
+.folio-pop-leave-to {
+  opacity: 0;
+  transform: translateY(-6px) scale(0.98);
+}
+
+.folio-dialog-enter-active,
+.folio-dialog-leave-active {
+  transition: opacity 0.2s ease;
+}
+
+.folio-dialog-enter-active .dialog,
+.folio-dialog-enter-active .panel,
+.folio-dialog-enter-active .picker,
+.folio-dialog-enter-active .size-dialog,
+.folio-dialog-enter-active .editor,
+.folio-dialog-enter-active .file-pick-card,
+.folio-dialog-enter-active .preview-card,
+.folio-dialog-enter-active .modal-panel,
+.folio-dialog-enter-active .rating-modal-panel,
+.folio-dialog-enter-active .sheet,
+.folio-dialog-leave-active .dialog,
+.folio-dialog-leave-active .panel,
+.folio-dialog-leave-active .picker,
+.folio-dialog-leave-active .size-dialog,
+.folio-dialog-leave-active .editor,
+.folio-dialog-leave-active .file-pick-card,
+.folio-dialog-leave-active .preview-card,
+.folio-dialog-leave-active .modal-panel,
+.folio-dialog-leave-active .rating-modal-panel,
+.folio-dialog-leave-active .sheet {
+  transition:
+    transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.2s ease;
+}
+
+.folio-dialog-enter-from,
+.folio-dialog-leave-to {
+  opacity: 0;
+}
+
+.folio-dialog-enter-from .dialog,
+.folio-dialog-enter-from .panel,
+.folio-dialog-enter-from .picker,
+.folio-dialog-enter-from .size-dialog,
+.folio-dialog-enter-from .editor,
+.folio-dialog-enter-from .file-pick-card,
+.folio-dialog-enter-from .preview-card,
+.folio-dialog-enter-from .modal-panel,
+.folio-dialog-enter-from .rating-modal-panel,
+.folio-dialog-enter-from .sheet {
+  opacity: 0;
+  transform: translateY(14px) scale(0.98);
+}
+
+.folio-dialog-leave-to .dialog,
+.folio-dialog-leave-to .panel,
+.folio-dialog-leave-to .picker,
+.folio-dialog-leave-to .size-dialog,
+.folio-dialog-leave-to .editor,
+.folio-dialog-leave-to .file-pick-card,
+.folio-dialog-leave-to .preview-card,
+.folio-dialog-leave-to .modal-panel,
+.folio-dialog-leave-to .rating-modal-panel,
+.folio-dialog-leave-to .sheet {
+  opacity: 0;
+  transform: translateY(8px) scale(0.985);
+}
+
+.folio-dialog-enter-from.sheet .panel,
+.folio-dialog-leave-to.sheet .panel,
+.folio-dialog-enter-from.sheet .sheet,
+.folio-dialog-leave-to.sheet .sheet {
+  opacity: 1;
+  transform: translateY(100%);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .shimmer {
     animation: none;
     background: rgba(255, 255, 255, 0.05);
+  }
+
+  .folio-pop-enter-active,
+  .folio-pop-leave-active,
+  .folio-dialog-enter-active,
+  .folio-dialog-leave-active,
+  .folio-dialog-enter-active .dialog,
+  .folio-dialog-enter-active .panel,
+  .folio-dialog-enter-active .picker,
+  .folio-dialog-enter-active .size-dialog,
+  .folio-dialog-enter-active .editor,
+  .folio-dialog-enter-active .file-pick-card,
+  .folio-dialog-enter-active .preview-card,
+  .folio-dialog-enter-active .modal-panel,
+  .folio-dialog-enter-active .rating-modal-panel,
+  .folio-dialog-enter-active .sheet,
+  .folio-dialog-leave-active .dialog,
+  .folio-dialog-leave-active .panel,
+  .folio-dialog-leave-active .picker,
+  .folio-dialog-leave-active .size-dialog,
+  .folio-dialog-leave-active .editor,
+  .folio-dialog-leave-active .file-pick-card,
+  .folio-dialog-leave-active .preview-card,
+  .folio-dialog-leave-active .modal-panel,
+  .folio-dialog-leave-active .rating-modal-panel,
+  .folio-dialog-leave-active .sheet {
+    transition: none;
   }
 }

@@ -1248,6 +1248,7 @@ onUnmounted(() => {
                     <circle cx="12" cy="18.5" r="1.6" fill="currentColor" />
                   </svg>
                 </button>
+                <Transition name="folio-pop">
                 <div v-if="moreOpen" class="chip-menu" role="menu">
                   <button
                     v-if="!isExternalEntry && work"
@@ -1283,6 +1284,7 @@ onUnmounted(() => {
                     {{ t('player.videoInfo') }}
                   </button>
                 </div>
+                </Transition>
               </div>
               </div>
             </div>
@@ -1404,6 +1406,7 @@ onUnmounted(() => {
         </div>
         </div>
         <Teleport to="body">
+          <Transition name="folio-dialog">
           <div v-if="ratingsOpen" class="rating-modal" role="dialog" aria-modal="true" :aria-label="t('work.contentRating')">
             <div class="rating-modal-backdrop" @click="ratingsOpen = false" />
             <div class="rating-modal-panel">
@@ -1433,6 +1436,7 @@ onUnmounted(() => {
               </div>
             </div>
           </div>
+          </Transition>
         </Teleport>
       </section>
 
@@ -1564,46 +1568,54 @@ onUnmounted(() => {
       <PeopleRail :title="t('work.relatedPeople')" :items="peopleItems" />
     </div>
 
-    <VideoInfoDialog
-      v-if="videoInfoOpen"
-      :files="libraryFiles"
-      @close="videoInfoOpen = false"
-      @updated="onVideoInfoUpdated"
-    />
+    <Transition name="folio-dialog">
+      <VideoInfoDialog
+        v-if="videoInfoOpen"
+        :files="libraryFiles"
+        @close="videoInfoOpen = false"
+        @updated="onVideoInfoUpdated"
+      />
+    </Transition>
 
     <Teleport to="body">
-      <div
-        v-if="fileChoices"
-        class="file-pick"
-        role="dialog"
-        aria-modal="true"
-        :aria-label="t('player.pickFile')"
-        @click.self="fileChoices = null"
-        @keydown.esc="fileChoices = null"
-      >
-        <div class="file-pick-card">
-          <h2>{{ t('player.pickFile') }}</h2>
-          <button v-for="file in fileChoices" :key="file.id" type="button" @click="openFile(file.id)">
-            {{ file.fileName }}
-          </button>
+      <Transition name="folio-dialog">
+        <div
+          v-if="fileChoices"
+          class="file-pick"
+          role="dialog"
+          aria-modal="true"
+          :aria-label="t('player.pickFile')"
+          @click.self="fileChoices = null"
+          @keydown.esc="fileChoices = null"
+        >
+          <div class="file-pick-card">
+            <h2>{{ t('player.pickFile') }}</h2>
+            <button v-for="file in fileChoices" :key="file.id" type="button" @click="openFile(file.id)">
+              {{ file.fileName }}
+            </button>
+          </div>
         </div>
-      </div>
+      </Transition>
     </Teleport>
 
-    <PlaylistPickerDialog
-      v-if="playlistOpen && work"
-      :work-id="work.id"
-      @close="playlistOpen = false"
-    />
+    <Transition name="folio-dialog">
+      <PlaylistPickerDialog
+        v-if="playlistOpen && work"
+        :work-id="work.id"
+        @close="playlistOpen = false"
+      />
+    </Transition>
 
-    <ManualMatchDialog
-      v-if="rematchOpen"
-      :files="libraryFiles"
-      :work-kind="work.kind"
-      :title="t('work.rematch')"
-      @close="closeRematch"
-      @confirm="onConfirmMatch"
-    />
+    <Transition name="folio-dialog">
+      <ManualMatchDialog
+        v-if="rematchOpen"
+        :files="libraryFiles"
+        :work-kind="work.kind"
+        :title="t('work.rematch')"
+        @close="closeRematch"
+        @confirm="onConfirmMatch"
+      />
+    </Transition>
   </div>
 
   <Teleport to="body">
@@ -1932,7 +1944,6 @@ onUnmounted(() => {
   border: 1px solid var(--line-strong);
   background: rgba(18, 21, 28, 0.96);
   box-shadow: 0 14px 32px rgba(0, 0, 0, 0.35);
-  backdrop-filter: blur(10px);
 }
 
 .chip-menu button {
@@ -2623,8 +2634,9 @@ a.external-card:hover {
   display: grid;
   place-items: end center;
   padding: 1.25rem;
-  background: rgba(4, 6, 10, 0.45);
+  background: rgba(4, 6, 10, 0.5);
   backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
 }
 
 .file-pick-card {

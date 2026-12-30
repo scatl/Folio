@@ -236,6 +236,7 @@ onUnmounted(() => {
         <EmptyState v-else :title="t('logs.noLevelTitle')" :body="t('logs.noLevelBody')" />
       </div>
 
+    <Transition name="folio-dialog">
     <div v-if="detail" class="overlay" @click.self="closeDetail">
       <section class="dialog" role="dialog" aria-modal="true" :aria-label="t('logs.detailAria')">
         <header class="dialog-head">
@@ -249,6 +250,7 @@ onUnmounted(() => {
         <pre v-if="detail.extra.length">{{ detail.extra.join('\n') }}</pre>
       </section>
     </div>
+    </Transition>
   </div>
 </template>
 

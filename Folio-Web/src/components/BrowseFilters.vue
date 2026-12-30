@@ -209,6 +209,7 @@ function choosePerson(id: string, label: string) {
     </div>
 
     <Teleport to="body">
+    <Transition name="folio-dialog">
     <div v-if="open" class="overlay" :class="{ sheet: narrow }" @click.self="closePanel">
     <div class="panel" role="dialog" aria-modal="true" :aria-label="t('browse.title')">
       <div v-if="narrow" class="grabber" aria-hidden="true" />
@@ -317,6 +318,7 @@ function choosePerson(id: string, label: string) {
       </div>
     </div>
     </div>
+    </Transition>
     </Teleport>
   </div>
 </template>

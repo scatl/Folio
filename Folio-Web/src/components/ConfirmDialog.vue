@@ -31,31 +31,33 @@ onUnmounted(() => {
 
 <template>
   <Teleport to="body">
-    <div
-      v-if="state.open"
-      class="overlay"
-      role="dialog"
-      aria-modal="true"
-      :aria-labelledby="'confirm-title'"
-      @click.self="cancel"
-    >
-      <div class="dialog">
-        <h2 id="confirm-title">{{ state.title }}</h2>
-        <p class="message">{{ state.message }}</p>
-        <div class="actions">
-          <button type="button" class="ghost" @click="cancel">{{ state.cancelLabel }}</button>
-          <button
-            type="button"
-            class="primary"
-            :class="{ danger: state.danger }"
-            autofocus
-            @click="accept"
-          >
-            {{ state.confirmLabel }}
-          </button>
+    <Transition name="folio-dialog">
+      <div
+        v-if="state.open"
+        class="overlay"
+        role="dialog"
+        aria-modal="true"
+        :aria-labelledby="'confirm-title'"
+        @click.self="cancel"
+      >
+        <div class="dialog">
+          <h2 id="confirm-title">{{ state.title }}</h2>
+          <p class="message">{{ state.message }}</p>
+          <div class="actions">
+            <button type="button" class="ghost" @click="cancel">{{ state.cancelLabel }}</button>
+            <button
+              type="button"
+              class="primary"
+              :class="{ danger: state.danger }"
+              autofocus
+              @click="accept"
+            >
+              {{ state.confirmLabel }}
+            </button>
+          </div>
         </div>
       </div>
-    </div>
+    </Transition>
   </Teleport>
 </template>
 
@@ -67,10 +69,9 @@ onUnmounted(() => {
   display: grid;
   place-items: center;
   padding: 1.25rem;
-  background: rgba(4, 6, 10, 0.45);
+  background: rgba(4, 6, 10, 0.5);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
-  animation: fade-in 0.16s ease both;
 }
 
 .dialog {
@@ -80,7 +81,6 @@ onUnmounted(() => {
   background: linear-gradient(180deg, rgba(26, 31, 42, 0.98), rgba(14, 17, 24, 0.98));
   box-shadow: var(--shadow);
   padding: 1.25rem 1.35rem 1.2rem;
-  animation: rise 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .dialog h2 {
@@ -146,25 +146,5 @@ onUnmounted(() => {
 
 .primary.danger:hover {
   background: rgba(224, 122, 107, 0.26);
-}
-
-@keyframes fade-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes rise {
-  from {
-    opacity: 0;
-    transform: translateY(10px) scale(0.98);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
 }
 </style>

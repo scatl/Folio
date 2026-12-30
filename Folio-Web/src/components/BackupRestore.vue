@@ -214,6 +214,7 @@ function useDirectory() {
         </button>
       </label>
       <Teleport to="body">
+        <Transition name="folio-dialog">
         <div v-if="pickerRoot" class="overlay" @click.self="closePicker">
           <div class="dialog" role="dialog" aria-modal="true" :aria-label="t('setup.pickDirectory')">
             <header class="dialog-head">
@@ -251,6 +252,7 @@ function useDirectory() {
             </button>
           </div>
         </div>
+        </Transition>
       </Teleport>
       <p v-if="error" class="error">{{ error }}</p>
       <div class="actions">
@@ -332,8 +334,9 @@ input[type='password']:disabled {
   display: grid;
   place-items: center;
   padding: 1.25rem;
-  background: rgba(4, 6, 10, 0.45);
+  background: rgba(4, 6, 10, 0.5);
   backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
 }
 .dialog {
   width: min(560px, 100%);

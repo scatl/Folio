@@ -22,7 +22,6 @@ import {
 import type { AppSettings, AuthDevice, AuthLoginLog, AuthUser, MediaLibrary, TmdbImageSizes, UserImageSizes } from '../api/types'
 import { changeAccount, currentUser, loadSession, reloadSession, refreshUserImageSizes, sessionEpoch, signOut } from '../auth/session'
 import BackupRestore from '../components/BackupRestore.vue'
-import FolioCheck from '../components/FolioCheck.vue'
 import FolioRadio from '../components/FolioRadio.vue'
 import FolioSelect from '../components/FolioSelect.vue'
 import { applyUiLocalePreference } from '../i18n'
@@ -132,6 +131,19 @@ const uiLocaleDialogOpen = ref(false)
 const uiLocaleSaving = ref(false)
 const adultContentDialogOpen = ref(false)
 const adultContentSaving = ref(false)
+const remoteQualityDialogOpen = ref(false)
+const boolChoiceDialog = ref<'transcodeVideo' | 'watchLibraries' | null>(null)
+const remoteQualityOptions = computed(() => [
+  { id: 'original', label: t('player.qualityOriginal') },
+  { id: 'auto', label: t('player.qualityAuto') },
+  { id: '2160p-20', label: t('player.quality2160') },
+  { id: '1080p-8', label: t('player.quality1080') },
+  { id: '720p-4', label: t('player.quality720') },
+  { id: '480p-1.5', label: t('player.quality480') },
+])
+const remoteQualityDisplay = computed(
+  () => remoteQualityOptions.value.find((item) => item.id === form.remoteQuality)?.label ?? t('player.qualityAuto'),
+)
 const languageEditable = computed(() => !!snapshot.value?.tmdbLanguageEditable)
 const languageHint = computed(() =>
   languageEditable.value
@@ -186,6 +198,31 @@ async function pickUiLocale(code: string | null) {
 
 function openAdultContentDialog() {
   adultContentDialogOpen.value = true
+}
+
+function openRemoteQualityDialog() {
+  remoteQualityDialogOpen.value = true
+}
+
+function pickRemoteQuality(id: string) {
+  form.remoteQuality = id
+  remoteQualityDialogOpen.value = false
+}
+
+const boolChoiceTitle = computed(() =>
+  boolChoiceDialog.value === 'watchLibraries' ? t('settings.watchLibrariesShort') : t('settings.transcodeVideoEnabled'),
+)
+const boolChoiceHint = computed(() =>
+  boolChoiceDialog.value === 'watchLibraries' ? t('settings.watchLibrariesOffHint') : t('settings.transcodeVideoEnabledHint'),
+)
+const boolChoiceValue = computed(() =>
+  boolChoiceDialog.value === 'watchLibraries' ? form.watchEnabled : form.transcodeVideoEnabled,
+)
+
+function pickBoolChoice(enabled: boolean) {
+  if (boolChoiceDialog.value === 'watchLibraries') form.watchEnabled = enabled
+  else form.transcodeVideoEnabled = enabled
+  boolChoiceDialog.value = null
 }
 
 async function pickAdultContent(mode: AdultContentMode) {
@@ -300,6 +337,8 @@ function onSizeDialogKey(e: KeyboardEvent) {
   if (e.key !== 'Escape') return
   if (sizeDialog.value) sizeDialog.value = null
   if (languageDialogOpen.value) languageDialogOpen.value = false
+  if (remoteQualityDialogOpen.value) remoteQualityDialogOpen.value = false
+  if (boolChoiceDialog.value) boolChoiceDialog.value = null
 }
 
 watch(section, (value) => {
@@ -1091,11 +1130,13 @@ onMounted(async () => {
                 >
                   {{ t('account.filter') }}{{ loginLogsFilterActive ? ` · ${loginLogsSuccessLabel()}` : '' }}
                 </button>
+                <Transition name="folio-pop">
                 <div v-if="loginLogsFilterOpen" class="log-filter-menu" role="listbox" :aria-label="t('account.loginStatus')">
                   <button type="button" role="option" :aria-selected="loginLogsSuccess === ''" @click="applyLoginLogsSuccess('')">{{ t('common.all') }}</button>
                   <button type="button" role="option" :aria-selected="loginLogsSuccess === 'true'" @click="applyLoginLogsSuccess('true')">{{ t('common.success') }}</button>
                   <button type="button" role="option" :aria-selected="loginLogsSuccess === 'false'" @click="applyLoginLogsSuccess('false')">{{ t('common.failure') }}</button>
                 </div>
+                </Transition>
               </div>
             </div>
             <p v-if="loginLogsLoading && !loginLogs.length" class="lede">{{ t('account.loadingLoginLogs') }}</p>
@@ -1274,25 +1315,20 @@ onMounted(async () => {
             <span>{{ t('settings.transcodeMaxVideo') }}</span>
             <input v-model.number="form.transcodeMaxVideo" type="number" min="1" max="8" step="1" />
           </label>
-          <label class="check">
-            <FolioCheck v-model="form.transcodeVideoEnabled" />
-            {{ t('settings.transcodeVideoEnabled') }}
+          <label class="size-field">
+            <span>{{ t('settings.transcodeVideoEnabled') }}</span>
+            <button type="button" class="size-input" @click="boolChoiceDialog = 'transcodeVideo'">
+              <span class="size-input-value language-value">{{ form.transcodeVideoEnabled ? t('common.enable') : t('common.off') }}</span>
+              <span class="size-input-chevron" aria-hidden="true">›</span>
+            </button>
+            <small class="hint">{{ t('settings.transcodeVideoEnabledHint') }}</small>
           </label>
-          <small class="hint">{{ t('settings.transcodeVideoEnabledHint') }}</small>
-          <label>
+          <label class="size-field">
             <span>{{ t('settings.remoteQuality') }}</span>
-            <FolioSelect
-              :model-value="form.remoteQuality"
-              :options="[
-                { id: 'original', label: t('player.qualityOriginal') },
-                { id: 'auto', label: t('player.qualityAuto') },
-                { id: '2160p-20', label: t('player.quality2160') },
-                { id: '1080p-8', label: t('player.quality1080') },
-                { id: '720p-4', label: t('player.quality720') },
-                { id: '480p-1.5', label: t('player.quality480') },
-              ]"
-              @update:model-value="form.remoteQuality = String($event)"
-            />
+            <button type="button" class="size-input" @click="openRemoteQualityDialog">
+              <span class="size-input-value language-value">{{ remoteQualityDisplay }}</span>
+              <span class="size-input-chevron" aria-hidden="true">›</span>
+            </button>
             <small class="hint">{{ t('settings.remoteQualityHint') }}</small>
           </label>
         </section>
@@ -1307,9 +1343,13 @@ onMounted(async () => {
             <span>{{ t('settings.scanInterval') }}</span>
             <input v-model.number="form.scanIntervalMinutes" type="number" min="1" max="1440" step="1" />
           </label>
-          <label class="check">
-            <FolioCheck v-model="form.watchEnabled" />
-            {{ t('settings.watchLibraries') }}
+          <label class="size-field">
+            <span>{{ t('settings.watchLibrariesShort') }}</span>
+            <button type="button" class="size-input" @click="boolChoiceDialog = 'watchLibraries'">
+              <span class="size-input-value language-value">{{ form.watchEnabled ? t('common.enable') : t('common.off') }}</span>
+              <span class="size-input-chevron" aria-hidden="true">›</span>
+            </button>
+            <small class="hint">{{ t('settings.watchLibrariesOffHint') }}</small>
           </label>
         </section>
 
@@ -1374,6 +1414,7 @@ onMounted(async () => {
         </section>
       </div>
     </form>
+    <Transition name="folio-dialog">
     <div v-if="editorOpen" class="editor-overlay" @click.self="editorOpen = false">
       <form class="editor" @submit.prevent="submitEditor">
         <h2>
@@ -1430,6 +1471,8 @@ onMounted(async () => {
         </div>
       </form>
     </div>
+    </Transition>
+    <Transition name="folio-dialog">
     <div
       v-if="sizeDialog"
       class="size-overlay"
@@ -1461,6 +1504,8 @@ onMounted(async () => {
         </ul>
       </div>
     </div>
+    </Transition>
+    <Transition name="folio-dialog">
     <div
       v-if="languageDialogOpen"
       class="size-overlay"
@@ -1490,6 +1535,8 @@ onMounted(async () => {
         </ul>
       </div>
     </div>
+    </Transition>
+    <Transition name="folio-dialog">
     <div
       v-if="uiLocaleDialogOpen"
       class="size-overlay"
@@ -1531,6 +1578,8 @@ onMounted(async () => {
         </ul>
       </div>
     </div>
+    </Transition>
+    <Transition name="folio-dialog">
     <div
       v-if="adultContentDialogOpen"
       class="size-overlay"
@@ -1560,6 +1609,80 @@ onMounted(async () => {
         </ul>
       </div>
     </div>
+    </Transition>
+    <Transition name="folio-dialog">
+    <div
+      v-if="remoteQualityDialogOpen"
+      class="size-overlay"
+      @click.self="remoteQualityDialogOpen = false"
+    >
+      <div class="size-dialog" role="dialog" aria-modal="true" :aria-label="t('settings.remoteQuality')">
+        <header class="size-dialog-head">
+          <div class="size-dialog-titles">
+            <h2>{{ t('settings.remoteQuality') }}</h2>
+            <p class="size-dialog-hint">{{ t('settings.remoteQualityHint') }}</p>
+          </div>
+          <button type="button" class="ghost" @click="remoteQualityDialogOpen = false">{{ t('common.close') }}</button>
+        </header>
+        <div class="size-dialog-rule" />
+        <ul class="size-options">
+          <li v-for="item in remoteQualityOptions" :key="item.id">
+            <button
+              type="button"
+              class="size-option language-option"
+              :class="{ active: form.remoteQuality === item.id }"
+              @click="pickRemoteQuality(item.id)"
+            >
+              <span>{{ item.label }}</span>
+              <span v-if="form.remoteQuality === item.id" class="size-check">✓</span>
+            </button>
+          </li>
+        </ul>
+      </div>
+    </div>
+    </Transition>
+    <Transition name="folio-dialog">
+    <div
+      v-if="boolChoiceDialog"
+      class="size-overlay"
+      @click.self="boolChoiceDialog = null"
+    >
+      <div class="size-dialog" role="dialog" aria-modal="true" :aria-label="boolChoiceTitle">
+        <header class="size-dialog-head">
+          <div class="size-dialog-titles">
+            <h2>{{ boolChoiceTitle }}</h2>
+            <p class="size-dialog-hint">{{ boolChoiceHint }}</p>
+          </div>
+          <button type="button" class="ghost" @click="boolChoiceDialog = null">{{ t('common.close') }}</button>
+        </header>
+        <div class="size-dialog-rule" />
+        <ul class="size-options">
+          <li>
+            <button
+              type="button"
+              class="size-option language-option"
+              :class="{ active: boolChoiceValue }"
+              @click="pickBoolChoice(true)"
+            >
+              <span>{{ t('common.enable') }}</span>
+              <span v-if="boolChoiceValue" class="size-check">✓</span>
+            </button>
+          </li>
+          <li>
+            <button
+              type="button"
+              class="size-option language-option"
+              :class="{ active: !boolChoiceValue }"
+              @click="pickBoolChoice(false)"
+            >
+              <span>{{ t('common.off') }}</span>
+              <span v-if="!boolChoiceValue" class="size-check">✓</span>
+            </button>
+          </li>
+        </ul>
+      </div>
+    </div>
+    </Transition>
     <p v-if="toast" class="toast" role="status">{{ toast }}</p>
   </div>
 </template>
@@ -1628,7 +1751,7 @@ onMounted(async () => {
 
 .image-source {
   border: 0;
-  margin: 0 0 1rem;
+  margin: 0;
   padding: 0;
   display: grid;
   gap: 0.65rem;
@@ -1650,7 +1773,7 @@ onMounted(async () => {
 }
 
 .image-sizes-title {
-  margin: 1.5rem 0 0;
+  margin: 0.35rem 0 0;
   font-size: 1.05rem;
   font-weight: 650;
   color: var(--ink);
@@ -1815,7 +1938,9 @@ label .hint.warn {
   display: grid;
   place-items: center;
   padding: 1.25rem;
-  background: rgba(8, 10, 14, 0.62);
+  background: rgba(4, 6, 10, 0.5);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
 }
 
 .size-dialog {
@@ -1929,17 +2054,6 @@ label .hint.warn {
 .field-row .ghost:disabled {
   opacity: 0.45;
   cursor: default;
-}
-
-.check {
-  grid-template-columns: auto 1fr;
-  align-items: center;
-  gap: 0.55rem;
-}
-
-.check :deep(.folio-check) {
-  font-size: 1rem;
-  color: inherit;
 }
 
 input,

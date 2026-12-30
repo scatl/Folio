@@ -793,14 +793,16 @@ onBeforeUnmount(() => {
     <div v-if="hasMore" ref="bottomSentinel" class="sentinel" aria-hidden="true" />
     <p v-if="loadingMore" class="more-status">{{ t('common.loading') }}</p>
 
-    <ManualMatchDialog
-      v-if="matchFiles.length"
-      :files="matchFiles"
-      :work-kind="matchBatchSelected ? 'series' : undefined"
-      :batch-selected="matchBatchSelected"
-      @close="closeMatch"
-      @confirm="onConfirmMatch"
-    />
+    <Transition name="folio-dialog">
+      <ManualMatchDialog
+        v-if="matchFiles.length"
+        :files="matchFiles"
+        :work-kind="matchBatchSelected ? 'series' : undefined"
+        :batch-selected="matchBatchSelected"
+        @close="closeMatch"
+        @confirm="onConfirmMatch"
+      />
+    </Transition>
   </div>
 </template>
 
