@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:folio/api/api_path.dart';
 import 'package:folio/api/entity/models.dart';
 import 'package:folio/http/api_client.dart';
 import 'package:folio/i18n/folio_i18n.dart';
@@ -111,7 +112,7 @@ class ScrapeEventClient {
   Future<void> _listen() async {
     final base = api.baseUrl;
     if (base == null || _stopped) return;
-    final uri = Uri.parse('$base/api/events');
+    final uri = Uri.parse('$base${ApiPath.events.stream}');
     final cookies = await api.jar.loadForRequest(uri);
     final client = HttpClient();
     _client = client;

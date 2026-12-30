@@ -7,16 +7,12 @@ abstract final class ApiPath {
   static const playback = _Playback();
   static const watchlist = _Watchlist();
   static const playlists = _Playlists();
-  static const settings = '/api/settings';
-  static const backupExport = '/api/backup/export';
-  static const backupUpload = '/api/backup/upload';
-  static const backupVerify = '/api/backup/verify';
-  static const backupRestore = '/api/backup/restore';
-  static const setup = '/api/settings/setup';
-  static const tmdbImageSizes = '/api/settings/tmdb-image-sizes';
-  static const home = '/api/home';
-  static const events = '/api/events';
+  static const settings = _Settings();
+  static const backup = _Backup();
+  static const home = _Home();
+  static const events = _Events();
   static const users = _Users();
+  static const loginLogs = _LoginLogs();
   static const server = _Server();
   static const logs = _Logs();
   static const collections = _Collections();
@@ -94,12 +90,42 @@ class _ScrapeJobs {
   String retry(int id) => '$_base/$id/retry';
 }
 
+class _Settings {
+  const _Settings();
+  static const _base = '/api/settings';
+
+  final root = _base;
+  final setup = '$_base/setup';
+  final tmdbImageSizes = '$_base/tmdb-image-sizes';
+}
+
+class _Backup {
+  const _Backup();
+  static const _base = '/api/backup';
+
+  final export = '$_base/export';
+  final upload = '$_base/upload';
+  final verify = '$_base/verify';
+  final restore = '$_base/restore';
+}
+
+class _Home {
+  const _Home();
+
+  final view = '/api/home';
+}
+
+class _Events {
+  const _Events();
+
+  final stream = '/api/events';
+}
+
 class _Users {
   const _Users();
   static const _base = '/api/users';
 
   final list = _base;
-  final loginLogs = '/api/login-logs';
 
   String one(int id) => '$_base/$id';
 
@@ -108,6 +134,12 @@ class _Users {
   String device(int userId, int deviceId) => '$_base/$userId/devices/$deviceId';
 
   String userLoginLogs(int id) => '$_base/$id/login-logs';
+}
+
+class _LoginLogs {
+  const _LoginLogs();
+
+  final list = '/api/login-logs';
 }
 
 class _Server {
@@ -143,7 +175,8 @@ class _People {
   String one(String provider, String externalId) =>
       '$_base/${Uri.encodeComponent(provider)}/${Uri.encodeComponent(externalId)}';
 
-  String refresh(String provider, String externalId) => '${one(provider, externalId)}/refresh';
+  String refresh(String provider, String externalId) =>
+      '${one(provider, externalId)}/refresh';
 }
 
 class _LibraryFiles {

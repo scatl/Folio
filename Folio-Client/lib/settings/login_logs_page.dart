@@ -134,7 +134,7 @@ class LoginLogsViewModel extends Notifier<LoginLogsState> {
       final query = <String, dynamic>{'page': page, 'size': 20};
       if (state.query.isNotEmpty) query['q'] = state.query;
       if (state.successFilter != null) query['success'] = state.successFilter;
-      final path = admin ? ApiPath.users.loginLogs : ApiPath.auth.loginLogs;
+      final path = admin ? ApiPath.loginLogs.list : ApiPath.auth.loginLogs;
       final result = await ref.read(apiClientProvider).get(
             path,
             queryParameters: query,

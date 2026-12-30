@@ -1,3 +1,4 @@
+import { ApiPath } from './path'
 import type { ScrapeJobRow, ScrapeJobStats } from './types'
 
 type JobHandler = (job: ScrapeJobRow) => void
@@ -19,7 +20,7 @@ let refCount = 0
 
 function ensureConnected() {
   if (source && source.readyState !== EventSource.CLOSED) return
-  source = new EventSource('/api/events')
+  source = new EventSource(ApiPath.events.stream)
 
   source.addEventListener('scrape.job', (ev) => {
     const job = parseJson<ScrapeJobRow>((ev as MessageEvent).data)

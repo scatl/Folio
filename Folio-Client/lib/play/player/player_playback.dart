@@ -28,7 +28,7 @@ extension _PlayerPlayback on _PlayerPageState {
   Future<void> _loadPlaybackRules() async {
     try {
       final settings = await widget.api.get(
-        ApiPath.settings,
+        ApiPath.settings.root,
         parser: jsonParser(AppSettings.fromJson),
       );
       _ignoreBelowMs = settings.playbackIgnoreBelowSeconds * 1000;
@@ -563,19 +563,15 @@ extension _PlayerPlayback on _PlayerPageState {
     _update(() => _activeSubtitle = null);
   }
 
-  /// `.../files/{id}/content` → `.../files/{id}`
-  String _fileResourceBase() {
-    final url = _contentUrl ?? '';
-    const suffix = '/content';
-    if (url.endsWith(suffix)) {
-      return url.substring(0, url.length - suffix.length);
-    }
-    return url;
+  String? _apiUrl(String path) {
+    final base = widget.api.baseUrl?.replaceAll(RegExp(r'/+$'), '');
+    if (base == null || base.isEmpty) return null;
+    return '$base$path';
   }
 
   Future<void> _loadFolderSubtitles() async {
-    final base = _fileResourceBase();
-    if (base.isEmpty) {
+    final url = _apiUrl(ApiPath.libraryFiles.subtitles(_fileId));
+    if (url == null) {
       _folderSubsReady = true;
       return;
     }
@@ -591,7 +587,7 @@ extension _PlayerPlayback on _PlayerPageState {
       ),
     );
     try {
-      final response = await dio.get<dynamic>('$base/subtitles');
+      final response = await dio.get<dynamic>(url);
       final body = response.data;
       if (body is! Map) return;
       final code = body['code'];
@@ -645,8 +641,13 @@ extension _PlayerPlayback on _PlayerPageState {
       ),
     );
     try {
+      final url = _apiUrl(ApiPath.libraryFiles.subtitleContent(_fileId));
+      if (url == null) {
+        if (!quiet) _toast(folioTranslate('player.subtitleLoadFailed'));
+        return;
+      }
       final response = await dio.get<List<int>>(
-        '${_fileResourceBase()}/subtitles/content',
+        url,
         queryParameters: {'name': candidate.name},
       );
       final raw = response.data;
