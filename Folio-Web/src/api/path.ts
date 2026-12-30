@@ -1,0 +1,123 @@
+export const ApiPath = {
+  auth: {
+    login: '/api/auth/login',
+    logout: '/api/auth/logout',
+    me: '/api/auth/me',
+    uiLocale: '/api/auth/ui-locale',
+    adultContent: '/api/auth/adult-content',
+    imageSizes: '/api/auth/image-sizes',
+    posters: '/api/auth/posters',
+    account: '/api/auth/account',
+    devices: '/api/auth/devices',
+    loginLogs: '/api/auth/login-logs',
+    device: (id: number) => `/api/auth/devices/${id}`,
+  },
+  libraries: {
+    list: '/api/libraries',
+    browse: '/api/libraries/browse',
+    order: '/api/libraries/order',
+    one: (id: number) => `/api/libraries/${id}`,
+    scan: (id: number) => `/api/libraries/${id}/scan`,
+    collections: (id: number) => `/api/libraries/${id}/collections`,
+    collectionWorks: (id: number) => `/api/libraries/${id}/collections/works`,
+  },
+  works: {
+    list: '/api/works',
+    facets: '/api/works/facets',
+    detail: '/api/works/detail',
+    card: (id: number) => `/api/works/${id}/card`,
+    one: (id: number) => `/api/works/${id}`,
+    refresh: (id: number) => `/api/works/${id}/refresh`,
+    collection: (id: number) => `/api/works/${id}/collection`,
+    season: (id: number, seasonNumber: number) => `/api/works/${id}/seasons/${seasonNumber}`,
+    episode: (id: number, seasonNumber: number, episodeNumber: number) =>
+      `/api/works/${id}/seasons/${seasonNumber}/episodes/${episodeNumber}`,
+  },
+  scrapeJobs: {
+    list: '/api/scrape-jobs',
+    stats: '/api/scrape-jobs/stats',
+    job: (id: number) => `/api/scrape-jobs/${id}`,
+    retry: (id: number) => `/api/scrape-jobs/${id}/retry`,
+  },
+  libraryFiles: {
+    list: '/api/library/files',
+    one: (id: number) => `/api/library/files/${id}`,
+    content: (id: number) => `/api/library/files/${id}/content`,
+    probe: (id: number) => `/api/library/files/${id}/probe`,
+    subtitles: (id: number) => `/api/library/files/${id}/subtitles`,
+    subtitleContent: (id: number) => `/api/library/files/${id}/subtitles/content`,
+    embeddedSubtitles: (id: number) => `/api/library/files/${id}/embedded-subtitles`,
+    embeddedSubtitleContent: (id: number) => `/api/library/files/${id}/embedded-subtitles/content`,
+    segments: (id: number) => `/api/library/files/${id}/segments`,
+    candidates: (id: number) => `/api/library/files/${id}/candidates`,
+    match: (id: number) => `/api/library/files/${id}/match`,
+  },
+  playback: {
+    progress: '/api/playback/progress',
+    continueWatching: '/api/playback/continue',
+    sessions: (fileId: number) => `/api/playback/sessions?fileId=${fileId}`,
+    sessionSeek: (id: string) => `/api/playback/sessions/${id}/seek`,
+    session: (id: string) => `/api/playback/sessions/${id}`,
+    workProgress: (workId: number) => `/api/playback/progress/work/${workId}`,
+    workWatch: (workId: number) => `/api/playback/works/${workId}`,
+  },
+  watchlist: {
+    list: '/api/watchlist',
+    work: (workId: number) => `/api/watchlist/works/${workId}`,
+  },
+  playlists: {
+    list: '/api/playlists',
+    one: (id: number) => `/api/playlists/${id}`,
+    queue: (id: number) => `/api/playlists/${id}/queue`,
+    items: (id: number) => `/api/playlists/${id}/items`,
+    order: (id: number) => `/api/playlists/${id}/items/order`,
+    item: (id: number, workId: number) => `/api/playlists/${id}/items/${workId}`,
+  },
+  settings: {
+    root: '/api/settings',
+    setup: '/api/settings/setup',
+    tmdbImageSizes: '/api/settings/tmdb-image-sizes',
+  },
+  backup: {
+    export: '/api/backup/export',
+    upload: '/api/backup/upload',
+    verify: '/api/backup/verify',
+    restore: '/api/backup/restore',
+  },
+  home: {
+    view: '/api/home',
+  },
+  events: {
+    stream: '/api/events',
+  },
+  users: {
+    list: '/api/users',
+    one: (id: number) => `/api/users/${id}`,
+    devices: (id: number) => `/api/users/${id}/devices`,
+    device: (userId: number, deviceId: number) => `/api/users/${userId}/devices/${deviceId}`,
+    userLoginLogs: (id: number) => `/api/users/${id}/login-logs`,
+  },
+  loginLogs: {
+    list: '/api/login-logs',
+  },
+  server: {
+    identity: '/api/server/identity',
+    connections: '/api/server/connections',
+    resources: '/api/server/resources',
+    remote: '/api/server/remote',
+  },
+  logs: {
+    list: '/api/logs/server',
+    content: '/api/logs/server/content',
+    download: '/api/logs/server/download',
+  },
+  collections: {
+    one: (id: string) => `/api/collections/${encodeURIComponent(id)}`,
+  },
+  people: {
+    one: (provider: string, externalId: string) =>
+      `/api/people/${encodeURIComponent(provider)}/${encodeURIComponent(externalId)}`,
+    refresh: (provider: string, externalId: string) =>
+      `/api/people/${encodeURIComponent(provider)}/${encodeURIComponent(externalId)}/refresh`,
+  },
+} as const

@@ -1,0 +1,41 @@
+---
+description: Folio API 路径、模型、请求函数按领域归类，禁止堆回单文件或手写 /api 路径
+alwaysApply: true
+---
+
+# API 组织
+
+Client / Web / Server 的接口、模型和请求函数按领域分文件。barrel 只做转发，不要把实现写回去。
+
+## 路径
+
+- Client：`Folio-Client/lib/api/api_path.dart`，按资源分组（`ApiPath.works`、`ApiPath.libraryFiles` 等）。
+- Web：`Folio-Web/src/api/path.ts`，分组名与 Client 对齐。
+- 业务代码用 `ApiPath`；`/api/...` 字面量只出现在上述 path 文件，以及 Web `http.ts` 里登录/401 前缀判断。
+- 新接口归入已有分组；对不上再新建分组。不要在 `ApiPath` 顶层挂散落常量。
+
+```dart
+// 不好
+await api.get('/api/library/files/$id/subtitles');
+
+// 好
+await api.get(ApiPath.libraryFiles.subtitles(id));
+```
+
+## 模型与类型
+
+- Client API 模型放 `Folio-Client/lib/api/entity/<domain>.dart`。`models.dart` 只 `export`。
+- Web 类型放 `Folio-Web/src/api/types/<domain>.ts`。`types.ts` 只 `export *`。
+- 页面旁的 `*_models.dart` 只保留 UI 辅助（时间格式、标签等）；API 响应模型放到 `api/entity/`。
+- JSON 解析用现有 `json_decode.dart` 辅助函数，不要在各模型文件里再复制一套。
+- 一个文件只放同一领域。作品卡片、播放进度、评分、演职员不要再塞回 `home` / `work_meta`。
+
+## 请求函数
+
+- Web：`Folio-Web/src/api/client/<domain>.ts` 写请求；`client.ts` 只 re-export；公共 HTTP 在 `http.ts`。
+- 新函数不要直接写进 `client.ts`，也不要在页面里 `fetch('/api/...')`。
+
+## Server DTO
+
+- 新 DTO 放对应的 `*Dtos.kt`（如 `WorkDtos.kt`、`LibraryFileDtos.kt`）。新领域就新建 `XxxDtos.kt`。
+- 不要再做一个巨型聚合文件。`library` 模块 DTO 保持包名 `com.scatl.folio.dto`。

@@ -21,6 +21,7 @@ import {
   listSubtitles,
   putPlaybackProgress,
 } from '../api/client'
+import { ApiPath } from '../api/path'
 import type { EmbeddedSubtitle, EpisodeView, FileView, MediaSegment, PlaylistQueueEntry, RatingView, ReviewFileRow, WorkCard } from '../api/types'
 import { currentUser } from '../auth/session'
 import { pickArtworkUrl } from '../lib/scrapeLanguage'
@@ -751,7 +752,7 @@ function releaseSession() {
   if (!id) return
   sessionId.value = null
   destroyHls()
-  void fetch(`/api/playback/sessions/${id}`, {
+  void fetch(ApiPath.playback.session(id), {
     method: 'DELETE',
     credentials: 'include',
     keepalive: true,
@@ -766,7 +767,7 @@ async function closeSession() {
   try {
     await closePlaybackSession(id)
   } catch {
-    void fetch(`/api/playback/sessions/${id}`, {
+    void fetch(ApiPath.playback.session(id), {
       method: 'DELETE',
       credentials: 'include',
       keepalive: true,
@@ -1641,7 +1642,7 @@ async function reportProgress(force: boolean, keepalive = false) {
     ...(duration > 0 ? { durationMs: duration } : {}),
   }
   if (keepalive) {
-    void fetch('/api/playback/progress', {
+    void fetch(ApiPath.playback.progress, {
       method: 'PUT',
       credentials: 'include',
       keepalive: true,

@@ -1,3 +1,5 @@
+import { ApiPath } from '../api/path'
+
 const QUALITY_KEY = 'folio.player.quality'
 
 export const QUALITY_IDS = ['original', 'auto', '2160p-20', '1080p-8', '720p-4', '480p-1.5'] as const
@@ -95,7 +97,7 @@ export async function webHdrSupport(): Promise<boolean> {
 export async function measureBandwidth(fileId: number): Promise<number | null> {
   const started = performance.now()
   try {
-    const res = await fetch(`/api/library/files/${fileId}/content`, {
+    const res = await fetch(ApiPath.libraryFiles.content(fileId), {
       credentials: 'include',
       headers: { Range: 'bytes=0-1048575' },
     })

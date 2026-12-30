@@ -85,7 +85,7 @@ class WallPageViewModel extends Notifier<WallPageUiState> {
   Future<void> loadSetup() async {
     if (!ref.read(sessionProvider).isAdmin) return;
     try {
-      final settings = await _api.get(ApiPath.settings, parser: jsonParser(AppSettings.fromJson));
+      final settings = await _api.get(ApiPath.settings.root, parser: jsonParser(AppSettings.fromJson));
       if (!ref.mounted) return;
       state = state.copyWith(tmdbConfigured: settings.tmdbApiKeyConfigured);
     } catch (_) {}
@@ -170,7 +170,7 @@ class WallPageViewModel extends Notifier<WallPageUiState> {
       state = state.copyWith(error: null);
     }
     try {
-      final home = await _api.get(ApiPath.home, parser: jsonParser(HomeView.fromJson));
+      final home = await _api.get(ApiPath.home.view, parser: jsonParser(HomeView.fromJson));
       if (!ref.mounted) return;
       var nextHome = state.home;
       int? libraryId = state.libraryId;

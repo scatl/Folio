@@ -124,7 +124,7 @@ class _BackupRestoreFormState extends ConsumerState<BackupRestoreForm> {
       final form = FormData.fromMap({
         'file': MultipartFile.fromBytes(bytes, filename: file.name.isEmpty ? 'folio-backup.zip' : file.name),
       });
-      final data = await ref.read(apiClientProvider).postMultipart(ApiPath.backupUpload, form);
+      final data = await ref.read(apiClientProvider).postMultipart(ApiPath.backup.upload, form);
       final token = data['token']?.toString() ?? '';
       if (token.isEmpty) throw const ApiFailure(message: 'error.invalidResponse');
       if (!mounted) return;
@@ -149,7 +149,7 @@ class _BackupRestoreFormState extends ConsumerState<BackupRestoreForm> {
     });
     try {
       final data = await ref.read(apiClientProvider).post(
-            ApiPath.backupVerify,
+            ApiPath.backup.verify,
             data: {
               'token': token,
               'username': _username.text.trim(),
@@ -201,7 +201,7 @@ class _BackupRestoreFormState extends ConsumerState<BackupRestoreForm> {
     try {
       final roots = {for (final root in _roots) root.from: root.to.text.trim()};
       final data = await ref.read(apiClientProvider).post(
-            ApiPath.backupRestore,
+            ApiPath.backup.restore,
             data: {'token': token, 'roots': roots},
           );
       if (data is! Map) throw const ApiFailure(message: 'error.invalidResponse');
@@ -367,7 +367,7 @@ class _DownloadBackupButtonState extends ConsumerState<_DownloadBackupButton> {
     if (_busy) return;
     setState(() => _busy = true);
     try {
-      final bytes = await ref.read(apiClientProvider).getBytes(ApiPath.backupExport);
+      final bytes = await ref.read(apiClientProvider).getBytes(ApiPath.backup.export);
       if (!mounted) return;
       await FilePicker.saveFile(
         dialogTitle: folioT(context, 'settings.exportBackup'),

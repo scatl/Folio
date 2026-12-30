@@ -157,7 +157,7 @@ class _SetupPageState extends ConsumerState<SetupPage> {
     });
     try {
       final saved = await ref.read(apiClientProvider).post(
-            ApiPath.setup,
+            ApiPath.settings.setup,
             data: {
               'tmdbApiKey': key,
               'tmdbLanguage': _language,

@@ -90,7 +90,7 @@ class SettingsViewModel extends Notifier<SettingsUiState> {
     state = state.copyWith(imageSizesLoading: true);
     try {
       final data = await ref.read(apiClientProvider).get(
-            ApiPath.tmdbImageSizes,
+            ApiPath.settings.tmdbImageSizes,
             parser: jsonParser(TmdbImageSizes.fromJson),
           );
       if (!ref.mounted) return;
@@ -107,7 +107,7 @@ class SettingsViewModel extends Notifier<SettingsUiState> {
     final keep = state.snapshot != null;
     state = state.copyWith(loading: !keep, error: null);
     try {
-      final data = await ref.read(apiClientProvider).get(ApiPath.settings, parser: jsonParser(AppSettings.fromJson));
+      final data = await ref.read(apiClientProvider).get(ApiPath.settings.root, parser: jsonParser(AppSettings.fromJson));
       if (!ref.mounted) return;
       _apply(data);
       state = state.copyWith(loading: false, snapshot: data);
@@ -187,7 +187,7 @@ class SettingsViewModel extends Notifier<SettingsUiState> {
     }
     try {
       final updated = await ref.read(apiClientProvider).put(
-            ApiPath.settings,
+            ApiPath.settings.root,
             data: body,
             parser: jsonParser(AppSettings.fromJson),
           );
