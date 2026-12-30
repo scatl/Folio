@@ -120,8 +120,9 @@ async function create() {
   display: grid;
   place-items: center;
   padding: 1.5rem;
-  background: rgba(6, 8, 12, 0.55);
-  backdrop-filter: blur(8px);
+  background: rgba(4, 6, 10, 0.5);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
 }
 
 .picker {

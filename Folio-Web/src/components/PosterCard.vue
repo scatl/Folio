@@ -48,6 +48,7 @@ function formatRating(value: number | null) {
   <article
     class="poster-card"
     :class="{ static: motion === false, current }"
+    :data-work-id="work.id"
     :style="{ '--delay': `${Math.min(index, 24) * 35}ms` }"
     role="button"
     tabindex="0"
@@ -61,11 +62,13 @@ function formatRating(value: number | null) {
       <button type="button" class="mark" :aria-label="t('browse.watchStatus')" :aria-expanded="menuOpen" @click="toggleMenu">
         {{ watchLabel(work.watchState) || t('common.mark') }}
       </button>
+      <Transition name="folio-pop">
       <div v-if="menuOpen" class="mark-menu" @click.stop>
         <button v-if="work.watchState !== 'watched'" type="button" @click="mark(true)">{{ t('wall.markWatched') }}</button>
         <button v-if="work.watchState && work.watchState !== 'unwatched'" type="button" @click="mark(false)">{{ t('wall.markUnwatched') }}</button>
         <button v-if="!work.watchState" type="button" @click="mark(false)">{{ t('wall.markUnwatched') }}</button>
       </div>
+      </Transition>
       <div class="poster-meta">
         <span class="kind">{{ kindLabel(work.kind) }}</span>
         <span v-if="formatRating(work.rating)" class="rating">{{ formatRating(work.rating) }}</span>

@@ -68,6 +68,28 @@ function partYear(part: CollectionPart): string {
   return part.year != null ? String(part.year) : ''
 }
 
+function overviewAvailableHeight(block: HTMLElement): number {
+  const copy = block.parentElement
+  if (!copy || getComputedStyle(copy).display === 'contents') {
+    block.style.maxHeight = ''
+    const maxHeight = Number.parseFloat(getComputedStyle(block).maxHeight)
+    return Number.isFinite(maxHeight) && maxHeight > 0 ? maxHeight : block.clientHeight
+  }
+
+  block.style.maxHeight = ''
+  let used = 0
+  for (const child of Array.from(copy.children)) {
+    if (child === block) continue
+    const node = child as HTMLElement
+    const style = getComputedStyle(node)
+    used += node.offsetHeight + (Number.parseFloat(style.marginTop) || 0) + (Number.parseFloat(style.marginBottom) || 0)
+  }
+  const blockMargin = Number.parseFloat(getComputedStyle(block).marginTop) || 0
+  const available = Math.max(0, copy.clientHeight - used - blockMargin)
+  block.style.maxHeight = `${available}px`
+  return available
+}
+
 function measureOverview() {
   const el = overviewEl.value
   const full = detail.value?.overview?.trim() ?? ''
@@ -94,7 +116,7 @@ function measureOverview() {
     const lineHeightRaw = parseFloat(styles.lineHeight)
     const lineHeight = Number.isFinite(lineHeightRaw) ? lineHeightRaw : fontSize * 1.55
     const block = el.parentElement
-    const available = block?.clientHeight ?? 0
+    const available = block ? overviewAvailableHeight(block) : 0
     const width = block?.clientWidth || el.clientWidth
     if (available <= 0 || lineHeight <= 0 || width <= 0) {
       overviewVisible.value = full
@@ -182,6 +204,8 @@ function bindOverview(el: Element | ComponentPublicInstance | null) {
   overviewObserver.observe(overviewEl.value)
   const block = overviewEl.value.parentElement
   if (block) overviewObserver.observe(block)
+  const copy = block?.parentElement
+  if (copy) overviewObserver.observe(copy)
   void nextTick(measureOverview)
 }
 
@@ -348,6 +372,7 @@ watch(
       </div>
     </template>
 
+    <Transition name="folio-dialog">
     <div v-if="overviewOpen && detail?.overview" class="preview-scrim" @click.self="overviewOpen = false">
       <div class="preview-card overview-dialog" role="dialog" aria-modal="true" :aria-label="t('work.collectionOverview')">
         <h3>{{ detail.name }}</h3>
@@ -355,6 +380,7 @@ watch(
         <button type="button" class="preview-close" @click="overviewOpen = false">{{ t('common.close') }}</button>
       </div>
     </div>
+    </Transition>
   </div>
 </template>
 
@@ -443,6 +469,7 @@ watch(
   min-height: 0;
   display: flex;
   flex-direction: column;
+  justify-content: flex-end;
   overflow: hidden;
 }
 
@@ -479,9 +506,9 @@ watch(
 
 .overview-block {
   position: relative;
-  margin-top: 1rem;
+  margin-top: 0.75rem;
   min-height: 0;
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   overflow: hidden;
   display: flex;
   flex-direction: column;

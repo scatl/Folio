@@ -203,6 +203,7 @@ onUnmounted(() => {
     </div>
 
     <Teleport to="body">
+      <Transition name="folio-dialog">
       <div v-if="open" class="modal-root" role="dialog" aria-modal="true" :aria-label="title">
         <div class="modal-backdrop" @click="closeModal" />
         <div class="modal-panel">
@@ -237,6 +238,7 @@ onUnmounted(() => {
           </div>
         </div>
       </div>
+      </Transition>
     </Teleport>
   </section>
 </template>
@@ -497,7 +499,6 @@ onUnmounted(() => {
   border: 1px solid var(--line-strong);
   background: linear-gradient(180deg, #141822 0%, var(--bg-deep) 100%);
   box-shadow: var(--shadow);
-  animation: rise 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .modal-head {

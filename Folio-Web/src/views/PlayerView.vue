@@ -1820,6 +1820,7 @@ onBeforeUnmount(() => {
           <button type="button" class="icon-btn" :aria-label="t('common.more')" :aria-expanded="menuOpen" @click="openMenu">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm0 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm0 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4z" /></svg>
           </button>
+          <Transition name="folio-pop">
           <div v-if="menuOpen" class="more-menu" role="menu">
             <button type="button" role="menuitem" @click="openSheet('subtitle')">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zM7 15H5v-2h2v2zm0-4H5V9h2v2zm4 4H9v-2h2v2zm0-4H9V9h2v2zm8 4h-6v-2h6v2zm0-4h-6V9h6v2z" /></svg>
@@ -1850,6 +1851,7 @@ onBeforeUnmount(() => {
               INFO
             </button>
           </div>
+          </Transition>
         </div>
       </header>
     </div>
@@ -1941,6 +1943,7 @@ onBeforeUnmount(() => {
       </footer>
     </div>
 
+    <Transition name="folio-dialog">
     <div v-if="sheet" class="sheet-layer" :class="{ sheet: narrow }">
       <button type="button" class="sheet-scrim" :aria-label="t('common.close')" @click="sheet = null" />
       <div class="sheet" :class="{ catalog: sheet === 'catalog' }" role="dialog" aria-modal="true" :aria-label="sheetTitle">
@@ -2156,6 +2159,7 @@ onBeforeUnmount(() => {
       </dl>
       </div>
     </div>
+    </Transition>
   </div>
 </template>
 
@@ -2715,7 +2719,9 @@ button.time-end:hover {
   position: absolute;
   inset: 0;
   border: 0;
-  background: rgba(0, 0, 0, 0.45);
+  background: rgba(4, 6, 10, 0.5);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
   cursor: pointer;
 }
 

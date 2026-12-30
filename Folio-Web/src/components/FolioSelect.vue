@@ -131,6 +131,7 @@ onUnmounted(() => {
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5z" /></svg>
     </button>
     <Teleport to="body">
+      <Transition name="folio-pop">
       <ul v-if="open" class="folio-select-menu" role="listbox" :style="menuStyle">
         <li v-for="item in options" :key="item.id || 'empty'">
           <button
@@ -145,6 +146,7 @@ onUnmounted(() => {
           </button>
         </li>
       </ul>
+      </Transition>
     </Teleport>
   </div>
 </template>

@@ -436,21 +436,23 @@ onMounted(() => {
     </template>
 
     <Teleport to="body">
-      <div
-        v-if="fileChoices"
-        class="file-pick"
-        role="dialog"
-        aria-modal="true"
-        :aria-label="t('player.pickFile')"
-        @click.self="fileChoices = null"
-      >
-        <div class="file-pick-card">
-          <h2>{{ t('player.pickFile') }}</h2>
-          <button v-for="file in fileChoices" :key="file.id" type="button" @click="openFile(file.id)">
-            {{ file.fileName }}
-          </button>
+      <Transition name="folio-dialog">
+        <div
+          v-if="fileChoices"
+          class="file-pick"
+          role="dialog"
+          aria-modal="true"
+          :aria-label="t('player.pickFile')"
+          @click.self="fileChoices = null"
+        >
+          <div class="file-pick-card">
+            <h2>{{ t('player.pickFile') }}</h2>
+            <button v-for="file in fileChoices" :key="file.id" type="button" @click="openFile(file.id)">
+              {{ file.fileName }}
+            </button>
+          </div>
         </div>
-      </div>
+      </Transition>
     </Teleport>
   </div>
 </template>
@@ -853,8 +855,9 @@ a.external-card:hover {
   display: grid;
   place-items: end center;
   padding: 1.25rem;
-  background: rgba(4, 6, 10, 0.45);
+  background: rgba(4, 6, 10, 0.5);
   backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
 }
 
 .file-pick-card {

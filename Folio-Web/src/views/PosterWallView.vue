@@ -42,6 +42,7 @@ let libraryDragDirty = false
 const panel = ref<'home' | 'library'>(libraryIdFromRoute() != null ? 'library' : 'home')
 const activeLibraryId = ref<number | null>(libraryIdFromRoute())
 const sidebarCollapsed = ref(localStorage.getItem(SIDEBAR_KEY) === '1')
+const sidebarAnimating = ref(false)
 const navOpen = ref(false)
 
 const items = ref<WorkCard[]>([])
@@ -170,10 +171,141 @@ function restoreScroll() {
   })
 }
 
+const SIDEBAR_MOTION_MS = 320
+const SIDEBAR_MOTION_EASE = 'cubic-bezier(0.22, 1, 0.36, 1)'
+let sidebarMotionBusy = false
+
+function reduceMotion() {
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
+function desktopSidebar() {
+  return window.matchMedia('(min-width: 901px)').matches
+}
+
+function wallMotionItems() {
+  return [...document.querySelectorAll<HTMLElement>('.main .poster-card, .main .continue-card, .main .collection-card')]
+}
+
+function wallMotionGrids() {
+  return [...document.querySelectorAll<HTMLElement>('.main .grid, .main .continue-row')]
+}
+
+function invertSidebarFlip(from: DOMRect, to: DOMRect) {
+  if (to.width <= 0 || to.height <= 0) return 'none'
+  const dx = from.left - to.left
+  const dy = from.top - to.top
+  const sx = from.width / to.width
+  const sy = from.height / to.height
+  return `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`
+}
+
+function clearSidebarMotionStyles(sidebar: HTMLElement | null, items: HTMLElement[], grids: HTMLElement[]) {
+  for (const el of items) {
+    el.style.transform = 'none'
+    el.getAnimations().forEach((animation) => animation.cancel())
+    el.style.position = ''
+    el.style.left = ''
+    el.style.top = ''
+    el.style.width = ''
+    el.style.height = ''
+    el.style.zIndex = ''
+    el.style.margin = ''
+    el.style.transition = ''
+    el.style.pointerEvents = ''
+    el.style.transform = ''
+    el.style.transformOrigin = ''
+    el.style.willChange = ''
+  }
+  for (const grid of grids) grid.style.minHeight = ''
+  if (!sidebar) return
+  sidebar.style.transition = ''
+  sidebar.style.flexBasis = ''
+  sidebar.style.width = ''
+}
+
+async function animateSidebarToggle(apply: () => void) {
+  const sidebar = document.querySelector<HTMLElement>('.sidebar')
+  const items = wallMotionItems()
+  const grids = wallMotionGrids()
+  const first = items.map((el) => ({ el, rect: el.getBoundingClientRect() }))
+  const sidebarFrom = sidebar?.getBoundingClientRect().width ?? 0
+
+  posterMotion.value = false
+  sidebarAnimating.value = true
+  if (sidebar) sidebar.style.transition = 'none'
+
+  apply()
+  await nextTick()
+
+  const last = first.map(({ el, rect }) => ({ el, first: rect, last: el.getBoundingClientRect() }))
+  const sidebarTo = sidebar?.getBoundingClientRect().width ?? 0
+  const gridHeights = grids.map((grid) => grid.getBoundingClientRect().height)
+  grids.forEach((grid, index) => {
+    grid.style.minHeight = `${gridHeights[index]}px`
+  })
+
+  const flips = last.map((item) => ({ ...item, invert: invertSidebarFlip(item.first, item.last) }))
+  for (const item of flips) {
+    const { el, last: to, invert } = item
+    el.style.position = 'fixed'
+    el.style.left = `${to.left}px`
+    el.style.top = `${to.top}px`
+    el.style.width = `${to.width}px`
+    el.style.height = `${to.height}px`
+    el.style.margin = '0'
+    el.style.zIndex = '5'
+    el.style.transition = 'none'
+    el.style.pointerEvents = 'none'
+    el.style.transformOrigin = 'top left'
+    el.style.transform = invert
+    el.style.willChange = 'transform'
+  }
+
+  if (sidebar) {
+    sidebar.style.flexBasis = `${sidebarFrom}px`
+    sidebar.style.width = `${sidebarFrom}px`
+  }
+
+  await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+
+  if (sidebar) {
+    sidebar.style.transition = `flex-basis ${SIDEBAR_MOTION_MS}ms ${SIDEBAR_MOTION_EASE}, width ${SIDEBAR_MOTION_MS}ms ${SIDEBAR_MOTION_EASE}`
+    sidebar.style.flexBasis = `${sidebarTo}px`
+    sidebar.style.width = `${sidebarTo}px`
+  }
+
+  const animations = flips.map(({ el, invert }) =>
+    el.animate([{ transform: invert }, { transform: 'none' }], {
+      duration: SIDEBAR_MOTION_MS,
+      easing: SIDEBAR_MOTION_EASE,
+      fill: 'forwards',
+    }),
+  )
+
+  await Promise.all([
+    new Promise((resolve) => window.setTimeout(resolve, SIDEBAR_MOTION_MS)),
+    ...animations.map((animation) => animation.finished.catch(() => undefined)),
+  ])
+  clearSidebarMotionStyles(sidebar, items, grids)
+  sidebarAnimating.value = false
+}
+
 function toggleSidebar() {
   libraryMenuId.value = null
-  sidebarCollapsed.value = !sidebarCollapsed.value
-  localStorage.setItem(SIDEBAR_KEY, sidebarCollapsed.value ? '1' : '0')
+  const apply = () => {
+    sidebarCollapsed.value = !sidebarCollapsed.value
+    localStorage.setItem(SIDEBAR_KEY, sidebarCollapsed.value ? '1' : '0')
+  }
+  if (reduceMotion() || !desktopSidebar()) {
+    apply()
+    return
+  }
+  if (sidebarMotionBusy) return
+  sidebarMotionBusy = true
+  void animateSidebarToggle(apply).finally(() => {
+    sidebarMotionBusy = false
+  })
 }
 
 function openNav() {
@@ -1160,6 +1292,9 @@ function onNarrowNavChange(event: MediaQueryListEvent) {
 }
 
 onMounted(async () => {
+  for (const grid of document.querySelectorAll<HTMLElement>('.main .grid')) {
+    grid.style.gridTemplateColumns = ''
+  }
   narrowNavQuery.addEventListener('change', onNarrowNavChange)
   bottomObserver = new IntersectionObserver(onBottomVisible, {
     root: null,
@@ -1305,31 +1440,41 @@ onBeforeUnmount(() => {
 
 <template>
   <Teleport to="body">
-    <template v-if="libraryMenuId != null">
-      <button type="button" class="more-scrim" :aria-label="t('common.close')" @click="libraryMenuId = null" />
-      <div class="more-menu" :style="libraryMenuStyle" role="menu">
-        <button
-          type="button"
-          role="menuitem"
-          @click="libraryMenuId != null && openEditLibrary(libraryMenuId)"
-        >
-          {{ t('wall.editLibrary') }}
-        </button>
-        <button
-          v-if="isAdmin"
-          type="button"
-          role="menuitem"
-          class="danger"
-          :disabled="deletingLibraryId === libraryMenuId"
-          @click="libraryMenuId != null && removeLibrary(libraryMenuId)"
-        >
-          {{ deletingLibraryId === libraryMenuId ? t('common.deleting') : t('common.delete') }}
-        </button>
-      </div>
-    </template>
+    <button
+      v-if="libraryMenuId != null"
+      type="button"
+      class="more-scrim"
+      :aria-label="t('common.close')"
+      @click="libraryMenuId = null"
+    />
+    <div class="more-anchor" :style="libraryMenuStyle">
+      <Transition name="folio-pop">
+        <div v-if="libraryMenuId != null" class="more-menu" role="menu">
+          <button
+            type="button"
+            role="menuitem"
+            @click="libraryMenuId != null && openEditLibrary(libraryMenuId)"
+          >
+            {{ t('wall.editLibrary') }}
+          </button>
+          <button
+            v-if="isAdmin"
+            type="button"
+            role="menuitem"
+            class="danger"
+            :disabled="deletingLibraryId === libraryMenuId"
+            @click="libraryMenuId != null && removeLibrary(libraryMenuId)"
+          >
+            {{ deletingLibraryId === libraryMenuId ? t('common.deleting') : t('common.delete') }}
+          </button>
+        </div>
+      </Transition>
+    </div>
   </Teleport>
-  <div class="shell" :class="{ collapsed: sidebarCollapsed, 'nav-open': navOpen }">
-    <button v-if="navOpen" type="button" class="nav-scrim" :aria-label="t('common.close')" @click="closeNav" />
+  <div class="shell" :class="{ collapsed: sidebarCollapsed, 'nav-open': navOpen, 'sidebar-animating': sidebarAnimating }">
+    <Transition name="folio-dialog">
+      <button v-if="navOpen" type="button" class="nav-scrim" :aria-label="t('common.close')" @click="closeNav" />
+    </Transition>
     <aside class="sidebar" :role="navOpen ? 'dialog' : undefined" :aria-modal="navOpen || undefined" :aria-label="t('nav.settings')">
       <div class="sheet-grabber" aria-hidden="true" />
       <div class="sidebar-top">
@@ -1653,6 +1798,7 @@ onBeforeUnmount(() => {
                 v-for="item in continueWatching"
                 :key="`${item.workId}-${item.libraryFileId}`"
                 class="continue-card"
+                :data-rail-id="`continue-${item.workId}-${item.libraryFileId}`"
               >
                 <button type="button" class="continue-main" @click="openContinue(item)">
                   <span class="continue-poster">
@@ -1707,6 +1853,7 @@ onBeforeUnmount(() => {
                   :key="item.workId"
                   type="button"
                   class="continue-card watch-card"
+                  :data-rail-id="`watch-${item.workId}`"
                   @click="openWork(item.workId)"
                 >
                   <span class="continue-main">
@@ -1758,6 +1905,7 @@ onBeforeUnmount(() => {
                   :key="item.id"
                   type="button"
                   class="continue-card watch-card"
+                  :data-rail-id="`playlist-${item.id}`"
                   @click="openPlaylist(item.id)"
                 >
                   <span class="continue-main">
@@ -1939,6 +2087,7 @@ onBeforeUnmount(() => {
               :key="item.id"
               type="button"
               class="collection-card"
+              :data-collection-id="item.id"
               @click="openCollection(item)"
             >
               <span class="collection-poster">
@@ -1956,17 +2105,21 @@ onBeforeUnmount(() => {
 
     <p v-if="toast" class="toast" role="status">{{ toast }}</p>
 
-    <CreateLibraryDialog
-      v-if="showCreateLibrary"
-      @close="showCreateLibrary = false"
-      @created="onLibraryCreated"
-    />
-    <EditLibraryDialog
-      v-if="editingLibrary"
-      :library="editingLibrary"
-      @close="editingLibrary = null"
-      @updated="onLibraryUpdated"
-    />
+    <Transition name="folio-dialog">
+      <CreateLibraryDialog
+        v-if="showCreateLibrary"
+        @close="showCreateLibrary = false"
+        @created="onLibraryCreated"
+      />
+    </Transition>
+    <Transition name="folio-dialog">
+      <EditLibraryDialog
+        v-if="editingLibrary"
+        :library="editingLibrary"
+        @close="editingLibrary = null"
+        @updated="onLibraryUpdated"
+      />
+    </Transition>
   </div>
 </template>
 
@@ -1977,7 +2130,7 @@ onBeforeUnmount(() => {
   --sidebar-expanded: 15rem;
   --sidebar-collapsed: calc(var(--pad-x) * 2 + var(--rail) + 2px);
   --sidebar-ms: 0.32s;
-  --sidebar-ease: cubic-bezier(0.4, 0, 0.2, 1);
+  --sidebar-ease: cubic-bezier(0.22, 1, 0.36, 1);
   display: flex;
   align-items: stretch;
   min-height: 100vh;
@@ -2007,6 +2160,20 @@ onBeforeUnmount(() => {
 .shell.collapsed .sidebar {
   flex-basis: var(--sidebar-collapsed);
   width: var(--sidebar-collapsed);
+}
+
+.shell.sidebar-animating .sidebar {
+  backdrop-filter: none;
+  background: rgba(10, 12, 16, 0.94);
+}
+
+.shell.sidebar-animating :deep(.poster-card),
+.shell.sidebar-animating :deep(.poster-frame),
+.shell.sidebar-animating :deep(.poster-img),
+.shell.sidebar-animating .continue-card,
+.shell.sidebar-animating .collection-card {
+  animation: none;
+  transition: none;
 }
 
 .collapse-btn {
@@ -2043,7 +2210,6 @@ onBeforeUnmount(() => {
   height: var(--rail);
   width: 100%;
   min-width: 0;
-  transition: gap var(--sidebar-ms) var(--sidebar-ease);
 }
 
 .sidebar-label {
@@ -2058,7 +2224,10 @@ onBeforeUnmount(() => {
   min-width: 0;
   flex: 1 1 auto;
   opacity: 1;
-  transition: opacity 0.16s ease;
+  transform: translateX(0);
+  transition:
+    opacity 0.22s ease,
+    transform 0.22s var(--sidebar-ease);
 }
 
 .library-list {
@@ -2099,6 +2268,11 @@ onBeforeUnmount(() => {
   background: transparent;
   color: var(--ink-faint);
   cursor: grab;
+  opacity: 1;
+  transform: translateX(0);
+  transition:
+    opacity 0.22s ease,
+    transform 0.22s var(--sidebar-ease);
 }
 
 .drag-handle span {
@@ -2113,7 +2287,9 @@ onBeforeUnmount(() => {
 }
 
 .shell.collapsed .drag-handle {
-  display: none;
+  opacity: 0;
+  transform: translateX(-0.35rem);
+  pointer-events: none;
 }
 
 .shell.collapsed .library-row .library-text {
@@ -2195,10 +2371,17 @@ onBeforeUnmount(() => {
   background: transparent;
 }
 
-.more-menu {
+.more-anchor {
   position: fixed;
   z-index: 41;
   transform: translateX(-100%);
+}
+
+.more-anchor:empty {
+  display: none;
+}
+
+.more-menu {
   min-width: 8rem;
   padding: 0.35rem;
   border-radius: 12px;
@@ -2338,14 +2521,17 @@ onBeforeUnmount(() => {
   padding: 0 0 0 0.55rem;
   overflow: hidden;
   opacity: 1;
-  transition: opacity 0.16s ease;
+  transform: translateX(0);
+  transition:
+    opacity 0.22s ease,
+    transform 0.22s var(--sidebar-ease);
 }
 
 .shell.collapsed .sidebar-label,
 .shell.collapsed .library-text {
   opacity: 0;
+  transform: translateX(-0.4rem);
   pointer-events: none;
-  transition-delay: 0s;
 }
 
 .library-text strong {
@@ -2370,7 +2556,6 @@ onBeforeUnmount(() => {
   max-width: none;
   margin: 0;
   padding: 2.25rem clamp(1rem, 2.2vw, 1.75rem) 4rem;
-  transition: padding var(--sidebar-ms) var(--sidebar-ease);
 }
 
 .masthead {
@@ -3051,10 +3236,11 @@ onBeforeUnmount(() => {
   }
 
   .sidebar-label,
-  .library-text {
+  .library-text,
+  .drag-handle {
     opacity: 0;
+    transform: none;
     pointer-events: none;
-    transition-delay: 0s;
   }
 
   .main {
@@ -3084,8 +3270,9 @@ onBeforeUnmount(() => {
     inset: 0;
     z-index: 20;
     border: 0;
-    background: rgba(4, 6, 10, 0.55);
-    backdrop-filter: blur(4px);
+    background: rgba(4, 6, 10, 0.5);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
   }
 
   .shell .sidebar,
@@ -3151,8 +3338,11 @@ onBeforeUnmount(() => {
   .sidebar-label,
   .library-text,
   .shell.collapsed .sidebar-label,
-  .shell.collapsed .library-text {
+  .shell.collapsed .library-text,
+  .drag-handle,
+  .shell.collapsed .drag-handle {
     opacity: 1;
+    transform: none;
     pointer-events: auto;
   }
 
@@ -3312,6 +3502,7 @@ onBeforeUnmount(() => {
   .sidebar-label,
   .library-item,
   .library-text,
+  .drag-handle,
   .library-sort-move {
     transition: none;
     animation: none;
