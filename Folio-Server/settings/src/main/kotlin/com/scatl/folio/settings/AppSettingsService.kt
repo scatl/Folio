@@ -108,6 +108,7 @@ class AppSettingsService(
         row.tvdbEnabled = !row.tvdbApiKey.isNullOrBlank()
         row.tvdbBaseUrl = trimUrl(body.tvdbBaseUrl, "tvdbBaseUrl")
         row.tvdbRequestsPerSecond = body.tvdbRequestsPerSecond
+        row.opensubtitlesApiKey = mergeSecret(body.opensubtitlesApiKey, row.opensubtitlesApiKey)
         row.httpTimeoutSeconds = body.httpTimeoutSeconds
         row.matchAutoThreshold = body.matchAutoThreshold
         row.workerDelayMs = body.workerDelayMs
@@ -171,6 +172,7 @@ class AppSettingsService(
         tvdbPin = row.tvdbPin.orEmpty(),
         tvdbBaseUrl = row.tvdbBaseUrl,
         tvdbRequestsPerSecond = row.tvdbRequestsPerSecond,
+        opensubtitlesApiKey = row.opensubtitlesApiKey.orEmpty(),
         httpTimeoutSeconds = row.httpTimeoutSeconds,
         matchAutoThreshold = row.matchAutoThreshold,
         workerDelayMs = row.workerDelayMs,
@@ -200,6 +202,7 @@ class AppSettingsService(
         tvdbPinConfigured = settings.tvdbPin.isNotBlank(),
         tvdbBaseUrl = settings.tvdbBaseUrl,
         tvdbRequestsPerSecond = settings.tvdbRequestsPerSecond,
+        opensubtitlesApiKeyConfigured = settings.opensubtitlesConfigured(),
         httpTimeoutSeconds = settings.httpTimeoutSeconds,
         matchAutoThreshold = settings.matchAutoThreshold,
         workerDelayMs = settings.workerDelayMs,

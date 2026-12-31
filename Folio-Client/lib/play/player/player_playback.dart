@@ -276,6 +276,7 @@ extension _PlayerPlayback on _PlayerPageState {
     _folderSubsReady = false;
     _didAutoPickSubtitle = false;
     _subtitles.clear();
+    _downloadedSubtitles.clear();
     _externalSubtitles.clear();
     _activeSubtitle = null;
     _position = Duration.zero;
@@ -721,13 +722,16 @@ extension _PlayerPlayback on _PlayerPageState {
       if (body is! Map) return;
       final code = body['code'];
       final data = body['data'];
-      if (code != 0 || data is! List) return;
-      final names = data.map((item) => item.toString()).toList();
+      if (code != 0 || data is! Map) return;
+      final listed = ExternalSubtitleList.fromJson(Map<String, dynamic>.from(data));
       if (!mounted) return;
       _update(() {
         _subtitles
           ..clear()
-          ..addAll(rankSubtitles(_fileName, names));
+          ..addAll(rankSubtitles(_fileName, listed.folder));
+        _downloadedSubtitles
+          ..clear()
+          ..addAll(rankSubtitles(_fileName, listed.downloaded));
       });
       _folderSubsReady = true;
       await _maybeAutoSelectMatchedSubtitle();
@@ -746,7 +750,7 @@ extension _PlayerPlayback on _PlayerPageState {
       return;
     }
     SubtitleCandidate? match;
-    for (final candidate in _subtitles) {
+    for (final candidate in [..._subtitles, ..._downloadedSubtitles]) {
       if (candidate.recommended) {
         match = candidate;
         break;
@@ -766,6 +770,7 @@ extension _PlayerPlayback on _PlayerPageState {
         _subtitles
           ..clear()
           ..addAll(rankSubtitles(_fileName, names));
+        _downloadedSubtitles.clear();
       });
       _folderSubsReady = true;
       await _maybeAutoSelectMatchedSubtitle();

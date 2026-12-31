@@ -58,6 +58,11 @@ export interface EmbeddedSubtitle {
   title: string | null
 }
 
+export interface ExternalSubtitleList {
+  folder: string[]
+  downloaded: string[]
+}
+
 export interface ReviewFileRow {
   id: number
   fileName: string

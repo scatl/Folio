@@ -30,6 +30,7 @@ data class AppSettingsView(
     val tvdbPinConfigured: Boolean,
     val tvdbBaseUrl: String,
     val tvdbRequestsPerSecond: Double,
+    val opensubtitlesApiKeyConfigured: Boolean,
     val httpTimeoutSeconds: Long,
     val matchAutoThreshold: Double,
     val workerDelayMs: Long,
@@ -70,6 +71,7 @@ data class AppSettingsUpdateRequest(
     val tvdbEnabled: Boolean = true,
     val tvdbApiKey: String? = null,
     val tvdbPin: String? = null,
+    val opensubtitlesApiKey: String? = null,
     @field:NotBlank(message = "error.empty")
     val tvdbBaseUrl: String,
     @field:Positive(message = "error.mustBePositive")

@@ -1,16 +1,21 @@
 package com.scatl.folio.library
 
 import com.scatl.folio.dto.EmbeddedSubtitleView
+import com.scatl.folio.dto.ExternalSubtitleListView
 import com.scatl.folio.dto.FileAccepted
 import com.scatl.folio.dto.FileView
 import com.scatl.folio.dto.ManualMatchRequest
 import com.scatl.folio.dto.ManualMatchResult
 import com.scatl.folio.dto.MatchCandidateView
+import com.scatl.folio.dto.OpenSubtitlesDownloadRequest
+import com.scatl.folio.dto.OpenSubtitlesDownloadView
+import com.scatl.folio.dto.OpenSubtitlesSearchView
 import com.scatl.folio.dto.PageResult
 import com.scatl.folio.dto.RankedCandidate
 import com.scatl.folio.dto.ReviewFileRow
 import com.scatl.folio.dto.MediaSegmentsView
 import com.scatl.folio.dto.VideoDetail
+import com.scatl.folio.i18n.RequestLocales
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import jakarta.validation.Valid
@@ -49,6 +54,7 @@ class LibraryFileController(
     private val embeddedSubtitles: EmbeddedSubtitleService,
     private val mediaSegments: MediaSegmentService,
     private val libraryAccess: com.scatl.folio.auth.LibraryAccessService,
+    private val opensubtitles: OpenSubtitlesService,
 ) {
     @PostMapping
     fun create(
@@ -88,9 +94,9 @@ class LibraryFileController(
     fun get(@PathVariable id: Long): FileView = query.file(id)
 
     @GetMapping("/{id}/subtitles")
-    fun subtitles(@PathVariable id: Long): List<String> {
+    fun subtitles(@PathVariable id: Long): ExternalSubtitleListView {
         libraryAccess.requireFileReadable(id)
-        return externalSubtitles.listNames(id)
+        return externalSubtitles.listGrouped(id)
     }
 
     @GetMapping("/{id}/subtitles/content")
@@ -110,6 +116,23 @@ class LibraryFileController(
             StreamUtils.copy(input, response.outputStream)
         }
     }
+
+    @GetMapping("/{id}/subtitles/search")
+    fun searchSubtitles(
+        @PathVariable id: Long,
+        @RequestParam(required = false) language: String?,
+        request: HttpServletRequest,
+    ): OpenSubtitlesSearchView {
+        val lang = language?.trim()?.takeIf { it.isNotEmpty() }
+            ?: RequestLocales.resolve(request.getHeader(HttpHeaders.ACCEPT_LANGUAGE))
+        return opensubtitles.search(id, lang)
+    }
+
+    @PostMapping("/{id}/subtitles/download")
+    fun downloadSubtitle(
+        @PathVariable id: Long,
+        @Valid @RequestBody body: OpenSubtitlesDownloadRequest,
+    ): OpenSubtitlesDownloadView = opensubtitles.download(id, body.fileId, body.language)
 
     @GetMapping("/{id}/embedded-subtitles")
     fun listEmbedded(@PathVariable id: Long): List<EmbeddedSubtitleView> {

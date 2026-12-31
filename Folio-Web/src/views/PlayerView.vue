@@ -22,6 +22,7 @@ import {
   listSubtitles,
   putPlaybackProgress,
 } from '../api/client'
+import SubtitleSearchSheet from '../components/SubtitleSearchSheet.vue'
 import { ApiPath } from '../api/path'
 import type { EmbeddedSubtitle, EpisodeView, FileView, MediaSegment, PlaylistQueueEntry, RatingView, ReviewFileRow, WorkCard } from '../api/types'
 import { currentUser } from '../auth/session'
@@ -78,6 +79,7 @@ const posterUrl = ref<string | null>(null)
 const headerTitle = computed(() => chromeTitle.value || title.value || displayFileName.value || t('common.play'))
 const files = ref<ReviewFileRow[]>([])
 const subtitles = ref<SubtitleCandidate[]>([])
+const downloadedSubtitles = ref<SubtitleCandidate[]>([])
 const embeddedSubtitles = ref<EmbeddedSubtitle[]>([])
 const activeSubtitle = ref<string | null>(null)
 const activeEmbedded = ref<number | null>(null)
@@ -90,7 +92,8 @@ const buffering = ref(true)
 const controlsVisible = ref(true)
 const fullscreen = ref(false)
 const menuOpen = ref(false)
-const sheet = ref<'subtitle' | 'rate' | 'version' | 'info' | 'catalog' | 'skip' | 'quality' | null>(null)
+type SheetId = 'subtitle' | 'subtitle-search' | 'rate' | 'version' | 'info' | 'catalog' | 'skip' | 'quality'
+const sheet = ref<SheetId | null>(null)
 const playbackQuality = ref(readStoredQuality())
 const useHls = ref(false)
 const nativeHls = ref(false)
@@ -175,6 +178,7 @@ const rates = [0.5, 0.75, 1, 1.5, 2, 3, 4]
 const chromeOn = computed(() => controlsVisible.value || pageError.value || mediaFailed.value)
 const sheetTitle = computed(() => {
   if (sheet.value === 'subtitle') return t('player.subtitles')
+  if (sheet.value === 'subtitle-search') return t('player.searchOnline')
   if (sheet.value === 'rate') return t('player.speed')
   if (sheet.value === 'quality') return t('player.quality')
   if (sheet.value === 'version') return t('common.version')
@@ -289,6 +293,7 @@ function resetPlaybackState() {
   timelineOriginMs.value = 0
   bufferedMs.value = 0
   subtitles.value = []
+  downloadedSubtitles.value = []
   embeddedSubtitles.value = []
   activeSubtitle.value = null
   activeEmbedded.value = null
@@ -622,12 +627,17 @@ async function loadSubtitleList(fileId: number, fileName: string, generation: nu
   ])
   if (generation !== loadGeneration) return
   if (externalResult.status === 'fulfilled') {
-    const ranked = rankSubtitles(fileName, externalResult.value)
-    subtitles.value = ranked
-    const pick = ranked.length === 1 || (ranked[0] && ranked[0].score > 0) ? ranked[0] : null
+    const folder = rankSubtitles(fileName, externalResult.value.folder ?? [])
+    const downloaded = rankSubtitles(fileName, externalResult.value.downloaded ?? [])
+    subtitles.value = folder
+    downloadedSubtitles.value = downloaded
+    const ranked = [...folder, ...downloaded]
+    const pick = folder.find((item) => item.score > 0)
+      ?? (ranked.length === 1 ? ranked[0] : null)
     activeSubtitle.value = pick?.name ?? null
   } else {
     subtitles.value = []
+    downloadedSubtitles.value = []
   }
   embeddedSubtitles.value = embeddedResult.status === 'fulfilled' ? embeddedResult.value : []
 }
@@ -1503,11 +1513,18 @@ function onSkipOffer() {
   void performSkip(action)
 }
 
-function openSheet(next: 'subtitle' | 'rate' | 'version' | 'info' | 'catalog' | 'skip' | 'quality') {
+function openSheet(next: SheetId) {
   menuOpen.value = false
   sheet.value = next
   showControls()
   if (next === 'catalog') void ensureCatalogReady()
+}
+
+async function onOnlineSubtitle(name: string) {
+  const fileId = activeFileId.value
+  const fileName = currentFile.value?.fileName ?? displayFileName.value
+  if (fileId) await loadSubtitleList(fileId, fileName, loadGeneration)
+  chooseSubtitle(name)
 }
 
 function applyPlaybackRate(rate: number) {
@@ -2012,6 +2029,15 @@ onBeforeUnmount(() => {
       <div class="sheet" :class="{ catalog: sheet === 'catalog' }" role="dialog" aria-modal="true" :aria-label="sheetTitle">
       <div v-if="narrow" class="sheet-grabber" aria-hidden="true" />
       <div class="sheet-head">
+        <button
+          v-if="sheet === 'subtitle-search'"
+          type="button"
+          class="icon-btn"
+          :aria-label="t('common.back')"
+          @click="sheet = 'subtitle'"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z" /></svg>
+        </button>
         <h2>{{ sheetTitle }}</h2>
         <button
           v-if="sheet === 'catalog' && isSeriesCatalog && !showPlaylist"
@@ -2029,11 +2055,25 @@ onBeforeUnmount(() => {
       </div>
       <div v-if="sheet === 'subtitle'" class="sheet-list" role="listbox">
         <button type="button" role="option" :aria-selected="activeSubtitle == null && activeEmbedded == null" @click="chooseSubtitle(null)">{{ t('common.close') }}</button>
-        <p v-if="!subtitles.length && !embeddedSubtitles.length" class="sheet-empty">{{ emptySubtitleHint }}</p>
+        <button type="button" @click="openSheet('subtitle-search')">{{ t('player.searchOnline') }}</button>
+        <p v-if="!subtitles.length && !downloadedSubtitles.length && !embeddedSubtitles.length" class="sheet-empty">{{ emptySubtitleHint }}</p>
         <template v-if="subtitles.length">
           <p class="sheet-label">{{ t('common.externalSub') }}</p>
           <button
             v-for="item in subtitles"
+            :key="item.name"
+            type="button"
+            role="option"
+            :aria-selected="activeSubtitle === item.name"
+            @click="chooseSubtitle(item.name)"
+          >
+            {{ item.name }}
+          </button>
+        </template>
+        <template v-if="downloadedSubtitles.length">
+          <p class="sheet-label">{{ t('player.downloadedSubs') }}</p>
+          <button
+            v-for="item in downloadedSubtitles"
             :key="item.name"
             type="button"
             role="option"
@@ -2056,6 +2096,9 @@ onBeforeUnmount(() => {
             {{ embeddedLabel(track) }}
           </button>
         </template>
+      </div>
+      <div v-else-if="sheet === 'subtitle-search'" class="sheet-search">
+        <SubtitleSearchSheet v-if="activeFileId" :file-id="activeFileId" @applied="onOnlineSubtitle" />
       </div>
       <div v-else-if="sheet === 'skip'" class="sheet-list" role="listbox">
         <button
@@ -2796,8 +2839,9 @@ button.time-end:hover {
   width: min(28rem, 100%);
   max-height: min(80dvh, 36rem);
   overflow: hidden;
+  border: 1px solid var(--line-strong);
   border-radius: 16px;
-  background: #1c1c1c;
+  background: linear-gradient(180deg, rgba(26, 31, 42, 0.98), rgba(14, 17, 24, 0.98));
   box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
 }
 
@@ -3049,6 +3093,14 @@ button.time-end:hover {
   flex: 1 1 auto;
   overflow: auto;
   padding: 0.2rem 0 0.6rem;
+}
+
+.sheet-search {
+  display: flex;
+  min-height: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+  overflow: hidden;
 }
 
 .sheet-list button {

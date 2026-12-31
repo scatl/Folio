@@ -45,6 +45,8 @@ export const ApiPath = {
     content: (id: number) => `/api/library/files/${id}/content`,
     probe: (id: number) => `/api/library/files/${id}/probe`,
     subtitles: (id: number) => `/api/library/files/${id}/subtitles`,
+    subtitleSearch: (id: number) => `/api/library/files/${id}/subtitles/search`,
+    subtitleDownload: (id: number) => `/api/library/files/${id}/subtitles/download`,
     subtitleContent: (id: number) => `/api/library/files/${id}/subtitles/content`,
     embeddedSubtitles: (id: number) => `/api/library/files/${id}/embedded-subtitles`,
     embeddedSubtitleContent: (id: number) => `/api/library/files/${id}/embedded-subtitles/content`,
@@ -80,6 +82,10 @@ export const ApiPath = {
     root: '/api/settings',
     setup: '/api/settings/setup',
     tmdbImageSizes: '/api/settings/tmdb-image-sizes',
+  },
+  opensubtitles: {
+    login: '/api/opensubtitles/login',
+    session: '/api/opensubtitles/session',
   },
   backup: {
     export: '/api/backup/export',

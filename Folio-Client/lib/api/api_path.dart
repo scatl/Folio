@@ -17,6 +17,7 @@ abstract final class ApiPath {
   static const logs = _Logs();
   static const collections = _Collections();
   static const people = _People();
+  static const opensubtitles = _OpenSubtitles();
 }
 
 class _Auth {
@@ -193,6 +194,10 @@ class _LibraryFiles {
 
   String subtitles(int id) => '$_base/$id/subtitles';
 
+  String subtitleSearch(int id) => '$_base/$id/subtitles/search';
+
+  String subtitleDownload(int id) => '$_base/$id/subtitles/download';
+
   String segments(int id) => '$_base/$id/segments';
 
   String subtitleContent(int id) => '$_base/$id/subtitles/content';
@@ -249,4 +254,12 @@ class _Playlists {
   String order(int id) => '$_base/$id/items/order';
 
   String item(int id, int workId) => '$_base/$id/items/$workId';
+}
+
+class _OpenSubtitles {
+  const _OpenSubtitles();
+  static const _base = '/api/opensubtitles';
+
+  final login = '$_base/login';
+  final session = '$_base/session';
 }

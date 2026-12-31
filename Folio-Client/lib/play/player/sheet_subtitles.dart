@@ -32,7 +32,7 @@ extension _PlayerSubtitleSheet on _PlayerPageState {
     final title = track.title?.trim();
     if (title == null || title.isEmpty) return false;
     if (_externalSubtitles.contains(title)) return true;
-    return _subtitles.any((item) => item.name == title);
+    return _listedSubtitles.any((item) => item.name == title);
   }
 
   List<SubtitleTrack> _embeddedSubtitleTracks() {
@@ -50,7 +50,7 @@ extension _PlayerSubtitleSheet on _PlayerPageState {
 
   Future<void> _prepareSubtitlePanelState() async {
     final embedded = _embeddedSubtitleTracks();
-    final selectedFile = _subtitles.any((item) => item.name == _activeSubtitle)
+    final selectedFile = _listedSubtitles.any((item) => item.name == _activeSubtitle)
         ? _activeSubtitle
         : null;
     final selectedId = _activeSubtitle == null
@@ -72,7 +72,7 @@ extension _PlayerSubtitleSheet on _PlayerPageState {
 
   Future<void> _showSubtitles() async {
     final embedded = _embeddedSubtitleTracks();
-    final selectedFile = _subtitles.any((item) => item.name == _activeSubtitle)
+    final selectedFile = _listedSubtitles.any((item) => item.name == _activeSubtitle)
         ? _activeSubtitle
         : null;
     final selectedId = _activeSubtitle == null
@@ -177,6 +177,20 @@ extension _PlayerSubtitleSheet on _PlayerPageState {
             await refreshPanel();
           },
         ),
+        if (!_localPlayback)
+          _settingsTile(
+            title: folioTranslate(I18nKeys.playerSearchOnline),
+            leading: const Icon(Icons.travel_explore),
+            selected: false,
+            onTap: () async {
+              if (_embedSettingsInSidePanel) {
+                _openSidePanelPage(_SplitKind.subtitleSearch);
+                return;
+              }
+              onCloseHost?.call();
+              await _showSubtitleSearch();
+            },
+          ),
         if (embedded.isNotEmpty) ...[
           section(folioTranslate('player.embeddedSubs')),
           for (final track in embedded)
@@ -192,18 +206,33 @@ extension _PlayerSubtitleSheet on _PlayerPageState {
               },
             ),
         ],
-        section(folioTranslate('player.folderSubs')),
-        if (_subtitles.isEmpty)
-          _settingsTile(
-            title: folioTranslate('player.noSubtitleFiles'),
-            selected: false,
-            onTap: () {},
-          )
-        else
-          for (final candidate in _subtitles)
+        if (_subtitles.isNotEmpty || _downloadedSubtitles.isEmpty) ...[
+          section(folioTranslate('player.folderSubs')),
+          if (_subtitles.isEmpty)
+            _settingsTile(
+              title: folioTranslate('player.noSubtitleFiles'),
+              selected: false,
+              onTap: () {},
+            )
+          else
+            for (final candidate in _subtitles)
+              _settingsTile(
+                title: candidate.name,
+                subtitle: candidate.recommended ? folioTranslate('player.nameMatched') : null,
+                selected: candidate.name == selectedFile,
+                wrapTitle: true,
+                onTap: () async {
+                  onCloseHost?.call();
+                  await _loadRemoteSubtitle(candidate);
+                  await refreshPanel();
+                },
+              ),
+        ],
+        if (_downloadedSubtitles.isNotEmpty) ...[
+          section(folioTranslate(I18nKeys.playerDownloadedSubs)),
+          for (final candidate in _downloadedSubtitles)
             _settingsTile(
               title: candidate.name,
-              subtitle: candidate.recommended ? folioTranslate('player.nameMatched') : null,
               selected: candidate.name == selectedFile,
               wrapTitle: true,
               onTap: () async {
@@ -212,7 +241,36 @@ extension _PlayerSubtitleSheet on _PlayerPageState {
                 await refreshPanel();
               },
             ),
+        ],
       ],
     );
+  }
+
+  List<SubtitleCandidate> get _listedSubtitles => [..._subtitles, ..._downloadedSubtitles];
+
+  Future<void> _showSubtitleSearch() async {
+    await _showSheet(
+      (context) => SubtitleSearchPanel(
+        api: widget.api,
+        fileId: _fileId,
+        onApplied: (name) async {
+          Navigator.pop(context);
+          await _applyDownloadedSubtitle(name);
+        },
+      ),
+    );
+  }
+
+  Future<void> _applyDownloadedSubtitle(String name) async {
+    await _loadFolderSubtitles();
+    if (!mounted) return;
+    SubtitleCandidate? match;
+    for (final candidate in _listedSubtitles) {
+      if (candidate.name == name) {
+        match = candidate;
+        break;
+      }
+    }
+    await _loadRemoteSubtitle(match ?? SubtitleCandidate(name: name, score: 0));
   }
 }
