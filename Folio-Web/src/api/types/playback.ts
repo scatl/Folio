@@ -17,6 +17,31 @@ export interface ContinueWatchItem {
   adult?: boolean | null
 }
 
+export interface NowPlayingItem {
+  id: string
+  username: string
+  fileId: number
+  workId: number | null
+  title: string
+  subtitle: string
+  posterUrl: string | null
+  adult?: boolean | null
+  delivery: string
+  action: string
+  quality: string
+  bitrateBps: number | null
+  positionMs: number
+  durationMs: number | null
+  paused: boolean
+  startedAt: string
+  deviceName?: string | null
+}
+
+export interface PlaybackHeartbeat {
+  active: boolean
+  reason?: string | null
+}
+
 export interface PlaybackProgress {
   libraryFileId: number
   workId: number | null

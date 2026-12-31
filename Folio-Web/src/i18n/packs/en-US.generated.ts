@@ -645,7 +645,27 @@ export const messages = {
     "transcodeDisabled": "Video transcoding is off",
     "transcodeFailed": "Transcode failed",
     "transcodeHwInvalid": "Unsupported hardware encoder",
-    "remoteQualityInvalid": "Unsupported remote quality"
+    "remoteQualityInvalid": "Unsupported remote quality",
+    "playbackStopped": "This playback has ended. Press play to continue.",
+    "playbackStoppedAdmin": "An administrator ended this playback. Press play to continue.",
+    "playbackStoppedReplaced": "This playback was replaced by a new one. Press play to continue.",
+    "playbackStoppedIdle": "This playback timed out. Press play to continue.",
+    "playbackSessionGone": "This playback has already ended",
+    "playbackDirectSeek": "Direct play cannot seek like a transcode"
+  },
+  "nowPlaying": {
+    "title": "Now playing",
+    "empty": "Nobody is watching",
+    "emptyHint": "Sessions appear here after playback starts.",
+    "stop": "Stop playback",
+    "stopAsk": "Stop playback for “{name}”?",
+    "stopHint": "Their playback will stop.",
+    "stopped": "Playback stopped",
+    "direct": "Direct play",
+    "paused": "Paused",
+    "bitrate": "{n} Mbps",
+    "watching": "{name} is watching",
+    "loadFailed": "Could not load now playing"
   },
   "wall": {
     "title": "Poster wall",

@@ -645,7 +645,27 @@ export const messages = {
     "transcodeDisabled": "영상 트랜스코딩이 꺼져 있습니다",
     "transcodeFailed": "트랜스코딩에 실패했습니다",
     "transcodeHwInvalid": "지원하지 않는 하드웨어 인코딩입니다",
-    "remoteQualityInvalid": "지원하지 않는 원격 화질입니다"
+    "remoteQualityInvalid": "지원하지 않는 원격 화질입니다",
+    "playbackStopped": "이 재생이 끝났습니다. 재생을 누르면 이어볼 수 있습니다.",
+    "playbackStoppedAdmin": "관리자가 이 재생을 종료했습니다. 재생을 누르면 이어볼 수 있습니다.",
+    "playbackStoppedReplaced": "이 재생이 새 재생으로 바뀌었습니다. 재생을 누르면 이어볼 수 있습니다.",
+    "playbackStoppedIdle": "재생 연결이 시간 초과로 끝났습니다. 재생을 누르면 이어볼 수 있습니다.",
+    "playbackSessionGone": "이 재생은 이미 끝났습니다",
+    "playbackDirectSeek": "직접 재생은 트랜스코딩처럼 탐색할 수 없습니다"
+  },
+  "nowPlaying": {
+    "title": "지금 재생 중",
+    "empty": "지금 시청 중인 사람이 없습니다",
+    "emptyHint": "재생이 시작되면 여기에 나타납니다.",
+    "stop": "재생 종료",
+    "stopAsk": "「{name}」의 재생을 종료할까요?",
+    "stopHint": "상대방의 재생이 멈춥니다.",
+    "stopped": "재생을 종료했습니다",
+    "direct": "직접 재생",
+    "paused": "일시정지",
+    "bitrate": "{n} Mbps",
+    "watching": "{name} 시청 중",
+    "loadFailed": "지금 재생 중 목록을 불러오지 못했습니다"
   },
   "wall": {
     "title": "포스터 벽",

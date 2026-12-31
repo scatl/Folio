@@ -26,6 +26,7 @@ class WallPageViewModel extends Notifier<WallPageUiState> {
   StreamSubscription<ScrapeJobRow>? _doneSub;
   StreamSubscription<int>? _removedSub;
   StreamSubscription<PlaybackProgressEvent>? _playbackSub;
+  Timer? _nowPlayingTimer;
 
   ApiClient get _api => ref.read(apiClientProvider);
 
@@ -36,7 +37,11 @@ class WallPageViewModel extends Notifier<WallPageUiState> {
   @override
   WallPageUiState build() {
     // auth/me 在首页之后才开事件，资料回来时再补上订阅。
-    ref.listen(sessionProvider, (previous, next) => _bindBus());
+    ref.listen(sessionProvider, (previous, next) {
+      _bindBus();
+      if (next.isAdmin && previous?.isAdmin != true) startNowPlayingPoll();
+      if (!next.isAdmin) _nowPlayingTimer?.cancel();
+    });
     _bindBus();
     _searchSub = _searchQueries
         .switchMap((value) {
@@ -48,6 +53,7 @@ class WallPageViewModel extends Notifier<WallPageUiState> {
       _doneSub?.cancel();
       _removedSub?.cancel();
       _playbackSub?.cancel();
+      _nowPlayingTimer?.cancel();
       _searchSub?.cancel();
       _searchQueries.close();
     });
@@ -80,6 +86,7 @@ class WallPageViewModel extends Notifier<WallPageUiState> {
 
   Future<void> boot() async {
     await loadHomeDashboard();
+    startNowPlayingPoll();
   }
 
   Future<void> loadSetup() async {
@@ -220,6 +227,40 @@ class WallPageViewModel extends Notifier<WallPageUiState> {
   }
 
   Future<void> loadHome() => loadHomeDashboard();
+
+  void startNowPlayingPoll() {
+    _nowPlayingTimer?.cancel();
+    if (!ref.read(sessionProvider).isAdmin) {
+      if (state.nowPlaying.isNotEmpty) state = state.copyWith(nowPlaying: const []);
+      return;
+    }
+    unawaited(refreshNowPlaying());
+    _nowPlayingTimer = Timer.periodic(const Duration(seconds: 3), (_) {
+      unawaited(refreshNowPlaying());
+    });
+  }
+
+  Future<void> refreshNowPlaying() async {
+    if (!ref.read(sessionProvider).isAdmin) return;
+    try {
+      final items = await _api.get(
+        ApiPath.playback.now,
+        parser: listParser(NowPlayingItem.fromJson),
+      );
+      if (!ref.mounted) return;
+      state = state.copyWith(nowPlaying: items);
+    } on ApiFailure {
+      // 首页轮询失败时保留上一次列表。
+    }
+  }
+
+  Future<void> stopNowPlaying(String id) async {
+    await _api.delete<bool>(ApiPath.playback.nowOne(id), parser: (_) => true);
+    if (!ref.mounted) return;
+    state = state.copyWith(
+      nowPlaying: state.nowPlaying.where((item) => item.id != id).toList(),
+    );
+  }
 
   Future<void> reloadWatchlist() async {
     try {

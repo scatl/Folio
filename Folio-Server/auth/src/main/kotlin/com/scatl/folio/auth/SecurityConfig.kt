@@ -125,6 +125,7 @@ class SecurityConfig {
                 auth.requestMatchers(HttpMethod.GET, "/api/server/connections").hasRole("ADMIN")
                 auth.requestMatchers(HttpMethod.GET, "/api/server/resources").hasRole("ADMIN")
                 auth.requestMatchers(HttpMethod.PUT, "/api/server/remote").hasRole("ADMIN")
+                auth.requestMatchers("/api/playback/now", "/api/playback/now/**").hasRole("ADMIN")
                 auth.requestMatchers(HttpMethod.GET, "/api/playback/sessions/*/*").permitAll()
                 auth.requestMatchers(HttpMethod.POST, "/api/playback/sessions/*/seek").permitAll()
                 auth.requestMatchers(HttpMethod.DELETE, "/api/playback/sessions/*").permitAll()

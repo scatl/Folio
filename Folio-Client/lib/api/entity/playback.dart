@@ -1,5 +1,81 @@
 import 'package:folio/api/entity/json_decode.dart';
 
+class NowPlayingItem {
+  const NowPlayingItem({
+    required this.id,
+    required this.username,
+    required this.fileId,
+    this.workId,
+    required this.title,
+    required this.subtitle,
+    this.posterUrl,
+    this.adult,
+    required this.delivery,
+    required this.action,
+    required this.quality,
+    this.bitrateBps,
+    required this.positionMs,
+    this.durationMs,
+    required this.paused,
+    required this.startedAt,
+    this.deviceName,
+  });
+
+  final String id;
+  final String username;
+  final int fileId;
+  final int? workId;
+  final String title;
+  final String subtitle;
+  final String? posterUrl;
+  final bool? adult;
+  final String delivery;
+  final String action;
+  final String quality;
+  final int? bitrateBps;
+  final int positionMs;
+  final int? durationMs;
+  final bool paused;
+  final String startedAt;
+  final String? deviceName;
+
+  factory NowPlayingItem.fromJson(Map<String, dynamic> json) {
+    return NowPlayingItem(
+      id: json['id']?.toString() ?? '',
+      username: json['username']?.toString() ?? '',
+      fileId: asInt(json['fileId']),
+      workId: asIntOrNull(json['workId']),
+      title: json['title']?.toString() ?? '',
+      subtitle: json['subtitle']?.toString() ?? '',
+      posterUrl: json['posterUrl']?.toString(),
+      adult: asBoolOrNull(json['adult']),
+      delivery: json['delivery']?.toString() ?? '',
+      action: json['action']?.toString() ?? '',
+      quality: json['quality']?.toString() ?? '',
+      bitrateBps: asIntOrNull(json['bitrateBps']),
+      positionMs: asIntOrNull(json['positionMs']) ?? 0,
+      durationMs: asIntOrNull(json['durationMs']),
+      paused: asBool(json['paused']),
+      startedAt: json['startedAt']?.toString() ?? '',
+      deviceName: json['deviceName']?.toString(),
+    );
+  }
+}
+
+class PlaybackHeartbeat {
+  const PlaybackHeartbeat({required this.active, this.reason});
+
+  final bool active;
+  final String? reason;
+
+  factory PlaybackHeartbeat.fromJson(Map<String, dynamic> json) {
+    return PlaybackHeartbeat(
+      active: asBool(json['active']),
+      reason: json['reason']?.toString(),
+    );
+  }
+}
+
 class PlaybackProgress {
   const PlaybackProgress({
     required this.libraryFileId,

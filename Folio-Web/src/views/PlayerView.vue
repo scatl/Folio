@@ -9,6 +9,7 @@ import {
   getEpisode,
   getFile,
   closePlaybackSession,
+  heartbeatPlaybackSession,
   getFilePlayback,
   getMediaSegments,
   openPlaybackSession,
@@ -748,6 +749,7 @@ function destroyHls() {
 }
 
 function releaseSession() {
+  stopHeartbeat()
   const id = sessionId.value
   if (!id) return
   sessionId.value = null
@@ -760,6 +762,7 @@ function releaseSession() {
 }
 
 async function closeSession() {
+  stopHeartbeat()
   const id = sessionId.value
   sessionId.value = null
   destroyHls()
@@ -845,6 +848,7 @@ async function beginPlayback(fileId: number, startMs: number, generation: number
   useHls.value = opened.delivery === 'hls'
   timelineOriginMs.value = useHls.value ? opened.startMs : 0
   sessionId.value = opened.sessionId
+  startHeartbeat()
   contentUrl.value = opened.url
   await nextTick()
   const video = videoRef.value
@@ -1001,6 +1005,7 @@ function onPause() {
   paused.value = true
   stopTicker()
   showControls()
+  void sendHeartbeat(true)
   if (!videoRef.value?.ended) void reportProgress(true)
 }
 
@@ -1665,6 +1670,63 @@ function startTicker() {
   }, 10_000)
 }
 
+let heartbeatTimer: number | null = null
+
+function currentPositionMs() {
+  const video = videoRef.value
+  if (!video) return 0
+  return timelineOriginMs.value + Math.round((Number.isFinite(video.currentTime) ? video.currentTime : 0) * 1000)
+}
+
+async function sendHeartbeat(pausedNow = paused.value) {
+  const id = sessionId.value
+  if (!id) return
+  try {
+    const beat = await heartbeatPlaybackSession(id, {
+      positionMs: currentPositionMs(),
+      paused: pausedNow,
+    })
+    if (!beat.active && sessionId.value === id) endRemotePlayback(beat.reason)
+  } catch {
+    // 心跳失败不打断当前播放
+  }
+}
+
+function stoppedMessage(reason?: string | null) {
+  if (reason === 'admin') return t('error.playbackStoppedAdmin')
+  if (reason === 'replaced') return t('error.playbackStoppedReplaced')
+  if (reason === 'idle') return t('error.playbackStoppedIdle')
+  return t('error.playbackStopped')
+}
+
+function endRemotePlayback(reason?: string | null) {
+  const video = videoRef.value
+  video?.pause()
+  stopTicker()
+  stopHeartbeat()
+  mediaFailed.value = true
+  mediaDetail.value = stoppedMessage(reason)
+  opening.value = false
+  buffering.value = false
+  void closeSession()
+}
+
+function startHeartbeat() {
+  stopHeartbeat()
+  if (!sessionId.value) return
+  void sendHeartbeat(false)
+  heartbeatTimer = window.setInterval(() => {
+    void sendHeartbeat()
+  }, 4000)
+}
+
+function stopHeartbeat() {
+  if (heartbeatTimer != null) {
+    window.clearInterval(heartbeatTimer)
+    heartbeatTimer = null
+  }
+}
+
 function stopTicker() {
   if (ticker != null) {
     window.clearInterval(ticker)
@@ -1716,6 +1778,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   narrowQuery?.removeEventListener('change', syncNarrow)
   stopTicker()
+  stopHeartbeat()
   stopSkipRepeat()
   if (hideTimer != null) window.clearTimeout(hideTimer)
   if (toastTimer != null) window.clearTimeout(toastTimer)

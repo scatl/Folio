@@ -93,6 +93,8 @@ class _PlayerPageState extends State<PlayerPage> with TickerProviderStateMixin {
   Duration _buffered = Duration.zero;
   bool _playing = false;
   bool _buffering = true;
+  bool _frameReady = false;
+  Rect? _rectAtOpen;
   bool _seeking = false;
   /// 进度条正在拖动时的目标。松手回调丢失时用来补一次跳转。
   int? _sliderDragMs;
@@ -114,6 +116,7 @@ class _PlayerPageState extends State<PlayerPage> with TickerProviderStateMixin {
   Duration? _latestSeek;
   Completer<void>? _seekDone;
   String? _error;
+  bool _remoteStopped = false;
   String? _activeSubtitle;
   final List<SubtitleCandidate> _subtitles = [];
   final Set<String> _externalSubtitles = {};
@@ -130,6 +133,7 @@ class _PlayerPageState extends State<PlayerPage> with TickerProviderStateMixin {
   int _ignoreBelowMs = 10 * 1000;
   int _completeRemainingMs = 30 * 1000;
   Timer? _progressTimer;
+  Timer? _heartbeatTimer;
   int _lastReportedMs = -1;
   late int _fileId;
   late String _fileName;
@@ -244,6 +248,7 @@ class _PlayerPageState extends State<PlayerPage> with TickerProviderStateMixin {
       ),
     );
     _controller = VideoController(_player);
+    _controller.rect.addListener(_syncFrameReady);
     _subscriptions.addAll([
       _player.stream.position.listen((position) {
         if (!mounted || _seeking || _holdProgress) return;
@@ -283,6 +288,7 @@ class _PlayerPageState extends State<PlayerPage> with TickerProviderStateMixin {
         if (!mounted) return;
         setState(() => _buffering = buffering);
       }),
+      _player.stream.width.listen((_) => _syncFrameReady()),
       _player.stream.error.listen((message) {
         if (!mounted || message.isEmpty) return;
         setState(() => _error = message);
@@ -324,6 +330,15 @@ class _PlayerPageState extends State<PlayerPage> with TickerProviderStateMixin {
     _loadVolume();
   }
 
+  void _syncFrameReady() {
+    if (!mounted || _frameReady) return;
+    final rect = _controller.rect.value;
+    final visible = rect != null && rect.width > 1 && rect.height > 1;
+    final ready = visible && (_rectAtOpen == null || rect != _rectAtOpen);
+    if (!ready) return;
+    setState(() => _frameReady = true);
+  }
+
   void _update(VoidCallback fn) {
     if (!mounted) return;
     setState(fn);
@@ -353,6 +368,7 @@ class _PlayerPageState extends State<PlayerPage> with TickerProviderStateMixin {
   @override
   void dispose() {
     _progressTimer?.cancel();
+    _heartbeatTimer?.cancel();
     unawaited(_reportProgress(force: true));
     unawaited(_closePlaybackSession());
     _hideTimer?.cancel();
@@ -362,6 +378,7 @@ class _PlayerPageState extends State<PlayerPage> with TickerProviderStateMixin {
     for (final subscription in _subscriptions) {
       subscription.cancel();
     }
+    _controller.rect.removeListener(_syncFrameReady);
     _player.dispose();
     ScreenBrightness.instance.resetApplicationScreenBrightness().catchError(
       (_) {},
@@ -516,7 +533,9 @@ class _PlayerPageState extends State<PlayerPage> with TickerProviderStateMixin {
     return Stack(
       children: [
         Positioned.fill(
-          child: Video(
+          child: _remoteStopped
+              ? const ColoredBox(color: Colors.black)
+              : Video(
             controller: _controller,
             controls: NoVideoControls,
             subtitleViewConfiguration: const SubtitleViewConfiguration(
@@ -545,7 +564,9 @@ class _PlayerPageState extends State<PlayerPage> with TickerProviderStateMixin {
             onLongPressCancel: _endBoost,
           ),
         ),
-        if (_buffering && !_playing && _error == null)
+        if (!_remoteStopped &&
+            _error == null &&
+            (!_frameReady || _seeking || _scrubbing || _sliderDragMs != null || (_buffering && _playing)))
           const Center(child: CircularProgressIndicator()),
         if (_error != null)
           Center(

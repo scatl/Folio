@@ -44,8 +44,32 @@ extension _PlayerGestures on _PlayerPageState {
 
   Future<void> _togglePlay() async {
     _update(() => _showControls = true);
+    if (_remoteStopped) {
+      await _resumeStoppedPlayback();
+      return;
+    }
     await _player.playOrPause();
     if (_playing) _scheduleHide();
+  }
+
+  Future<void> _resumeStoppedPlayback() async {
+    if (_preparing) return;
+    final resume = _position.inMilliseconds;
+    _update(() => _error = null);
+    await _switchPlayback(
+      fileId: _fileId,
+      fileName: _fileName,
+      posterUrl: _posterUrl,
+      prepareMeta: _prepareMeta,
+      catalog: _catalog,
+      resumePositionMs: resume > 0 ? resume : null,
+    );
+    if (!mounted) return;
+    final sessionId = _sessionId;
+    if (sessionId == null || sessionId.isEmpty) {
+      _remoteStopped = true;
+      _update(() => _error = _stoppedMessage(null));
+    }
   }
 
   void _onSeekStart(DragStartDetails details) {
@@ -192,7 +216,7 @@ extension _PlayerGestures on _PlayerPageState {
     _update(() => _scrubbing = false);
     try {
       await _scheduleSeek(target);
-      if (resume && mounted) await _player.play();
+      if (resume && mounted && !_remoteStopped) await _player.play();
     } catch (_) {}
     if (!mounted) return;
     _showSeekResult(target);
@@ -210,7 +234,7 @@ extension _PlayerGestures on _PlayerPageState {
     });
     try {
       await _scheduleSeek(origin);
-      if (resume && mounted) await _player.play();
+      if (resume && mounted && !_remoteStopped) await _player.play();
     } catch (_) {}
     if (!mounted) return;
     _showSeekResult(origin);
@@ -230,7 +254,7 @@ extension _PlayerGestures on _PlayerPageState {
     _boostRate = _boostAnchor;
     _update(() => _boosting = true);
     await _player.setRate(_boostAnchor);
-    if (!_playing) await _player.play();
+    if (!_playing && !_remoteStopped) await _player.play();
   }
 
   Future<void> _updateBoost(LongPressMoveUpdateDetails details) async {
