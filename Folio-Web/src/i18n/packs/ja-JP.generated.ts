@@ -645,7 +645,27 @@ export const messages = {
     "transcodeDisabled": "映像のトランスコードはオフです",
     "transcodeFailed": "トランスコードに失敗しました",
     "transcodeHwInvalid": "未対応のハードウェアエンコードです",
-    "remoteQualityInvalid": "未対応のリモート画質です"
+    "remoteQualityInvalid": "未対応のリモート画質です",
+    "playbackStopped": "この再生は終了しました。再生を押すと続けられます。",
+    "playbackStoppedAdmin": "管理者がこの再生を終了しました。再生を押すと続けられます。",
+    "playbackStoppedReplaced": "この再生は新しい再生に置き換えられました。再生を押すと続けられます。",
+    "playbackStoppedIdle": "再生の接続がタイムアウトしました。再生を押すと続けられます。",
+    "playbackSessionGone": "この再生はすでに終了しています",
+    "playbackDirectSeek": "直接再生ではトランスコードと同じシークはできません"
+  },
+  "nowPlaying": {
+    "title": "再生中",
+    "empty": "いま視聴している人はいません",
+    "emptyHint": "再生が始まると、ここに表示されます。",
+    "stop": "再生を終了",
+    "stopAsk": "「{name}」の再生を終了しますか？",
+    "stopHint": "相手の再生が止まります。",
+    "stopped": "再生を終了しました",
+    "direct": "直接再生",
+    "paused": "一時停止",
+    "bitrate": "{n} Mbps",
+    "watching": "{name} が視聴中",
+    "loadFailed": "再生中の情報を読み込めませんでした"
   },
   "wall": {
     "title": "ポスター一覧",

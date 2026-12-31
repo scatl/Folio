@@ -1,5 +1,7 @@
 package com.scatl.folio.playback
 
+import com.scatl.folio.auth.DeviceService
+import jakarta.servlet.http.HttpServletRequest
 import jakarta.validation.Valid
 import org.springframework.security.core.Authentication
 import org.springframework.validation.annotation.Validated
@@ -22,22 +24,50 @@ import java.nio.file.Files
 class PlaybackController(
     private val playback: PlaybackProgressService,
     private val sessions: PlaybackSessionService,
+    private val nowPlaying: NowPlayingService,
+    private val devices: DeviceService,
 ) {
+    @GetMapping("/now")
+    fun now(): List<NowPlayingItemView> = nowPlaying.list()
+
+    @DeleteMapping("/now/{id}")
+    fun stopNow(@PathVariable id: String): Map<String, Boolean> {
+        nowPlaying.stop(id)
+        return mapOf("stopped" to true)
+    }
     @GetMapping("/config")
     fun config(): PlaybackConfigView = sessions.config()
 
     @PostMapping("/sessions")
     fun open(
         authentication: Authentication,
+        request: HttpServletRequest,
         @RequestParam fileId: Long,
         @Valid @RequestBody body: PlaybackOpenRequest,
-    ): PlaybackOpenView = sessions.open(authentication.name, fileId, body)
+    ): PlaybackOpenView {
+        val userId = playback.requireUserId(authentication.name)
+        val session = request.getSession(false)
+        val deviceId = session?.getAttribute(DeviceService.SESSION_DEVICE_ID) as? String
+        val deviceName = devices.displayName(
+            userId,
+            deviceId,
+            request.getHeader(DeviceService.DEVICE_NAME_HEADER),
+        )
+        return sessions.open(authentication.name, fileId, body, deviceId, deviceName)
+    }
 
     @PostMapping("/sessions/{id}/seek")
     fun seek(
         @PathVariable id: String,
         @Valid @RequestBody body: PlaybackSeekRequest,
     ): PlaybackOpenView = sessions.seek(id, body.positionMs)
+
+    @PostMapping("/sessions/{id}/heartbeat")
+    fun heartbeat(
+        authentication: Authentication,
+        @PathVariable id: String,
+        @Valid @RequestBody body: PlaybackHeartbeatRequest,
+    ): PlaybackHeartbeatView = sessions.heartbeat(authentication.name, id, body)
 
     @DeleteMapping("/sessions/{id}")
     fun close(@PathVariable id: String): Map<String, Boolean> {
@@ -65,7 +95,11 @@ class PlaybackController(
     fun upsert(
         authentication: Authentication,
         @Valid @RequestBody body: PlaybackProgressUpsertRequest,
-    ): PlaybackProgressView = playback.upsert(authentication.name, body)
+    ): PlaybackProgressView {
+        val view = playback.upsert(authentication.name, body)
+        sessions.noteProgress(authentication.name, body.libraryFileId, body.positionMs)
+        return view
+    }
 
     @GetMapping("/progress")
     fun getForFile(

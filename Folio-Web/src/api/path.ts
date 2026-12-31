@@ -55,8 +55,11 @@ export const ApiPath = {
   playback: {
     progress: '/api/playback/progress',
     continueWatching: '/api/playback/continue',
+    now: '/api/playback/now',
+    nowOne: (id: string) => `/api/playback/now/${id}`,
     sessions: (fileId: number) => `/api/playback/sessions?fileId=${fileId}`,
     sessionSeek: (id: string) => `/api/playback/sessions/${id}/seek`,
+    sessionHeartbeat: (id: string) => `/api/playback/sessions/${id}/heartbeat`,
     session: (id: string) => `/api/playback/sessions/${id}`,
     workProgress: (workId: number) => `/api/playback/progress/work/${workId}`,
     workWatch: (workId: number) => `/api/playback/works/${workId}`,

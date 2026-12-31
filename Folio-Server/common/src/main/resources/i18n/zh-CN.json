@@ -644,7 +644,27 @@
     "transcodeDisabled": "已关闭视频转码",
     "transcodeFailed": "转码失败",
     "transcodeHwInvalid": "不支持的硬件编码",
-    "remoteQualityInvalid": "不支持的外网画质"
+    "remoteQualityInvalid": "不支持的外网画质",
+    "playbackStopped": "这次播放已结束。点播放可以继续观看。",
+    "playbackStoppedAdmin": "管理员结束了这次播放。点播放可以继续观看。",
+    "playbackStoppedReplaced": "这次播放已被新的播放替换。点播放可以继续观看。",
+    "playbackStoppedIdle": "播放连接已超时结束。点播放可以继续观看。",
+    "playbackSessionGone": "这次播放已经结束",
+    "playbackDirectSeek": "直放不能按转码方式跳转"
+  },
+  "nowPlaying": {
+    "title": "正在播放",
+    "empty": "当前没有人在看",
+    "emptyHint": "有人开始播放后，会出现在这里。",
+    "stop": "结束播放",
+    "stopAsk": "结束「{name}」的播放？",
+    "stopHint": "对方的播放会停下。",
+    "stopped": "已结束这次播放",
+    "direct": "直放",
+    "paused": "已暂停",
+    "bitrate": "{n} Mbps",
+    "watching": "{name} 正在看",
+    "loadFailed": "正在播放加载失败"
   },
   "wall": {
     "title": "海报墙",

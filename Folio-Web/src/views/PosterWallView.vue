@@ -2,9 +2,9 @@
 import { useI18n } from 'vue-i18n'
 import { computed, nextTick, onActivated, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
-import { deleteLibrary, getHome, getScrapeJobStats, getSettings, getWatchlist, getWorkCard, listLibraries, listLibraryCollections, listPlaylists, listReviewFiles, listWorks, putWorkWatch, reorderLibraries, scanLibrary } from '../api/client'
+import { deleteLibrary, getHome, getScrapeJobStats, getSettings, getWatchlist, getWorkCard, listLibraries, listLibraryCollections, listNowPlaying, listPlaylists, listReviewFiles, listWorks, putWorkWatch, reorderLibraries, scanLibrary, stopNowPlaying } from '../api/client'
 import { subscribeScrapeEvents } from '../api/events'
-import type { CollectionCard, ContinueWatchItem, LibraryIcon, MediaLibrary, PlaylistSummary, ScrapeJobRow, WatchlistItem, WorkCard } from '../api/types'
+import type { CollectionCard, ContinueWatchItem, LibraryIcon, MediaLibrary, NowPlayingItem, PlaylistSummary, ScrapeJobRow, WatchlistItem, WorkCard } from '../api/types'
 import { currentUser, signOut } from '../auth/session'
 import BrowseFilters from '../components/BrowseFilters.vue'
 import CreateLibraryDialog from '../components/CreateLibraryDialog.vue'
@@ -15,6 +15,7 @@ import EmptyState from '../components/EmptyState.vue'
 import LoadingState from '../components/LoadingState.vue'
 import PosterCard from '../components/PosterCard.vue'
 import PosterMedia from '../components/PosterMedia.vue'
+import NowPlayingDialog from '../components/NowPlayingDialog.vue'
 import PosterWallSkeleton from '../components/PosterWallSkeleton.vue'
 import { browseActive, browseParams, emptyBrowseFilter } from '../lib/browse'
 import { confirmDialog } from '../lib/confirm'
@@ -64,6 +65,11 @@ const homeLibrariesOk = ref(false)
 const homeRecentOk = ref(false)
 const error = ref<string | null>(null)
 const taskBadge = ref(0)
+const nowPlaying = ref<NowPlayingItem[]>([])
+const nowPlayingOpen = ref(false)
+const nowPlayingError = ref<string | null>(null)
+const nowPlayingStoppingId = ref<string | null>(null)
+let nowPlayingTimer: number | null = null
 const showCreateLibrary = ref(false)
 const editingLibrary = ref<MediaLibrary | null>(null)
 const deletingLibraryId = ref<number | null>(null)
@@ -540,6 +546,61 @@ function openLogs() {
 function openResources() {
   closeNav()
   void router.push({ name: 'resources' })
+}
+
+async function refreshNowPlaying() {
+  if (!isAdmin.value) {
+    nowPlaying.value = []
+    return
+  }
+  try {
+    nowPlaying.value = await listNowPlaying()
+    nowPlayingError.value = null
+  } catch (e) {
+    nowPlayingError.value = e instanceof Error ? e.message : t(I18nKeys.nowPlaying.loadFailed)
+  }
+}
+
+function startNowPlayingPoll() {
+  if (nowPlayingTimer != null) window.clearInterval(nowPlayingTimer)
+  nowPlayingTimer = null
+  if (!isAdmin.value) return
+  void refreshNowPlaying()
+  nowPlayingTimer = window.setInterval(() => {
+    void refreshNowPlaying()
+  }, 3000)
+}
+
+function openNowPlaying() {
+  nowPlayingOpen.value = true
+  void refreshNowPlaying()
+}
+
+function openNowPlayingWork(item: NowPlayingItem) {
+  if (item.workId == null) return
+  nowPlayingOpen.value = false
+  openWork(item.workId)
+}
+
+async function stopNowPlayingItem(item: NowPlayingItem) {
+  const ok = await confirmDialog({
+    title: t(I18nKeys.nowPlaying.stop),
+    message: `${t(I18nKeys.nowPlaying.stopAsk, { name: item.title })}\n${t(I18nKeys.nowPlaying.stopHint)}`,
+    confirmLabel: t(I18nKeys.nowPlaying.stop),
+    danger: true,
+  })
+  if (!ok) return
+  nowPlayingStoppingId.value = item.id
+  try {
+    await stopNowPlaying(item.id)
+    nowPlaying.value = nowPlaying.value.filter((row) => row.id !== item.id)
+    showToast(t(I18nKeys.nowPlaying.stopped))
+  } catch (e) {
+    showToast(e instanceof Error ? e.message : t(I18nKeys.nowPlaying.loadFailed))
+    void refreshNowPlaying()
+  } finally {
+    nowPlayingStoppingId.value = null
+  }
 }
 
 async function logout() {
@@ -1309,6 +1370,7 @@ onMounted(async () => {
   }
   await applyRoute()
   if (isAdmin.value) {
+    startNowPlayingPoll()
     void loadTaskBadge()
     void listReviewFiles({ page: 0, size: 1 })
       .then((data) => {
@@ -1346,6 +1408,7 @@ onActivated(() => {
   restoreScroll()
   void loadTmdbStatus()
   void refreshContinueScroll()
+  if (isAdmin.value) void refreshNowPlaying()
   if (wallSeen) {
     void refreshWatchlist()
     void refreshPlaylists()
@@ -1433,6 +1496,8 @@ onBeforeUnmount(() => {
   if (searchTimer) clearTimeout(searchTimer)
   if (toastTimer != null) window.clearTimeout(toastTimer)
   if (badgeTimer != null) window.clearTimeout(badgeTimer)
+  if (nowPlayingTimer != null) window.clearInterval(nowPlayingTimer)
+  nowPlayingTimer = null
   unsubscribeEvents?.()
   unsubscribeEvents = null
 })
@@ -1635,7 +1700,6 @@ onBeforeUnmount(() => {
       <template v-if="isHome">
         <header class="masthead home-masthead" :class="{ onboarding: noLibraries && !librariesLoading, searching: homeSearching }">
           <div v-if="!homeSearching" class="brand-block">
-            <p class="brand-mark">Folio</p>
             <h1>Folio</h1>
             <p v-if="noLibraries && !librariesLoading && isAdmin && tmdbConfigured === false" class="lede">
               {{ t('wall.needTmdbScrape') }}
@@ -1646,7 +1710,6 @@ onBeforeUnmount(() => {
             <p v-else-if="noLibraries && !librariesLoading" class="lede">
               {{ t('wall.noLibraries') }}。{{ t('wall.askAdmin') }}
             </p>
-            <p v-else class="lede">{{ t('wall.homeRecentLede') }}</p>
           </div>
           <div v-else class="brand-block">
             <button type="button" class="review-link search-back" @click="leaveSearch">
@@ -1677,7 +1740,11 @@ onBeforeUnmount(() => {
             >
               {{ t('wall.createLibrary') }}
             </button>
-            <button v-else-if="isAdmin && !librariesLoading && !noLibraries && !homeSearching" type="button" class="review-link" @click="openTasks">
+            <button v-if="isAdmin && isHome && !homeSearching" type="button" class="review-link" @click="openNowPlaying">
+              {{ t(I18nKeys.nowPlaying.title) }}
+              <span v-if="nowPlaying.length" class="badge">{{ nowPlaying.length }}</span>
+            </button>
+            <button v-if="isAdmin && !librariesLoading && !noLibraries && !homeSearching" type="button" class="review-link" @click="openTasks">
               {{ t('nav.tasks') }}
               <span v-if="taskBadge > 0" class="badge">{{ taskBadge }}</span>
             </button>
@@ -2105,6 +2172,17 @@ onBeforeUnmount(() => {
 
     <p v-if="toast" class="toast" role="status">{{ toast }}</p>
 
+    <Transition name="folio-dialog">
+      <NowPlayingDialog
+        v-if="nowPlayingOpen"
+        :items="nowPlaying"
+        :error="nowPlayingError"
+        :stopping-id="nowPlayingStoppingId"
+        @close="nowPlayingOpen = false"
+        @open="openNowPlayingWork"
+        @stop="stopNowPlayingItem"
+      />
+    </Transition>
     <Transition name="folio-dialog">
       <CreateLibraryDialog
         v-if="showCreateLibrary"

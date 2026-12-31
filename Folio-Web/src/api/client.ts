@@ -44,10 +44,13 @@ export {
   getFilePlayback,
   getWorkPlayback,
   getWorkWatch,
+  heartbeatPlaybackSession,
+  listNowPlaying,
   openPlaybackSession,
   putPlaybackProgress,
   putWorkWatch,
   seekPlaybackSession,
+  stopNowPlaying,
 } from './client/playback'
 export { getWatchlist, getWorkWanted, putWorkWanted } from './client/watchlist'
 export {

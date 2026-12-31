@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:folio/api/entity/models.dart';
 import 'package:folio/http/api_client.dart';
 import 'package:folio/wall/browse_filter.dart';
+import 'package:folio/play/format.dart';
 import 'package:folio/play/play_continue.dart';
 import 'package:folio/router/router_path.dart';
 import 'package:folio/session/session_view_model.dart';
@@ -16,6 +17,7 @@ import 'package:folio/widget/dialog/confirm_dialog.dart';
 import 'package:folio/widget/dialog/select_dialog.dart';
 import 'package:folio/widget/folio_nav_icon.dart';
 import 'package:folio/widget/folio_widgets.dart';
+import 'package:folio/widget/sheet/blur_modal_bottom_sheet.dart';
 import 'package:folio/widget/refresh/paged_refresh_list.dart';
 import 'package:folio/widget/refresh/paged_refresh_state.dart';
 import 'package:folio/i18n/folio_i18n.dart';
@@ -445,7 +447,7 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
             final t = Curves.easeOutCubic.transform(_searchAnim.value);
             final admin = ref.watch(sessionProvider.select((session) => session.isAdmin));
             final trailing = _isHome
-                ? (hasLibraries && admin ? _taskButton() : null)
+                ? (admin ? _homeAdminActions(ui, vm, hasLibraries) : null)
                 : (ui.library?.canWrite == true || admin ? _libraryMenu(ui, vm) : null);
             return Row(
               children: [
@@ -715,6 +717,166 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
           context.go(RouterPath.home);
         }
       }
+    }
+  }
+
+  Widget _homeAdminActions(WallPageUiState ui, WallPageViewModel vm, bool hasLibraries) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        IconButton(
+          tooltip: _t(I18nKeys.nowPlayingTitle),
+          onPressed: () => unawaited(_openNowPlaying(vm)),
+          icon: Badge(
+            isLabelVisible: ui.nowPlaying.isNotEmpty,
+            label: Text('${ui.nowPlaying.length}'),
+            backgroundColor: FolioColors.copper,
+            textColor: const Color(0xFF1A1208),
+            child: const Icon(Icons.play_circle_outline, color: FolioColors.ink),
+          ),
+        ),
+        if (hasLibraries) _taskButton(),
+      ],
+    );
+  }
+
+  Future<void> _openNowPlaying(WallPageViewModel vm) async {
+    await vm.refreshNowPlaying();
+    if (!mounted) return;
+    await showFolioSheet<void>(
+      context: context,
+      builder: (sheetContext) {
+        return Consumer(
+          builder: (context, ref, _) {
+            final items = ref.watch(wallPageProvider.select((state) => state.nowPlaying));
+            return SizedBox(
+              width: double.infinity,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(_t(I18nKeys.nowPlayingTitle), style: folioDisplay(size: 20)),
+                    const SizedBox(height: 14),
+                    if (items.isEmpty)
+                      EmptyHint(
+                        title: _t(I18nKeys.nowPlayingEmpty),
+                        body: _t(I18nKeys.nowPlayingEmptyHint),
+                      )
+                    else
+                      ConstrainedBox(
+                        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.55),
+                        child: ListView.separated(
+                          shrinkWrap: true,
+                          itemCount: items.length,
+                          separatorBuilder: (_, _) => const SizedBox(height: 14),
+                          itemBuilder: (context, index) => _nowPlayingTile(items[index], vm, closeOnOpen: true),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _nowPlayingTile(NowPlayingItem item, WallPageViewModel vm, {bool closeOnOpen = false}) {
+    final meta = [
+      _nowPlayingAction(item),
+      if (item.bitrateBps != null && item.bitrateBps! > 0)
+        _t(I18nKeys.nowPlayingBitrate, {
+          'n': item.bitrateBps! >= 10_000_000
+              ? (item.bitrateBps! / 1_000_000).toStringAsFixed(0)
+              : (item.bitrateBps! / 1_000_000).toStringAsFixed(1),
+        }),
+      if (item.paused) _t(I18nKeys.nowPlayingPaused),
+      formatDuration(Duration(milliseconds: item.positionMs)),
+    ].where((part) => part.isNotEmpty).join(' · ');
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: InkWell(
+            onTap: item.workId == null
+                ? null
+                : () {
+                    if (closeOnOpen) Navigator.of(context).pop();
+                    context.push(RouterPath.work(item.workId!));
+                  },
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: 48,
+                  child: AspectRatio(
+                    aspectRatio: 2 / 3,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(6),
+                      child: PosterImage(url: item.posterUrl, fallback: item.title, adult: item.adult),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      if (item.subtitle.isNotEmpty)
+                        Text(item.subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: FolioColors.inkMuted, fontSize: 12)),
+                      Text(
+                        [
+                          _t(I18nKeys.nowPlayingWatching, {'name': item.username}),
+                          if (item.deviceName != null && item.deviceName!.trim().isNotEmpty) item.deviceName!.trim(),
+                        ].join(' · '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: FolioColors.inkMuted, fontSize: 12),
+                      ),
+                      Text(meta, style: const TextStyle(color: FolioColors.inkFaint, fontSize: 12)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        TextButton(
+          onPressed: () => unawaited(_stopNowPlaying(item, vm)),
+          child: Text(_t(I18nKeys.nowPlayingStop)),
+        ),
+      ],
+    );
+  }
+
+  String _nowPlayingAction(NowPlayingItem item) {
+    if (item.delivery == 'direct' || item.action == 'direct') return _t(I18nKeys.nowPlayingDirect);
+    if (item.action == 'remux') return _t(I18nKeys.resourcesActionRemux);
+    if (item.action == 'audio') return _t(I18nKeys.resourcesActionAudio);
+    if (item.action == 'video') return _t(I18nKeys.resourcesActionVideo);
+    return item.action;
+  }
+
+  Future<void> _stopNowPlaying(NowPlayingItem item, WallPageViewModel vm) async {
+    final ok = await ConfirmDialog.show(
+      context,
+      title: _t(I18nKeys.nowPlayingStop),
+      message: '${_t(I18nKeys.nowPlayingStopAsk, {'name': item.title})}\n${_t(I18nKeys.nowPlayingStopHint)}',
+      confirmText: _t(I18nKeys.nowPlayingStop),
+      destructive: true,
+    );
+    if (ok != true || !mounted) return;
+    try {
+      await vm.stopNowPlaying(item.id);
+    } on ApiFailure catch (failure) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(ref.read(folioI18nProvider).localize(failure.message, failure.args))),
+      );
     }
   }
 

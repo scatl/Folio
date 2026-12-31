@@ -32,6 +32,7 @@ class PlaybackSessionService(
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
     private val sessions = ConcurrentHashMap<String, LiveSession>()
+    private val ended = ConcurrentHashMap<String, EndedSession>()
     private val ffmpegInfo by lazy { probeFfmpeg() }
 
     fun config(): PlaybackConfigView {
@@ -42,7 +43,7 @@ class PlaybackSessionService(
     fun transcodeDirectory(): Path = root()
 
     fun liveSessions(): List<PlaybackLiveSessionView> =
-        sessions.values.map { session ->
+        sessions.values.filter { it.delivery == PlaybackDelivery.HLS }.map { session ->
             val process = session.process
             PlaybackLiveSessionView(
                 id = session.id,
@@ -55,6 +56,59 @@ class PlaybackSessionService(
             )
         }.sortedWith(compareBy({ it.fileName }, { it.id }))
 
+    fun watchSessions(): List<PlaybackWatchSession> =
+        sessions.values.map { session ->
+            PlaybackWatchSession(
+                id = session.id,
+                userId = session.userId,
+                fileId = session.fileId,
+                fileName = Path.of(session.input).fileName?.toString() ?: session.input,
+                delivery = session.delivery.name.lowercase(),
+                action = session.action.name.lowercase(),
+                quality = session.choice.appliedQuality,
+                bitrateBps = session.bitrateBps,
+                hardware = if (session.delivery == PlaybackDelivery.HLS) hardwareOf(session.process) else null,
+                positionMs = session.positionMs,
+                durationMs = session.durationMs,
+                paused = session.paused,
+                startedAt = session.startedAt.toString(),
+                deviceName = session.deviceName,
+            )
+        }.sortedByDescending { it.startedAt }
+
+    fun heartbeat(username: String, id: String, body: PlaybackHeartbeatRequest): PlaybackHeartbeatView {
+        val userId = progress.requireUserId(username)
+        val session = sessions[id]
+        if (session == null) {
+            val end = ended[id]
+            val reason = if (end != null && end.userId == userId) end.reason else null
+            return PlaybackHeartbeatView(active = false, reason = reason)
+        }
+        if (session.userId != userId) return PlaybackHeartbeatView(active = false)
+        session.lastAccess = Instant.now()
+        body.positionMs?.let { session.positionMs = it.coerceAtLeast(0) }
+        body.paused?.let { session.paused = it }
+        return PlaybackHeartbeatView(active = true)
+    }
+
+    fun noteProgress(username: String, fileId: Long, positionMs: Long) {
+        val userId = runCatching { progress.requireUserId(username) }.getOrNull() ?: return
+        sessions.values
+            .filter { it.userId == userId && it.fileId == fileId }
+            .forEach { session ->
+                session.lastAccess = Instant.now()
+                session.positionMs = positionMs.coerceAtLeast(0)
+                session.paused = false
+            }
+    }
+
+    fun stopForAdmin(id: String) {
+        if (sessions[id] == null) {
+            throw ResponseStatusException(HttpStatus.NOT_FOUND, "error.playbackSessionGone")
+        }
+        discard(id, "admin")
+    }
+
     private fun hardwareOf(process: Process?): String {
         val text = process?.info()?.arguments()?.orElse(null)?.joinToString(" ").orEmpty().lowercase()
         return when {
@@ -64,10 +118,17 @@ class PlaybackSessionService(
         }
     }
 
-    fun open(username: String, fileId: Long, body: PlaybackOpenRequest): PlaybackOpenView {
+    fun open(
+        username: String,
+        fileId: Long,
+        body: PlaybackOpenRequest,
+        deviceId: String? = null,
+        deviceName: String? = null,
+    ): PlaybackOpenView {
         access.requireFileReadable(fileId)
         val userId = progress.requireUserId(username)
-        discardOwned(userId)
+        val device = deviceId?.trim()?.takeIf { it.isNotEmpty() }
+        discardConflicts(userId, device, fileId)
         val file = loadFile(fileId)
         val choice = decide(file, body)
         if (choice.failure != null) {
@@ -89,8 +150,26 @@ class PlaybackSessionService(
             body.hdr,
         )
         if (choice.delivery == PlaybackDelivery.DIRECT) {
+            val id = UUID.randomUUID().toString()
+            sessions[id] = LiveSession(
+                id = id,
+                userId = userId,
+                fileId = fileId,
+                input = file.locator,
+                dir = null,
+                delivery = PlaybackDelivery.DIRECT,
+                action = choice.action,
+                choice = choice,
+                durationMs = file.durationMs,
+                sourceHeight = file.videoHeight,
+                startMs = 0,
+                bitrateBps = bitrateOf(file, choice),
+                positionMs = startMs,
+                deviceId = device,
+                deviceName = deviceName?.trim()?.takeIf { it.isNotEmpty() },
+            )
             return PlaybackOpenView(
-                sessionId = null,
+                sessionId = id,
                 delivery = "direct",
                 action = choice.action.name.lowercase(),
                 url = "/api/library/files/$fileId/content",
@@ -115,11 +194,16 @@ class PlaybackSessionService(
             fileId = fileId,
             input = file.locator,
             dir = dir,
+            delivery = PlaybackDelivery.HLS,
             action = choice.action,
             choice = choice,
             durationMs = file.durationMs,
             sourceHeight = file.videoHeight,
             startMs = startMs,
+            bitrateBps = bitrateOf(file, choice),
+            positionMs = startMs,
+            deviceId = device,
+            deviceName = deviceName?.trim()?.takeIf { it.isNotEmpty() },
         )
         sessions[id] = session
         try {
@@ -149,11 +233,17 @@ class PlaybackSessionService(
 
     fun seek(id: String, positionMs: Long): PlaybackOpenView {
         val session = sessions[id] ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "error.fileNotFound")
+        val dir = session.dir
+        if (session.delivery != PlaybackDelivery.HLS || dir == null) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.playbackDirectSeek")
+        }
         synchronized(session) {
             stopProcess(session)
-            clearDir(session.dir)
+            clearDir(dir)
             session.startMs = positionMs.coerceAtLeast(0)
+            session.positionMs = session.startMs
             session.lastAccess = Instant.now()
+            session.paused = false
             if (!launch(session)) {
                 throw ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "error.transcodeFailed")
             }
@@ -175,8 +265,9 @@ class PlaybackSessionService(
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "error.empty")
         }
         val session = sessions[id] ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "error.fileNotFound")
+        val dir = session.dir ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "error.fileNotFound")
         session.lastAccess = Instant.now()
-        val path = session.dir.resolve(name)
+        val path = dir.resolve(name)
         if (!Files.isRegularFile(path)) {
             throw ResponseStatusException(HttpStatus.NOT_FOUND, "error.fileNotFound")
         }
@@ -200,7 +291,9 @@ class PlaybackSessionService(
     @Scheduled(fixedDelay = 20_000)
     fun reapIdle() {
         val cutoff = Instant.now().minusSeconds(IDLE_SECONDS)
-        sessions.values.filter { it.lastAccess.isBefore(cutoff) }.forEach { discard(it.id) }
+        sessions.values.filter { it.lastAccess.isBefore(cutoff) }.forEach { discard(it.id, "idle") }
+        val expireBefore = Instant.now().minusSeconds(ENDED_KEEP_SECONDS)
+        ended.entries.removeIf { it.value.endedAt.isBefore(expireBefore) }
     }
 
     @PreDestroy
@@ -258,17 +351,18 @@ class PlaybackSessionService(
             hardware,
             info.zscale,
         )
+        val dir = session.dir ?: return false
         for (args in attempts) {
-            clearDir(session.dir)
+            clearDir(dir)
             val started = System.nanoTime()
             val process = ProcessBuilder(args)
-                .directory(session.dir.toFile())
-                .redirectError(ProcessBuilder.Redirect.appendTo(session.dir.resolve("ffmpeg.log").toFile()))
+                .directory(dir.toFile())
+                .redirectError(ProcessBuilder.Redirect.appendTo(dir.resolve("ffmpeg.log").toFile()))
                 .start()
             session.process = process
             log.info("转码启动 fileId={} session={} args={}", session.fileId, session.id, args.joinToString(" "))
             val timeout = if (session.action == PlaybackAction.VIDEO) VIDEO_START_SECONDS else START_SECONDS
-            if (waitForPlaylist(process, session.dir, timeout)) {
+            if (waitForPlaylist(process, dir, timeout)) {
                 log.info(
                     "转码已出片 fileId={} session={} elapsedMs={}",
                     session.fileId,
@@ -279,7 +373,7 @@ class PlaybackSessionService(
             }
             val alive = process.isAlive
             val exit = if (alive) null else runCatching { process.exitValue() }.getOrNull()
-            val stderr = logTail(session.dir.resolve("ffmpeg.log"))
+            val stderr = logTail(dir.resolve("ffmpeg.log"))
             stopProcess(session)
             log.warn(
                 "转码未出片 fileId={} session={} elapsedMs={} alive={} exit={} stderr={}",
@@ -326,17 +420,33 @@ class PlaybackSessionService(
         return active < limit
     }
 
-    private fun discardOwned(userId: Long) {
-        sessions.values.filter { it.userId == userId }.map { it.id }.toList().forEach { discard(it) }
+    private fun discardConflicts(userId: Long, deviceId: String?, fileId: Long) {
+        sessions.values
+            .filter { session ->
+                session.userId == userId && (
+                    session.fileId == fileId ||
+                        if (deviceId == null) session.deviceId.isNullOrBlank() else session.deviceId == deviceId
+                    )
+            }
+            .map { it.id }
+            .toList()
+            .forEach { discard(it, "replaced") }
     }
 
-    private fun discard(id: String) {
+    private fun discard(id: String, reason: String = "closed") {
         val session = sessions.remove(id) ?: return
-        log.info("转码结束 fileId={} session={}", session.fileId, id)
+        ended[id] = EndedSession(session.userId, reason, Instant.now())
+        log.info("转码结束 fileId={} session={} reason={}", session.fileId, id, reason)
         synchronized(session) {
             stopProcess(session)
-            runCatching { dirDelete(session.dir) }
+            session.dir?.let { dir -> runCatching { dirDelete(dir) } }
         }
+    }
+
+    private fun bitrateOf(file: com.scatl.folio.entity.LibraryFile, choice: PlaybackChoice): Long? {
+        val target = choice.targetVideoBitrate?.takeIf { it > 0 }
+        if (choice.action == PlaybackAction.VIDEO && target != null) return target
+        return file.videoBitrate?.takeIf { it > 0 }
     }
 
     private fun stopProcess(session: LiveSession) {
@@ -405,16 +515,29 @@ class PlaybackSessionService(
         val userId: Long,
         val fileId: Long,
         val input: String,
-        val dir: Path,
+        val dir: Path?,
+        val delivery: PlaybackDelivery,
         val action: PlaybackAction,
         val choice: PlaybackChoice,
         val durationMs: Long?,
         val sourceHeight: Int?,
         var startMs: Long,
+        val bitrateBps: Long?,
+        var positionMs: Long,
+        val deviceId: String? = null,
+        val deviceName: String? = null,
     ) {
         var process: Process? = null
+        var paused: Boolean = false
+        val startedAt: Instant = Instant.now()
         @Volatile var lastAccess: Instant = Instant.now()
     }
+
+    private data class EndedSession(
+        val userId: Long,
+        val reason: String,
+        val endedAt: Instant,
+    )
 
     private data class FfmpegInfo(
         val binary: String,
@@ -426,6 +549,7 @@ class PlaybackSessionService(
 
     companion object {
         private const val IDLE_SECONDS = 120L
+        private const val ENDED_KEEP_SECONDS = 300L
         private const val START_SECONDS = 25L
         private const val VIDEO_START_SECONDS = 90L
         private val FILE_NAME = Regex("^(index\\.m3u8|init\\.mp4|seg_\\d+\\.m4s)$")

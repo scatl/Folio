@@ -13,6 +13,7 @@ class WallPageUiState {
     this.continueWatching = const [],
     this.watchlist = const [],
     this.playlists = const [],
+    this.nowPlaying = const [],
     this.homeLibrariesOk = false,
     this.homeRecentOk = false,
     this.homeContinueOk = false,
@@ -56,6 +57,7 @@ class WallPageUiState {
   final List<ContinueWatchItem> continueWatching;
   final List<WatchlistItem> watchlist;
   final List<PlaylistSummary> playlists;
+  final List<NowPlayingItem> nowPlaying;
   final bool homeLibrariesOk;
   final bool homeRecentOk;
   final bool homeContinueOk;
@@ -127,6 +129,7 @@ class WallPageUiState {
     List<ContinueWatchItem>? continueWatching,
     List<WatchlistItem>? watchlist,
     List<PlaylistSummary>? playlists,
+    List<NowPlayingItem>? nowPlaying,
     bool? homeLibrariesOk,
     bool? homeRecentOk,
     bool? homeContinueOk,
@@ -170,6 +173,7 @@ class WallPageUiState {
       continueWatching: continueWatching ?? this.continueWatching,
       watchlist: watchlist ?? this.watchlist,
       playlists: playlists ?? this.playlists,
+      nowPlaying: nowPlaying ?? this.nowPlaying,
       homeLibrariesOk: homeLibrariesOk ?? this.homeLibrariesOk,
       homeRecentOk: homeRecentOk ?? this.homeRecentOk,
       homeContinueOk: homeContinueOk ?? this.homeContinueOk,

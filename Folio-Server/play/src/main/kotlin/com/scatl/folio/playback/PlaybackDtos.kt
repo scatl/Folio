@@ -23,6 +23,54 @@ data class PlaybackLiveSessionView(
     val alive: Boolean,
 )
 
+data class PlaybackWatchSession(
+    val id: String,
+    val userId: Long,
+    val fileId: Long,
+    val fileName: String,
+    val delivery: String,
+    val action: String,
+    val quality: String,
+    val bitrateBps: Long?,
+    val hardware: String?,
+    val positionMs: Long,
+    val durationMs: Long?,
+    val paused: Boolean,
+    val startedAt: String,
+    val deviceName: String? = null,
+)
+
+data class PlaybackHeartbeatRequest(
+    @field:Min(0)
+    val positionMs: Long? = null,
+    val paused: Boolean? = null,
+)
+
+data class PlaybackHeartbeatView(
+    val active: Boolean,
+    val reason: String? = null,
+)
+
+data class NowPlayingItemView(
+    val id: String,
+    val username: String,
+    val fileId: Long,
+    val workId: Long?,
+    val title: String,
+    val subtitle: String,
+    val posterUrl: String?,
+    val adult: Boolean?,
+    val delivery: String,
+    val action: String,
+    val quality: String,
+    val bitrateBps: Long?,
+    val positionMs: Long,
+    val durationMs: Long?,
+    val paused: Boolean,
+    val startedAt: String,
+    val deviceName: String? = null,
+)
+
 data class PlaybackProgressEvent(
     val workId: Long,
     val username: String,

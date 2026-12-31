@@ -25,6 +25,44 @@ extension _PlayerPlayback on _PlayerPageState {
     if (platform is! NativePlayer) return;
     await platform.setProperty('hwdec', _PlayerPageState._hardwareDecode ? 'auto-safe' : 'no');
   }
+  Future<void> _enrichPrepareMeta() async {
+    final catalog = _catalog;
+    if (catalog == null) return;
+    final current = _prepareMeta;
+    if (current != null && current.ratings.isNotEmpty && current.genres.isNotEmpty && current.year != null) {
+      return;
+    }
+    try {
+      final PlaybackPrepareMeta full;
+      if (catalog.isSeries && catalog.seasonNumber != null && catalog.episodeNumber != null) {
+        final detail = await widget.api.get(
+          ApiPath.works.episode(catalog.workId, catalog.seasonNumber!, catalog.episodeNumber!),
+          parser: jsonParser(EpisodeDetail.fromJson),
+        );
+        full = PlaybackPrepareMeta.fromEpisode(detail);
+      } else {
+        final work = await widget.api.get(
+          ApiPath.works.one(catalog.workId),
+          parser: jsonParser(WorkDetail.fromJson),
+        );
+        full = PlaybackPrepareMeta.fromWork(work);
+      }
+      if (!mounted) return;
+      _update(() {
+        _prepareMeta = PlaybackPrepareMeta(
+          title: current?.title?.trim().isNotEmpty == true ? current!.title : full.title,
+          subtitle: current?.subtitle?.trim().isNotEmpty == true ? current!.subtitle : full.subtitle,
+          playbackTitle: current?.playbackTitle?.trim().isNotEmpty == true ? current!.playbackTitle : full.playbackTitle,
+          kindLabel: full.kindLabel ?? current?.kindLabel,
+          year: full.year ?? current?.year,
+          runtimeLabel: full.runtimeLabel ?? current?.runtimeLabel,
+          genres: full.genres.isNotEmpty ? full.genres : (current?.genres ?? const []),
+          ratings: full.ratings.isNotEmpty ? full.ratings : (current?.ratings ?? const []),
+        );
+      });
+    } catch (_) {}
+  }
+
   Future<void> _loadPlaybackRules() async {
     try {
       final settings = await widget.api.get(
@@ -39,6 +77,7 @@ extension _PlayerPlayback on _PlayerPageState {
   }
 
   Future<void> _prepareAndOpen() async {
+    unawaited(_enrichPrepareMeta());
     try {
       await _loadPlaybackRules();
       await _ensureResumeHint();
@@ -61,6 +100,8 @@ extension _PlayerPlayback on _PlayerPageState {
       _hls = media.hls;
       _timelineOrigin = Duration(milliseconds: media.originMs);
       _sessionId = media.sessionId;
+      _remoteStopped = false;
+      _armHeartbeat();
       _sourceHeight = media.sourceHeight;
       if (media.hls) {
         _pendingResume = null;
@@ -114,6 +155,49 @@ extension _PlayerPlayback on _PlayerPageState {
     });
   }
 
+  void _armHeartbeat() {
+    _heartbeatTimer?.cancel();
+    final id = _sessionId;
+    if (id == null || id.isEmpty) return;
+    unawaited(_sendHeartbeat());
+    _heartbeatTimer = Timer.periodic(const Duration(seconds: 4), (_) {
+      unawaited(_sendHeartbeat());
+    });
+  }
+
+  String _stoppedMessage(String? reason) {
+    return switch (reason) {
+      'admin' => folioTranslate('error.playbackStoppedAdmin'),
+      'replaced' => folioTranslate('error.playbackStoppedReplaced'),
+      'idle' => folioTranslate('error.playbackStoppedIdle'),
+      _ => folioTranslate('error.playbackStopped'),
+    };
+  }
+
+  Future<void> _sendHeartbeat() async {
+    final id = _sessionId;
+    if (id == null || id.isEmpty) return;
+    try {
+      final beat = await widget.api.post(
+        ApiPath.playback.sessionHeartbeat(id),
+        data: {
+          'positionMs': _position.inMilliseconds,
+          'paused': !_playing,
+        },
+        parser: jsonParser(PlaybackHeartbeat.fromJson),
+      );
+      if (!mounted || _sessionId != id || beat.active) return;
+      _heartbeatTimer?.cancel();
+      _progressTimer?.cancel();
+      _remoteStopped = true;
+      try {
+        await _player.pause();
+      } catch (_) {}
+      _update(() => _error = _stoppedMessage(beat.reason));
+      await _closePlaybackSession();
+    } catch (_) {}
+  }
+
   Future<void> _reportProgress({bool force = false}) async {
     if (!_playbackReady && !force) return;
     final positionMs = _position.inMilliseconds;
@@ -156,6 +240,8 @@ extension _PlayerPlayback on _PlayerPageState {
     _hls = false;
     _timelineOrigin = Duration.zero;
     _error = null;
+    _rectAtOpen = _controller.rect.value;
+    _frameReady = false;
     _playbackReady = false;
     _folderSubsReady = false;
     _didAutoPickSubtitle = false;
@@ -207,6 +293,7 @@ extension _PlayerPlayback on _PlayerPageState {
   }
 
   Future<void> _closePlaybackSession() async {
+    _heartbeatTimer?.cancel();
     final id = _sessionId;
     _sessionId = null;
     if (id == null || id.isEmpty) return;
@@ -248,6 +335,8 @@ extension _PlayerPlayback on _PlayerPageState {
     if (url == null || url.isEmpty) return;
     final generation = ++_openGeneration;
     _holdProgress = true;
+    _rectAtOpen = _controller.rect.value;
+    _frameReady = false;
     _playbackReady = false;
     final start = _pendingResume;
     _pendingResume = null;
@@ -265,6 +354,11 @@ extension _PlayerPlayback on _PlayerPageState {
       if (_playbackRate != 1) await _player.setRate(_playbackRate);
       if (!_openIsCurrent(generation)) return;
       _playbackReady = true;
+      _syncFrameReady();
+      if (!_frameReady) {
+        final rect = _controller.rect.value;
+        if (rect != null && rect.width > 1 && rect.height > 1) _frameReady = true;
+      }
       _armProgressTimer();
       await _maybeAutoSelectMatchedSubtitle();
     } catch (error) {

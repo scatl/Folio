@@ -1,6 +1,6 @@
 import { request, requestNullable } from '../http'
 import { ApiPath } from '../path'
-import type { PlaybackProgress, WorkWatch } from '../types'
+import type { NowPlayingItem, PlaybackHeartbeat, PlaybackProgress, WorkWatch } from '../types'
 
 export interface PlaybackOpen {
   sessionId: string | null
@@ -46,6 +46,22 @@ export function seekPlaybackSession(id: string, positionMs: number) {
 
 export function closePlaybackSession(id: string) {
   return request<{ closed: boolean }>(ApiPath.playback.session(id), { method: 'DELETE' })
+}
+
+export function heartbeatPlaybackSession(id: string, body: { positionMs?: number; paused?: boolean }) {
+  return request<PlaybackHeartbeat>(ApiPath.playback.sessionHeartbeat(id), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+}
+
+export function listNowPlaying() {
+  return request<NowPlayingItem[]>(ApiPath.playback.now)
+}
+
+export function stopNowPlaying(id: string) {
+  return request<{ stopped: boolean }>(ApiPath.playback.nowOne(id), { method: 'DELETE' })
 }
 
 export function getFilePlayback(libraryFileId: number) {

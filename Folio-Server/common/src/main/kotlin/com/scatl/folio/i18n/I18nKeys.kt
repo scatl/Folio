@@ -651,6 +651,26 @@ object I18nKeys {
         const val transcodeFailed = "error.transcodeFailed"
         const val transcodeHwInvalid = "error.transcodeHwInvalid"
         const val remoteQualityInvalid = "error.remoteQualityInvalid"
+        const val playbackStopped = "error.playbackStopped"
+        const val playbackStoppedAdmin = "error.playbackStoppedAdmin"
+        const val playbackStoppedReplaced = "error.playbackStoppedReplaced"
+        const val playbackStoppedIdle = "error.playbackStoppedIdle"
+        const val playbackSessionGone = "error.playbackSessionGone"
+        const val playbackDirectSeek = "error.playbackDirectSeek"
+    }
+    object NowPlaying {
+        const val title = "nowPlaying.title"
+        const val empty = "nowPlaying.empty"
+        const val emptyHint = "nowPlaying.emptyHint"
+        const val stop = "nowPlaying.stop"
+        const val stopAsk = "nowPlaying.stopAsk"
+        const val stopHint = "nowPlaying.stopHint"
+        const val stopped = "nowPlaying.stopped"
+        const val direct = "nowPlaying.direct"
+        const val paused = "nowPlaying.paused"
+        const val bitrate = "nowPlaying.bitrate"
+        const val watching = "nowPlaying.watching"
+        const val loadFailed = "nowPlaying.loadFailed"
     }
     object Wall {
         const val title = "wall.title"

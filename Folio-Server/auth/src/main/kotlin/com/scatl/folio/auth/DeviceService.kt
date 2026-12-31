@@ -85,6 +85,15 @@ open class DeviceService(
     }
 
     @Transactional(readOnly = true)
+    open fun displayName(userId: Long, deviceId: String?, headerName: String?): String? {
+        val incoming = clip(headerName, 128)
+        if (incoming != null) return incoming
+        val id = deviceId?.trim().orEmpty()
+        if (id.isEmpty()) return null
+        return devices.findByUserIdAndDeviceId(userId, id).orElse(null)?.name?.trim()?.takeIf { it.isNotEmpty() }
+    }
+
+    @Transactional(readOnly = true)
     open fun isRevoked(userId: Long, deviceId: String): Boolean {
         val row = devices.findByUserIdAndDeviceId(userId, deviceId).orElse(null) ?: return false
         return row.revokedAt != null

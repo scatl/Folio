@@ -645,7 +645,27 @@ export const messages = {
     "transcodeDisabled": "已關閉影片轉碼",
     "transcodeFailed": "轉碼失敗",
     "transcodeHwInvalid": "不支援的硬體編碼",
-    "remoteQualityInvalid": "不支援的外網畫質"
+    "remoteQualityInvalid": "不支援的外網畫質",
+    "playbackStopped": "這次播放已結束。點播放可以繼續觀看。",
+    "playbackStoppedAdmin": "管理員結束了這次播放。點播放可以繼續觀看。",
+    "playbackStoppedReplaced": "這次播放已被新的播放取代。點播放可以繼續觀看。",
+    "playbackStoppedIdle": "播放連線已逾時結束。點播放可以繼續觀看。",
+    "playbackSessionGone": "這次播放已經結束",
+    "playbackDirectSeek": "直放不能按轉碼方式跳轉"
+  },
+  "nowPlaying": {
+    "title": "正在播放",
+    "empty": "目前沒有人在看",
+    "emptyHint": "有人開始播放後，會出現在這裡。",
+    "stop": "結束播放",
+    "stopAsk": "結束「{name}」的播放？",
+    "stopHint": "對方的播放會停下。",
+    "stopped": "已結束這次播放",
+    "direct": "直放",
+    "paused": "已暫停",
+    "bitrate": "{n} Mbps",
+    "watching": "{name} 正在看",
+    "loadFailed": "正在播放載入失敗"
   },
   "wall": {
     "title": "海報牆",

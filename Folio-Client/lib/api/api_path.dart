@@ -208,10 +208,15 @@ class _Playback {
 
   final progress = '$_base/progress';
   final continueWatching = '$_base/continue';
+  final now = '$_base/now';
+
+  String nowOne(String id) => '$_base/now/$id';
 
   String sessions(int fileId) => '$_base/sessions?fileId=$fileId';
 
   String sessionSeek(String id) => '$_base/sessions/$id/seek';
+
+  String sessionHeartbeat(String id) => '$_base/sessions/$id/heartbeat';
 
   String session(String id) => '$_base/sessions/$id';
 
