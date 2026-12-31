@@ -1,7 +1,7 @@
 part of '../player_page.dart';
 
 /// 分屏会话页。设置菜单 / 子设置 / 选集共用同一宿主。
-enum _SplitKind { menu, audio, subtitle, quality, rate, skip, decode, info, catalog, playlist }
+enum _SplitKind { menu, audio, subtitle, subtitleSearch, quality, rate, skip, decode, info, catalog, playlist }
 
 extension _PlayerSidePanel on _PlayerPageState {
   bool get _isLandscape =>
@@ -90,7 +90,9 @@ extension _PlayerSidePanel on _PlayerPageState {
       return;
     }
     _sidePanelPush = false;
-    _update(() => _sidePanel = _SplitKind.menu);
+    _update(() {
+      _sidePanel = _sidePanel == _SplitKind.subtitleSearch ? _SplitKind.subtitle : _SplitKind.menu;
+    });
   }
 
   bool _handleSidePanelPop() {
@@ -107,6 +109,7 @@ extension _PlayerSidePanel on _PlayerPageState {
         _SplitKind.menu => folioTranslate('common.settings'),
         _SplitKind.audio => folioTranslate('player.audioTrack'),
         _SplitKind.subtitle => folioTranslate('player.subtitles'),
+        _SplitKind.subtitleSearch => folioTranslate(I18nKeys.playerSearchOnline),
         _SplitKind.quality => folioTranslate('player.quality'),
         _SplitKind.rate => folioTranslate('player.speed'),
         _SplitKind.skip => folioTranslate('player.skipTitle'),
@@ -218,6 +221,16 @@ extension _PlayerSidePanel on _PlayerPageState {
             _SplitKind.menu => _buildSideMenu(),
             _SplitKind.audio => _buildAudioPanel(),
             _SplitKind.subtitle => _buildSubtitlePanel(),
+            _SplitKind.subtitleSearch => SubtitleSearchPanel(
+                api: widget.api,
+                fileId: _fileId,
+                showTitle: false,
+                onApplied: (name) async {
+                  await _applyDownloadedSubtitle(name);
+                  if (!mounted) return;
+                  _openSidePanelPage(_SplitKind.subtitle);
+                },
+              ),
             _SplitKind.quality => _buildQualityPanel(),
             _SplitKind.rate => _buildRatePanel(),
             _SplitKind.skip => _buildSkipPanel(),

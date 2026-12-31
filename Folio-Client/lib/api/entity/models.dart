@@ -7,6 +7,7 @@ export 'package:folio/api/entity/json_decode.dart'
     show asBool, asBoolOrNull, asDouble, asInt, asIntOrNull;
 export 'package:folio/api/entity/library.dart';
 export 'package:folio/api/entity/library_file.dart';
+export 'package:folio/api/entity/opensubtitles.dart';
 export 'package:folio/api/entity/logs.dart';
 export 'package:folio/api/entity/person.dart';
 export 'package:folio/api/entity/playback.dart';

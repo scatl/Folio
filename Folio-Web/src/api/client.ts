@@ -36,9 +36,16 @@ export {
   listEmbeddedSubtitles,
   listReviewFiles,
   listSubtitles,
+  downloadSubtitle,
   refreshFileMedia,
   searchMatchCandidates,
+  searchSubtitles,
 } from './client/library_files'
+export {
+  getOpenSubtitlesSession,
+  loginOpenSubtitles,
+  logoutOpenSubtitles,
+} from './client/opensubtitles'
 export {
   closePlaybackSession,
   getFilePlayback,

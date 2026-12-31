@@ -3,9 +3,12 @@ import { ApiPath } from '../path'
 import type {
   EmbeddedSubtitle,
   FileView,
+  ExternalSubtitleList,
   ManualMatchResult,
   MatchCandidate,
   MediaSegments,
+  OpenSubtitlesDownload,
+  OpenSubtitlesSearch,
   PageResult,
   ReviewFileRow,
 } from '../types'
@@ -19,7 +22,20 @@ export function getMediaSegments(fileId: number) {
 }
 
 export function listSubtitles(fileId: number) {
-  return request<string[]>(ApiPath.libraryFiles.subtitles(fileId))
+  return request<ExternalSubtitleList>(ApiPath.libraryFiles.subtitles(fileId))
+}
+
+export function searchSubtitles(fileId: number, language: string) {
+  const query = new URLSearchParams({ language })
+  return request<OpenSubtitlesSearch>(`${ApiPath.libraryFiles.subtitleSearch(fileId)}?${query}`)
+}
+
+export function downloadSubtitle(fileId: number, osFileId: number, language?: string | null) {
+  return request<OpenSubtitlesDownload>(ApiPath.libraryFiles.subtitleDownload(fileId), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ fileId: osFileId, language: language || undefined }),
+  })
 }
 
 export function listEmbeddedSubtitles(fileId: number) {

@@ -28,70 +28,66 @@ extension _PlayerSheets on _PlayerPageState {
         onTap: onTap,
         child: ConstrainedBox(
           constraints: BoxConstraints(minHeight: hasSubtitle || wrapTitle ? 56 : 48),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-            child: Row(
-              crossAxisAlignment: wrapTitle
-                  ? CrossAxisAlignment.start
-                  : CrossAxisAlignment.center,
-              children: [
-                if (leading != null) ...[
-                  Padding(
-                    padding: EdgeInsets.only(top: wrapTitle ? 1 : 0),
-                    child: IconTheme(
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  if (leading != null) ...[
+                    IconTheme(
                       data: IconThemeData(
                         size: 22,
                         color: selected ? accent : FolioColors.inkMuted,
                       ),
                       child: leading,
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                ],
-                Expanded(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        maxLines: wrapTitle ? null : 1,
-                        softWrap: wrapTitle,
-                        overflow: wrapTitle
-                            ? TextOverflow.visible
-                            : TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 15,
-                          height: 1.25,
-                          fontWeight:
-                              selected ? FontWeight.w600 : FontWeight.w500,
-                          color: titleColor,
-                        ),
-                      ),
-                      if (hasSubtitle) ...[
-                        const SizedBox(height: 3),
+                    const SizedBox(width: 10),
+                  ],
+                  Expanded(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
                         Text(
-                          subtitle,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                          title,
+                          maxLines: wrapTitle ? null : 1,
+                          softWrap: wrapTitle,
+                          overflow: wrapTitle
+                              ? TextOverflow.visible
+                              : TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontSize: 11,
-                            height: 1.2,
-                            color: subtitleColor,
+                            fontSize: 15,
+                            height: 1.25,
+                            fontWeight:
+                                selected ? FontWeight.w600 : FontWeight.w500,
+                            color: titleColor,
                           ),
                         ),
+                        if (hasSubtitle) ...[
+                          const SizedBox(height: 3),
+                          Text(
+                            subtitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11,
+                              height: 1.2,
+                              color: subtitleColor,
+                            ),
+                          ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
-                ),
-                if (selected) ...[
-                  const SizedBox(width: 8),
-                  Padding(
-                    padding: EdgeInsets.only(top: wrapTitle ? 1 : 0),
-                    child: Icon(Icons.check, size: 20, color: accent),
-                  ),
+                  if (selected) ...[
+                    const SizedBox(width: 8),
+                    Icon(Icons.check, size: 20, color: accent),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
         ),

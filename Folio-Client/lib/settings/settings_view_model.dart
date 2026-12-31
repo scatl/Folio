@@ -17,6 +17,7 @@ class SettingsViewModel extends Notifier<SettingsUiState> {
   final omdbKey = TextEditingController();
   final tvdbKey = TextEditingController();
   final tvdbPin = TextEditingController();
+  final opensubtitlesKey = TextEditingController();
   final fields = <String, TextEditingController>{};
   var _fetchingImageSizes = false;
 
@@ -46,6 +47,7 @@ class SettingsViewModel extends Notifier<SettingsUiState> {
       omdbKey.dispose();
       tvdbKey.dispose();
       tvdbPin.dispose();
+      opensubtitlesKey.dispose();
       for (final controller in fields.values) {
         controller.dispose();
       }
@@ -137,6 +139,7 @@ class SettingsViewModel extends Notifier<SettingsUiState> {
     omdbKey.text = data.omdbApiKeyConfigured ? settingsSecretMask : '';
     tvdbKey.text = data.tvdbApiKeyConfigured ? settingsSecretMask : '';
     tvdbPin.text = data.tvdbPinConfigured ? settingsSecretMask : '';
+    opensubtitlesKey.text = data.opensubtitlesApiKeyConfigured ? settingsSecretMask : '';
     state = state.copyWith(
       watchEnabled: data.watchEnabled,
       transcodeHw: data.transcodeHw,
@@ -165,6 +168,7 @@ class SettingsViewModel extends Notifier<SettingsUiState> {
         'tvdbEnabled': tvdbKey.text.trim().isNotEmpty,
         'tvdbApiKey': _secret(tvdbKey.text, snapshot.tvdbApiKeyConfigured),
         'tvdbPin': _secret(tvdbPin.text, snapshot.tvdbPinConfigured),
+        'opensubtitlesApiKey': _secret(opensubtitlesKey.text, snapshot.opensubtitlesApiKeyConfigured),
         'tvdbBaseUrl': fields['tvdbBaseUrl']!.text,
         'tvdbRequestsPerSecond': _double('tvdbRequestsPerSecond'),
         'httpTimeoutSeconds': _int('httpTimeoutSeconds'),

@@ -192,6 +192,13 @@ class SettingsSectionPage extends ConsumerWidget {
           decoration: InputDecoration(hintText: folioT(context, 'settings.pinLeaveBlank')),
           onTap: () => vm.selectMask(vm.tvdbPin),
         ),
+        _label(folioT(context, 'settings.opensubtitlesKey')),
+        TextField(
+          controller: vm.opensubtitlesKey,
+          autocorrect: false,
+          decoration: InputDecoration(hintText: folioT(context, 'settings.opensubtitlesKeyHint')),
+          onTap: () => vm.selectMask(vm.opensubtitlesKey),
+        ),
       ];
 
   List<Widget> _playback(BuildContext context, SettingsUiState ui, SettingsViewModel vm) => [

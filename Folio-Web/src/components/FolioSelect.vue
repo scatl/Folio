@@ -9,6 +9,8 @@ const props = defineProps<{
   modelValue: string | string[]
   options: { id: string; label: string }[]
   multiple?: boolean
+  /** Keep the menu in-place so it still shows inside a fullscreen player. */
+  inline?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -37,6 +39,17 @@ const currentLabel = computed(() => {
 })
 
 function place() {
+  if (props.inline) {
+    const el = root.value
+    if (!el) return
+    const rect = el.getBoundingClientRect()
+    const spaceBelow = window.innerHeight - rect.bottom
+    const openUp = spaceBelow < 220 && rect.top > spaceBelow
+    menuStyle.value = openUp
+      ? { left: '0', width: '100%', top: 'auto', bottom: 'calc(100% + 6px)' }
+      : { left: '0', width: '100%', top: 'calc(100% + 6px)', bottom: 'auto' }
+    return
+  }
   const el = root.value
   if (!el) return
   const rect = el.getBoundingClientRect()
@@ -130,9 +143,15 @@ onUnmounted(() => {
       <span>{{ currentLabel }}</span>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5z" /></svg>
     </button>
-    <Teleport to="body">
+    <Teleport to="body" :disabled="inline">
       <Transition name="folio-pop">
-      <ul v-if="open" class="folio-select-menu" role="listbox" :style="menuStyle">
+      <ul
+        v-if="open"
+        class="folio-select-menu"
+        :class="{ inline }"
+        role="listbox"
+        :style="menuStyle"
+      >
         <li v-for="item in options" :key="item.id || 'empty'">
           <button
             type="button"
@@ -208,6 +227,11 @@ onUnmounted(() => {
   border-radius: 12px;
   background: rgba(16, 19, 26, 0.98);
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+}
+
+.folio-select-menu.inline {
+  position: absolute;
+  z-index: 4;
 }
 
 .folio-select-menu button {

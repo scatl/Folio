@@ -15,6 +15,7 @@ class AppSettings {
     required this.tvdbPinConfigured,
     required this.tvdbBaseUrl,
     required this.tvdbRequestsPerSecond,
+    required this.opensubtitlesApiKeyConfigured,
     required this.httpTimeoutSeconds,
     required this.matchAutoThreshold,
     required this.workerDelayMs,
@@ -43,6 +44,7 @@ class AppSettings {
   final bool tvdbPinConfigured;
   final String tvdbBaseUrl;
   final double tvdbRequestsPerSecond;
+  final bool opensubtitlesApiKeyConfigured;
   final int httpTimeoutSeconds;
   final double matchAutoThreshold;
   final int workerDelayMs;
@@ -72,6 +74,7 @@ class AppSettings {
       tvdbPinConfigured: asBool(json['tvdbPinConfigured']),
       tvdbBaseUrl: json['tvdbBaseUrl']?.toString() ?? '',
       tvdbRequestsPerSecond: asDouble(json['tvdbRequestsPerSecond']) ?? 30,
+      opensubtitlesApiKeyConfigured: asBool(json['opensubtitlesApiKeyConfigured']),
       httpTimeoutSeconds: asInt(json['httpTimeoutSeconds']),
       matchAutoThreshold: asDouble(json['matchAutoThreshold']) ?? 0.72,
       workerDelayMs: asInt(json['workerDelayMs']),

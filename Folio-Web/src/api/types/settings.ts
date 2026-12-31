@@ -12,6 +12,7 @@ export interface AppSettings {
   tvdbPinConfigured: boolean
   tvdbBaseUrl: string
   tvdbRequestsPerSecond: number
+  opensubtitlesApiKeyConfigured: boolean
   httpTimeoutSeconds: number
   matchAutoThreshold: number
   workerDelayMs: number
@@ -47,6 +48,7 @@ export interface AppSettingsUpdate {
   tvdbEnabled: boolean
   tvdbApiKey?: string | null
   tvdbPin?: string | null
+  opensubtitlesApiKey?: string | null
   tvdbBaseUrl: string
   tvdbRequestsPerSecond: number
   httpTimeoutSeconds: number

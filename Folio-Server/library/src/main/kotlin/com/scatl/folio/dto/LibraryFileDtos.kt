@@ -46,6 +46,11 @@ data class EmbeddedSubtitleView(
     val title: String?,
 )
 
+data class ExternalSubtitleListView(
+    val folder: List<String>,
+    val downloaded: List<String>,
+)
+
 data class ReviewFileRow(
     val id: Long,
     val fileName: String,

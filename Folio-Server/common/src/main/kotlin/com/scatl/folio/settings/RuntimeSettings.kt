@@ -13,6 +13,7 @@ data class RuntimeSettings(
     val tvdbPin: String,
     val tvdbBaseUrl: String,
     val tvdbRequestsPerSecond: Double,
+    val opensubtitlesApiKey: String,
     val httpTimeoutSeconds: Long,
     val matchAutoThreshold: Double,
     val workerDelayMs: Long,
@@ -34,6 +35,8 @@ data class RuntimeSettings(
     fun omdbConfigured(): Boolean = omdbApiKey.isNotBlank()
 
     fun tvdbConfigured(): Boolean = tvdbApiKey.isNotBlank()
+
+    fun opensubtitlesConfigured(): Boolean = opensubtitlesApiKey.isNotBlank()
 
     fun clientSignature(): String =
         listOf(

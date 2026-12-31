@@ -102,6 +102,7 @@ const tmdbInput = ref<HTMLInputElement | null>(null)
 const omdbApiKey = ref('')
 const tvdbApiKey = ref('')
 const tvdbPin = ref('')
+const opensubtitlesApiKey = ref('')
 
 const form = reactive({
   tmdbLanguage: 'zh-CN',
@@ -550,6 +551,7 @@ function apply(data: AppSettings) {
   omdbApiKey.value = data.omdbApiKeyConfigured ? MASK : ''
   tvdbApiKey.value = data.tvdbApiKeyConfigured ? MASK : ''
   tvdbPin.value = data.tvdbPinConfigured ? MASK : ''
+  opensubtitlesApiKey.value = data.opensubtitlesApiKeyConfigured ? MASK : ''
 }
 
 function secretPayload(typed: string, configured: boolean): string | null {
@@ -832,6 +834,7 @@ async function save() {
       tvdbEnabled: tvdbApiKey.value.trim().length > 0,
       tvdbApiKey: secretPayload(tvdbApiKey.value, !!snapshot.value?.tvdbApiKeyConfigured),
       tvdbPin: secretPayload(tvdbPin.value, !!snapshot.value?.tvdbPinConfigured),
+      opensubtitlesApiKey: secretPayload(opensubtitlesApiKey.value, !!snapshot.value?.opensubtitlesApiKeyConfigured),
       tvdbBaseUrl: form.tvdbBaseUrl,
       tvdbRequestsPerSecond: Number(form.tvdbRequestsPerSecond),
       httpTimeoutSeconds: Number(form.httpTimeoutSeconds),
@@ -1280,6 +1283,17 @@ onMounted(async () => {
               autocomplete="off"
               spellcheck="false"
               :placeholder="snapshot?.tvdbPinConfigured ? '' : t('settings.tvdbPinHint')"
+              @focus="selectMask"
+            />
+          </label>
+          <label>
+            <span>{{ t('settings.opensubtitlesKey') }}</span>
+            <input
+              v-model="opensubtitlesApiKey"
+              type="text"
+              autocomplete="off"
+              spellcheck="false"
+              :placeholder="snapshot?.opensubtitlesApiKeyConfigured ? '' : t('settings.opensubtitlesKeyHint')"
               @focus="selectMask"
             />
           </label>

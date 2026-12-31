@@ -76,6 +76,10 @@ open class LibraryAccessService(
         return users.findByUsername(name)?.id
     }
 
+    @Transactional(readOnly = true)
+    open fun requireUserId(): Long =
+        currentUserId() ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED, "error.unauthorized")
+
     private fun libraryIds(minAccess: LibraryAccess): Set<Long>? {
         if (isAdmin()) return null
         val userId = currentUserId() ?: return emptySet()

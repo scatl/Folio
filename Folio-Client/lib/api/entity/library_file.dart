@@ -32,6 +32,23 @@ class MediaTrack {
   }
 }
 
+class ExternalSubtitleList {
+  const ExternalSubtitleList({
+    required this.folder,
+    required this.downloaded,
+  });
+
+  final List<String> folder;
+  final List<String> downloaded;
+
+  factory ExternalSubtitleList.fromJson(Map<String, dynamic> json) {
+    return ExternalSubtitleList(
+      folder: jsonStringList(json['folder']),
+      downloaded: jsonStringList(json['downloaded']),
+    );
+  }
+}
+
 class LibraryFileBrief {
   const LibraryFileBrief({
     required this.id,

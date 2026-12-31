@@ -29,6 +29,7 @@ import 'package:folio/play/play_library.dart';
 import 'package:folio/play/playback_resolve.dart';
 import 'package:folio/play/skip_segments.dart';
 import 'package:folio/play/subtitles.dart';
+import 'package:folio/play/subtitle_search_panel.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:folio/theme/folio_theme.dart';
 import 'package:folio/widget/folio_widgets.dart';
@@ -126,6 +127,7 @@ class _PlayerPageState extends State<PlayerPage> with TickerProviderStateMixin {
   bool _remoteStopped = false;
   String? _activeSubtitle;
   final List<SubtitleCandidate> _subtitles = [];
+  final List<SubtitleCandidate> _downloadedSubtitles = [];
   final Set<String> _externalSubtitles = {};
   Timer? _hideTimer;
   Timer? _skipRepeat;
@@ -1039,7 +1041,12 @@ class _PlayerPageState extends State<PlayerPage> with TickerProviderStateMixin {
               Center(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 36, vertical: 24),
-                  child: Row(
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final posterW = posterH * 2 / 3;
+                      final textMax = (constraints.maxWidth - posterW - 24)
+                          .clamp(0.0, 420.0);
+                      return Row(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
@@ -1058,10 +1065,7 @@ class _PlayerPageState extends State<PlayerPage> with TickerProviderStateMixin {
                       ),
                       const SizedBox(width: 24),
                       ConstrainedBox(
-                        constraints: BoxConstraints(
-                          maxWidth: (size.width - posterH * 2 / 3 - 84)
-                              .clamp(160.0, 420.0),
-                        ),
+                        constraints: BoxConstraints(maxWidth: textMax),
                         child: IntrinsicWidth(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1151,6 +1155,8 @@ class _PlayerPageState extends State<PlayerPage> with TickerProviderStateMixin {
                         ),
                       ),
                     ],
+                  );
+                    },
                   ),
                 ),
               ),

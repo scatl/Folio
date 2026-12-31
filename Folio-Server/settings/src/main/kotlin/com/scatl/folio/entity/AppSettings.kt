@@ -87,6 +87,9 @@ open class AppSettings {
     @Column(name = "remote_quality", nullable = false, length = 32)
     open var remoteQuality: String = "auto"
 
+    @Column(name = "opensubtitles_api_key", length = 256)
+    open var opensubtitlesApiKey: String? = null
+
     @Column(name = "updated_at", nullable = false)
     open var updatedAt: Instant = Instant.EPOCH
 }
