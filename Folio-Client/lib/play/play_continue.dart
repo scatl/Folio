@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:folio/api/api_path.dart';
 import 'package:folio/api/entity/models.dart';
 import 'package:folio/http/api_client.dart';
+import 'package:folio/offline/offline_progress.dart';
 import 'package:folio/play/play_library.dart';
 import 'package:folio/play/player_page.dart';
 import 'package:folio/i18n/folio_i18n.dart';
@@ -56,8 +57,7 @@ Future<void> playLibraryFile(
   final api = ref.read(apiClientProvider);
   var resume = resumePositionMs;
   if (resume == null && fetchResume) {
-    final progress = await fetchFileProgress(api, fileId);
-    resume = progress?.resumePositionMs;
+    resume = await resolveResumePositionMs(api, fileId);
   }
   if (!context.mounted) return;
   await Navigator.of(context).push(

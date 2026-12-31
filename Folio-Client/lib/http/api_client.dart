@@ -118,14 +118,21 @@ class ApiClient {
     throw const ApiFailure(message: 'error.invalidResponse');
   }
 
-  Future<Uint8List> getBytes(String path) async {
+  Future<Uint8List> getBytes(
+    String path, {
+    Map<String, dynamic>? queryParameters,
+    CancelToken? cancelToken,
+    Duration receiveTimeout = const Duration(minutes: 10),
+  }) async {
     try {
       final connection = _requireConnection();
       final response = await dio.get<List<int>>(
         resolveUrl(connection, path),
+        queryParameters: queryParameters,
+        cancelToken: cancelToken,
         options: Options(
           responseType: ResponseType.bytes,
-          receiveTimeout: const Duration(minutes: 10),
+          receiveTimeout: receiveTimeout,
         ),
       );
       final data = response.data;

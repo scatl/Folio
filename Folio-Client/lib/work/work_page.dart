@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:folio/api/api_path.dart';
 import 'package:folio/api/entity/models.dart';
+import 'package:folio/offline/offline_actions.dart';
 import 'package:folio/play/play_continue.dart';
 import 'package:folio/router/router_path.dart';
 import 'package:folio/session/session_view_model.dart';
@@ -608,6 +609,7 @@ class _BackBar extends ConsumerWidget {
     final showRematch = canRematch && files.isNotEmpty;
     final showRefreshMetadata = hasTmdb && files.isEmpty;
     final showVideo = current != null && !current.isSeries && files.isNotEmpty;
+    final showDownload = showVideo;
     final playable = current != null &&
         ((!current.isSeries && files.isNotEmpty) ||
             (current.isSeries && current.seasons.any((season) => season.localEpisodeCount > 0)));
@@ -657,6 +659,7 @@ class _BackBar extends ConsumerWidget {
             _MoreMenu(
               entries: [
                 (_MoreAction.playlist, folioT(context, 'playlist.addTo')),
+                if (showDownload) (_MoreAction.download, offlineDownloadMenuLabel(context, ref, files)),
                 if (showRematch) (_MoreAction.rematch, folioT(context, 'work.rematch')),
                 if (showRefreshMetadata) (_MoreAction.refreshMetadata, refreshing ? folioT(context, 'work.refreshing') : folioT(context, 'work.refreshMetadata')),
                 if (showVideo) (_MoreAction.videoInfo, folioT(context, 'player.videoInfo')),
@@ -668,6 +671,8 @@ class _BackBar extends ConsumerWidget {
                     isScrollControlled: true,
                     builder: (_) => PlaylistPickerSheet(workId: current.id),
                   );
+                } else if (action == _MoreAction.download) {
+                  enqueueWorkDownload(context, ref, current);
                 } else if (action == _MoreAction.rematch) {
                   _rematch(context, files, current.kind);
                 } else if (action == _MoreAction.refreshMetadata) {
@@ -684,7 +689,7 @@ class _BackBar extends ConsumerWidget {
   }
 }
 
-enum _MoreAction { playlist, rematch, refreshMetadata, videoInfo }
+enum _MoreAction { playlist, download, rematch, refreshMetadata, videoInfo }
 
 class _MoreMenu extends StatelessWidget {
   const _MoreMenu({required this.entries, required this.onSelected});

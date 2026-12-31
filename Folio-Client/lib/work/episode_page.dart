@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:folio/i18n/folio_i18n.dart';
 import 'package:folio/api/entity/models.dart';
+import 'package:folio/offline/offline_actions.dart';
 import 'package:folio/play/play_library.dart';
 import 'package:folio/router/router_path.dart';
 import 'package:folio/theme/artwork_color.dart';
@@ -335,6 +336,7 @@ class _DetailBodyState extends State<_DetailBody> {
                     workId: detail.workId,
                     seasonNumber: detail.seasonNumber,
                     files: episode.files,
+                    detail: detail,
                   ),
                 ),
               ),
@@ -346,19 +348,22 @@ class _DetailBodyState extends State<_DetailBody> {
   }
 }
 
-class _BackBar extends StatelessWidget {
+class _BackBar extends ConsumerWidget {
   const _BackBar({
     required this.workId,
     required this.seasonNumber,
     this.files = const [],
+    this.detail,
   });
 
   final int workId;
   final int seasonNumber;
   final List<LibraryFileBrief> files;
+  final EpisodeDetail? detail;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final episode = detail;
     return SizedBox(
       height: 48,
       child: Row(
@@ -388,6 +393,10 @@ class _BackBar extends StatelessWidget {
                 );
                 return;
               }
+              if (value == 'download') {
+                if (episode != null) enqueueEpisodeDownload(context, ref, episode);
+                return;
+              }
               showFolioSheet<void>(
                 context: context,
                 isScrollControlled: true,
@@ -399,6 +408,14 @@ class _BackBar extends StatelessWidget {
                 value: 'playlist',
                 child: Text(folioT(context, 'playlist.addTo'), style: TextStyle(color: FolioColors.ink)),
               ),
+              if (files.isNotEmpty && episode != null)
+                PopupMenuItem(
+                  value: 'download',
+                  child: Text(
+                    offlineDownloadMenuLabel(context, ref, files),
+                    style: const TextStyle(color: FolioColors.ink),
+                  ),
+                ),
               if (files.isNotEmpty)
                 PopupMenuItem(
                   value: 'info',

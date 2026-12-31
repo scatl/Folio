@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:folio/api/entity/models.dart';
 import 'package:folio/http/api_client.dart';
+import 'package:folio/offline/offline_item.dart';
+import 'package:folio/offline/offline_manager.dart';
 import 'package:folio/wall/browse_filter.dart';
 import 'package:folio/play/format.dart';
 import 'package:folio/play/play_continue.dart';
@@ -379,17 +381,11 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
                     ),
             ),
             const Divider(color: FolioColors.line, height: 1),
-            if (isAdmin) ...[
-              _navTile(glyph: FolioNavGlyph.create, title: _t('wall.newLibrary'), onTap: _createLibrary),
-              _navTile(glyph: FolioNavGlyph.logs, title: _t('nav.logs'), onTap: () {
-                _closeDrawer();
-                context.push(RouterPath.logs);
-              }),
-              _navTile(glyph: FolioNavGlyph.resources, title: _t(I18nKeys.navResources), onTap: () {
-                _closeDrawer();
-                context.push(RouterPath.resources);
-              }),
-            ],
+            if (isAdmin) _navTile(glyph: FolioNavGlyph.create, title: _t('wall.newLibrary'), onTap: _createLibrary),
+            _navTile(glyph: FolioNavGlyph.download, title: _t(I18nKeys.navDownloads), onTap: () {
+              _closeDrawer();
+              context.push(RouterPath.downloads);
+            }),
             _navTile(glyph: FolioNavGlyph.settings, title: _t('nav.settings'), onTap: () {
               _closeDrawer();
               context.push(RouterPath.settings);
@@ -997,9 +993,9 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
               child: Center(
                 child: EmptyHint(
                   title: _t('error.cannotReachServer'),
-                  body: ref.read(folioI18nProvider).localize(ui.error),
+                  body: _homeErrorBody(ui.error),
                   error: true,
-                  action: EmptyHintAction(label: _t('common.retry'), onPressed: () { vm.refresh(); }),
+                  action: _homeOfflineActions(vm),
                 ),
               ),
             )
@@ -1015,6 +1011,40 @@ class _WallPageState extends ConsumerState<WallPage> with TickerProviderStateMix
           ],
         ],
       ),
+    );
+  }
+
+  String _homeErrorBody(String? error) {
+    final title = _t('error.cannotReachServer');
+    final body = ref.read(folioI18nProvider).localize(error).trim();
+    if (body.isEmpty || body == title) return '';
+    return body;
+  }
+
+  Widget _homeOfflineActions(WallPageViewModel vm) {
+    final hasLocal = ref.watch(offlineManagerProvider).items.any((item) => item.status == OfflineStatus.completed);
+    if (!hasLocal) {
+      return EmptyHintAction(label: _t('common.retry'), onPressed: () { vm.refresh(); });
+    }
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        EmptyHintAction(
+          label: _t(I18nKeys.offlineViewLocal),
+          onPressed: () => context.push(RouterPath.downloads),
+        ),
+        const SizedBox(height: 10),
+        OutlinedButton(
+          onPressed: () { vm.refresh(); },
+          style: OutlinedButton.styleFrom(
+            foregroundColor: FolioColors.copper,
+            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 10),
+            side: BorderSide(color: FolioColors.copper.withValues(alpha: 0.45)),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+          ),
+          child: Text(_t('common.retry')),
+        ),
+      ],
     );
   }
 

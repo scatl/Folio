@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:folio/offline/offline_manager.dart';
 import 'package:folio/router/app_router.dart';
 import 'package:folio/session/session_view_model.dart';
 import 'package:folio/theme/folio_theme.dart';
@@ -84,6 +87,14 @@ class _FolioAppState extends ConsumerState<FolioApp> with WidgetsBindingObserver
   @override
   void didChangeLocales(List<Locale>? locales) {
     ref.read(folioI18nProvider.notifier).onSystemLocalesChanged();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    super.didChangeAppLifecycleState(state);
+    if (state == AppLifecycleState.resumed) {
+      unawaited(ref.read(offlineManagerProvider.notifier).onAppResumed());
+    }
   }
 
   @override

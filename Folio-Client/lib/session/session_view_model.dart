@@ -6,6 +6,7 @@ import 'package:folio/api/entity/models.dart';
 import 'package:folio/http/api_client.dart';
 import 'package:folio/http/scrape_events.dart';
 import 'package:folio/i18n/folio_i18n.dart';
+import 'package:folio/offline/offline_manager.dart';
 import 'package:folio/session/device_identity.dart';
 import 'package:folio/session/session_ui_state.dart';
 import 'package:folio/util/image_source.dart';
@@ -105,6 +106,7 @@ class SessionViewModel extends Notifier<SessionUiState> {
         setupComplete: !needsSetup,
       );
       if (state.isAdmin) unawaited(refreshTaskBadge());
+      unawaited(ref.read(offlineManagerProvider.notifier).onSignedIn());
     } on ApiFailure catch (failure) {
       if (failure.unauthorized && ref.mounted && state.signedIn) await signOut();
     } catch (_) {
@@ -178,6 +180,9 @@ class SessionViewModel extends Notifier<SessionUiState> {
   }
 
   Future<void> signOut() async {
+    try {
+      await ref.read(offlineManagerProvider.notifier).onSignedOut();
+    } catch (_) {}
     try {
       await _api.post<Object?>(ApiPath.auth.logout);
     } catch (_) {

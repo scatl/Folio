@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:folio/offline/downloads_page.dart';
 import 'package:folio/login/login_page.dart';
 import 'package:folio/logs/logs_page.dart';
 import 'package:folio/resources/resources_page.dart';
@@ -177,6 +178,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: RouterPath.tasks,
         builder: (context, state) => const TasksPage(),
+      ),
+      GoRoute(
+        path: RouterPath.downloads,
+        builder: (context, state) => const DownloadsPage(),
       ),
       GoRoute(
         path: '/library/files/:fileId/match',
