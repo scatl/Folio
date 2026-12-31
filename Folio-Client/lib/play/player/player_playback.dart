@@ -17,6 +17,25 @@ extension _PlayerPlayback on _PlayerPageState {
     } catch (_) {}
   }
 
+  void _showLocalPlaybackHint() {
+    _localHintTimer?.cancel();
+    unawaited(_localHintAnim.forward());
+    _localHintTimer = Timer(const Duration(milliseconds: 2400), () {
+      if (!mounted) return;
+      unawaited(_localHintAnim.reverse());
+    });
+  }
+
+  void _hideLocalPlaybackHint({bool animate = true}) {
+    _localHintTimer?.cancel();
+    _localHintTimer = null;
+    if (!animate) {
+      _localHintAnim.value = 0;
+      return;
+    }
+    unawaited(_localHintAnim.reverse());
+  }
+
   bool _openIsCurrent(int generation) =>
       mounted && generation == _openGeneration;
 
@@ -84,31 +103,50 @@ extension _PlayerPlayback on _PlayerPageState {
       final startMs = _pendingResume?.inMilliseconds ?? 0;
       _playbackQuality = await readPlaybackQuality();
       await _closePlaybackSession();
-      final media = await resolvePlaybackMedia(
-        widget.api,
-        _fileId,
-        startMs: startMs,
-        quality: _playbackQuality,
-      );
-      if (!mounted) {
+      final local = await OfflineStore.completedVideo(_fileId);
+      if (local != null) {
+        _localPlayback = true;
+        _contentUrl = Uri.file(local.path).toString();
+        _headers = const {};
+        _hls = false;
+        _timelineOrigin = Duration.zero;
+        _sessionId = null;
+        _remoteStopped = false;
+        _sourceHeight = null;
+        final poster = await OfflineStore.posterPath(_fileId);
+        if (poster != null) _posterUrl = poster;
+      } else {
+        _localPlayback = false;
+        final media = await resolvePlaybackMedia(
+          widget.api,
+          _fileId,
+          startMs: startMs,
+          quality: _playbackQuality,
+        );
+        if (!mounted) {
+          _sessionId = media.sessionId;
+          await _closePlaybackSession();
+          return;
+        }
+        _contentUrl = media.url;
+        _headers = media.headers;
+        _hls = media.hls;
+        _timelineOrigin = Duration(milliseconds: media.originMs);
         _sessionId = media.sessionId;
+        _remoteStopped = false;
+        _armHeartbeat();
+        _sourceHeight = media.sourceHeight;
+        if (media.hls) {
+          _pendingResume = null;
+          final duration = media.durationMs;
+          if (duration != null && duration > 0) {
+            _duration = Duration(milliseconds: duration);
+          }
+        }
+      }
+      if (!mounted) {
         await _closePlaybackSession();
         return;
-      }
-      _contentUrl = media.url;
-      _headers = media.headers;
-      _hls = media.hls;
-      _timelineOrigin = Duration(milliseconds: media.originMs);
-      _sessionId = media.sessionId;
-      _remoteStopped = false;
-      _armHeartbeat();
-      _sourceHeight = media.sourceHeight;
-      if (media.hls) {
-        _pendingResume = null;
-        final duration = media.durationMs;
-        if (duration != null && duration > 0) {
-          _duration = Duration(milliseconds: duration);
-        }
       }
       _update(() => _prepareError = null);
       // 底层先开播，准备页同时淡出。
@@ -117,6 +155,9 @@ extension _PlayerPlayback on _PlayerPageState {
       if (!mounted) return;
       _update(() => _preparing = false);
       await opening;
+      if (_localPlayback && mounted && _error == null) {
+        _showLocalPlaybackHint();
+      }
       await _loadFolderSubtitles();
     } catch (error) {
       if (!mounted) return;
@@ -133,18 +174,9 @@ extension _PlayerPlayback on _PlayerPageState {
 
   Future<void> _ensureResumeHint() async {
     if (_pendingResume != null) return;
-    try {
-      final progress = await widget.api.get(
-        ApiPath.playback.progress,
-        queryParameters: {'libraryFileId': _fileId},
-        parser: jsonParser(PlaybackProgress.fromJson),
-      );
-      final resume = progress.resumePositionMs;
-      if (resume != null && resume > 0) {
-        _pendingResume = Duration(milliseconds: resume);
-      }
-    } on ApiFailure {
-      // 无进度或未登录时忽略。
+    final resume = await resolveResumePositionMs(widget.api, _fileId);
+    if (resume != null && resume > 0) {
+      _pendingResume = Duration(milliseconds: resume);
     }
   }
 
@@ -208,16 +240,12 @@ extension _PlayerPlayback on _PlayerPageState {
     }
     if (!force && (positionMs - _lastReportedMs).abs() < 2_000) return;
     _lastReportedMs = positionMs;
-    try {
-      await widget.api.put(
-        ApiPath.playback.progress,
-        data: {
-          'libraryFileId': _fileId,
-          'positionMs': positionMs,
-          if (durationMs > 0) 'durationMs': durationMs,
-        },
-      );
-    } catch (_) {}
+    await reportWatchProgress(
+      widget.api,
+      fileId: _fileId,
+      positionMs: positionMs,
+      durationMs: durationMs > 0 ? durationMs : null,
+    );
   }
 
   /// 同页换源：保持侧栏/选集打开，重新走准备页。
@@ -238,6 +266,8 @@ extension _PlayerPlayback on _PlayerPageState {
     _contentUrl = null;
     _headers = const {};
     _hls = false;
+    _localPlayback = false;
+    _hideLocalPlaybackHint(animate: false);
     _timelineOrigin = Duration.zero;
     _error = null;
     _rectAtOpen = _controller.rect.value;
@@ -276,6 +306,7 @@ extension _PlayerPlayback on _PlayerPageState {
       _catalog = catalog;
       if (reloadCatalog) {
         _catalogLoaded = false;
+        _catalogOffline = false;
         _catalogMates = const [];
         _catalogSeasons = const [];
         _catalogError = null;
@@ -664,6 +695,10 @@ extension _PlayerPlayback on _PlayerPageState {
   }
 
   Future<void> _loadFolderSubtitles() async {
+    if (_localPlayback) {
+      await _loadLocalSubtitles();
+      return;
+    }
     final url = _apiUrl(ApiPath.libraryFiles.subtitles(_fileId));
     if (url == null) {
       _folderSubsReady = true;
@@ -722,10 +757,50 @@ extension _PlayerPlayback on _PlayerPageState {
     await _loadRemoteSubtitle(match, quiet: true);
   }
 
+  Future<void> _loadLocalSubtitles() async {
+    try {
+      final item = await OfflineStore.load(_fileId);
+      final names = item?.subtitles.map((sub) => sub.name).toList() ?? const <String>[];
+      if (!mounted) return;
+      _update(() {
+        _subtitles
+          ..clear()
+          ..addAll(rankSubtitles(_fileName, names));
+      });
+      _folderSubsReady = true;
+      await _maybeAutoSelectMatchedSubtitle();
+    } catch (_) {
+      _folderSubsReady = true;
+    }
+  }
+
   Future<void> _loadRemoteSubtitle(
     SubtitleCandidate candidate, {
     bool quiet = false,
   }) async {
+    if (_localPlayback) {
+      try {
+        final file = await OfflineStore.subtitlePath(_fileId, candidate.name);
+        if (file == null) {
+          if (!quiet) _toast(folioTranslate('player.subtitleLoadFailed'));
+          return;
+        }
+        final bytes = await file.readAsBytes();
+        if (bytes.isEmpty) {
+          if (!quiet) _toast(folioTranslate('player.noSubtitleContent'));
+          return;
+        }
+        final data = Uint8List.fromList(bytes);
+        if (looksBinary(data)) {
+          if (!quiet) _toast(folioTranslate('player.subtitleNotText'));
+          return;
+        }
+        await _useSubtitleData(candidate.name, decodeSubtitleBytes(data));
+      } catch (_) {
+        if (!quiet) _toast(folioTranslate('player.subtitleLoadFailed'));
+      }
+      return;
+    }
     final dio = Dio(
       BaseOptions(
         connectTimeout: const Duration(seconds: 8),

@@ -95,6 +95,7 @@ extension _PlayerCatalogSheet on _PlayerPageState {
     if (catalog == null) return;
     _catalogLoading = true;
     _catalogError = null;
+    _catalogOffline = false;
     _update(() {});
     try {
       if (catalog.isMovie) {
@@ -122,9 +123,19 @@ extension _PlayerCatalogSheet on _PlayerPageState {
         _catalogSeasons = details;
       }
       _catalogLoaded = true;
+      _catalogOffline = false;
       _catalogError = null;
     } catch (error) {
       if (!mounted) return;
+      final offline = await _offlineSeriesCatalog(catalog);
+      if (!mounted) return;
+      if (offline != null && offline.isNotEmpty) {
+        _catalogSeasons = offline;
+        _catalogLoaded = true;
+        _catalogOffline = true;
+        _catalogError = null;
+        return;
+      }
       _catalogError = error is ApiFailure
           ? folioLocalizeMessage(error.message, error.args)
           : '$error';
@@ -134,6 +145,99 @@ extension _PlayerCatalogSheet on _PlayerPageState {
         _update(() {});
       }
     }
+  }
+
+  Future<List<SeasonDetail>?> _offlineSeriesCatalog(PlaybackCatalogContext catalog) async {
+    if (!catalog.isSeries || catalog.workId <= 0) return null;
+    final items = await OfflineStore.loadAll();
+    final downloaded = <OfflineItem>[];
+    for (final item in items) {
+      if (item.kind != 'series' || item.workId != catalog.workId) continue;
+      if (item.seasonNumber == null || item.episodeNumber == null) continue;
+      if (await OfflineStore.completedVideo(item.fileId) == null) continue;
+      downloaded.add(item);
+    }
+    if (downloaded.isEmpty) return null;
+    downloaded.sort((a, b) {
+      final season = a.seasonNumber!.compareTo(b.seasonNumber!);
+      if (season != 0) return season;
+      return a.episodeNumber!.compareTo(b.episodeNumber!);
+    });
+    final bySeason = <int, List<OfflineItem>>{};
+    for (final item in downloaded) {
+      bySeason.putIfAbsent(item.seasonNumber!, () => []).add(item);
+    }
+    final workTitle = _offlineWorkTitle(downloaded.first);
+    return [
+      for (final seasonNumber in bySeason.keys.toList()..sort())
+        SeasonDetail(
+          workTitle: workTitle,
+          originalTitle: workTitle,
+          seasonNumber: seasonNumber,
+          name: null,
+          overview: null,
+          posterUrl: downloaded.first.posterUrl,
+          localEpisodeCount: bySeason[seasonNumber]!.length,
+          episodeCount: bySeason[seasonNumber]!.length,
+          airDate: null,
+          episodes: [
+            for (final item in bySeason[seasonNumber]!) _offlineEpisodeRow(item),
+          ],
+          seriesTmdbId: null,
+          credits: const [],
+          externalIds: const [],
+          videos: const [],
+          posters: const [],
+        ),
+    ];
+  }
+
+  EpisodeRow _offlineEpisodeRow(OfflineItem item) {
+    final number = item.episodeNumber ?? 0;
+    final runtime = item.durationMs == null ? null : (item.durationMs! / 60000).round();
+    return EpisodeRow(
+      id: item.fileId,
+      number: number,
+      absoluteNumber: null,
+      title: _offlineEpisodeTitle(item, number),
+      overview: null,
+      airDate: null,
+      runtimeMinutes: runtime == 0 ? null : runtime,
+      voteAverage: null,
+      voteCount: null,
+      stillUrl: item.posterUrl,
+      artworks: const [],
+      files: [
+        LibraryFileBrief(
+          id: item.fileId,
+          fileName: item.fileName,
+          locator: item.videoFile,
+          fileSize: item.sizeBytes,
+          durationMs: item.durationMs,
+          parsedSeason: item.seasonNumber,
+          parsedEpisode: item.episodeNumber,
+        ),
+      ],
+    );
+  }
+
+  String _offlineWorkTitle(OfflineItem item) {
+    final work = item.workTitle?.trim();
+    if (work != null && work.isNotEmpty) return work;
+    final subtitle = item.subtitle?.trim() ?? '';
+    if (subtitle.contains(' · ')) return subtitle.split(' · ').first;
+    return item.title;
+  }
+
+  String? _offlineEpisodeTitle(OfflineItem item, int number) {
+    final raw = item.title.trim();
+    if (raw.isEmpty) return null;
+    final prefix = '$number. ';
+    if (raw.startsWith(prefix)) {
+      final rest = raw.substring(prefix.length).trim();
+      return rest.isEmpty ? null : rest;
+    }
+    return raw;
   }
 
   Widget _buildCatalogPanel() {
@@ -165,8 +269,23 @@ extension _PlayerCatalogSheet on _PlayerPageState {
     if (catalog == null) {
       return Center(child: Text(folioTranslate('player.noCatalog')));
     }
-    if (catalog.isMovie) return _buildMovieCatalog();
-    return _catalogGridMode ? _buildSeriesCatalogGrid() : _buildSeriesCatalogList();
+    final body = catalog.isMovie
+        ? _buildMovieCatalog()
+        : (_catalogGridMode ? _buildSeriesCatalogGrid() : _buildSeriesCatalogList());
+    if (!_catalogOffline) return body;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+          child: Text(
+            folioTranslate(I18nKeys.playerOfflineEpisodesHint),
+            style: const TextStyle(color: FolioColors.inkMuted, fontSize: 12, height: 1.35),
+          ),
+        ),
+        Expanded(child: body),
+      ],
+    );
   }
 
   Widget _buildMovieCatalog() {
@@ -500,10 +619,12 @@ extension _PlayerCatalogSheet on _PlayerPageState {
         break;
       }
     }
+    final localPoster = await OfflineStore.posterPath(file.id);
+    if (!mounted) return false;
     await _switchPlayback(
       fileId: file.id,
       fileName: file.fileName,
-      posterUrl: episode.stillUrl ?? _posterUrl,
+      posterUrl: localPoster ?? episode.stillUrl ?? _posterUrl,
       prepareMeta: PlaybackPrepareMeta(
         title: episode.heading,
         subtitle: season == null

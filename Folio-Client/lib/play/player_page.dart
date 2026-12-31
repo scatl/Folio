@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'dart:ui';
 
 import 'package:battery_plus/battery_plus.dart';
@@ -18,7 +19,11 @@ import 'package:folio/api/api_path.dart';
 import 'package:folio/api/entity/models.dart';
 import 'package:folio/http/api_client.dart';
 import 'package:folio/i18n/folio_i18n.dart';
+import 'package:folio/i18n/keys.generated.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:folio/offline/offline_item.dart';
+import 'package:folio/offline/offline_progress.dart';
+import 'package:folio/offline/offline_store.dart';
 import 'package:folio/play/format.dart';
 import 'package:folio/play/play_library.dart';
 import 'package:folio/play/playback_resolve.dart';
@@ -86,6 +91,8 @@ class _PlayerPageState extends State<PlayerPage> with TickerProviderStateMixin {
   late final AnimationController _sidePanelAnim;
   /// 1 = 准备页可见，0 = 已淡出。
   late final AnimationController _prepareFade;
+  late final AnimationController _localHintAnim;
+  Timer? _localHintTimer;
   final List<StreamSubscription<dynamic>> _subscriptions = [];
 
   Duration _position = Duration.zero;
@@ -161,6 +168,7 @@ class _PlayerPageState extends State<PlayerPage> with TickerProviderStateMixin {
   bool _hls = false;
   Duration _timelineOrigin = Duration.zero;
   String? _sessionId;
+  bool _localPlayback = false;
   String _playbackQuality = 'default';
   int? _sourceHeight;
   bool _preparing = true;
@@ -176,6 +184,7 @@ class _PlayerPageState extends State<PlayerPage> with TickerProviderStateMixin {
   bool _catalogGridMode = true;
   bool _catalogLoading = false;
   bool _catalogLoaded = false;
+  bool _catalogOffline = false;
   String? _catalogError;
   List<WorkCard> _catalogMates = const [];
   List<SeasonDetail> _catalogSeasons = const [];
@@ -324,6 +333,12 @@ class _PlayerPageState extends State<PlayerPage> with TickerProviderStateMixin {
     )..addListener(() {
         if (mounted) setState(() {});
       });
+    _localHintAnim = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 320),
+    )..addListener(() {
+        if (mounted) setState(() {});
+      });
     _prepareAndOpen();
     if (_catalog?.showCatalog == true) _ensureCatalogLoaded();
     _loadBrightness();
@@ -373,8 +388,10 @@ class _PlayerPageState extends State<PlayerPage> with TickerProviderStateMixin {
     unawaited(_closePlaybackSession());
     _hideTimer?.cancel();
     _skipRepeat?.cancel();
+    _localHintTimer?.cancel();
     _sidePanelAnim.dispose();
     _prepareFade.dispose();
+    _localHintAnim.dispose();
     for (final subscription in _subscriptions) {
       subscription.cancel();
     }
@@ -493,10 +510,11 @@ class _PlayerPageState extends State<PlayerPage> with TickerProviderStateMixin {
                   value: _TopBarAction.subtitle,
                   child: item(Icons.subtitles_outlined, folioTranslate('videoInfo.subtitles')),
                 ),
-                PopupMenuItem(
-                  value: _TopBarAction.quality,
-                  child: item(Icons.hd_outlined, '${folioTranslate('player.quality')} ${_qualityLabel(_playbackQuality)}'),
-                ),
+                if (!_localPlayback)
+                  PopupMenuItem(
+                    value: _TopBarAction.quality,
+                    child: item(Icons.hd_outlined, '${folioTranslate('player.quality')} ${_qualityLabel(_playbackQuality)}'),
+                  ),
                 PopupMenuItem(
                   value: _TopBarAction.rate,
                   child: item(Icons.speed, folioTranslate('player.speedLine', {'rate': _rateLabel(_playbackRate)})),
@@ -857,6 +875,7 @@ class _PlayerPageState extends State<PlayerPage> with TickerProviderStateMixin {
                       (!_preparing || _prepareFade.value < 1 || showPanel))
                     stage,
                   ?prepareLayer,
+                  _buildLocalPlaybackHint(),
                 ],
               );
             }
@@ -886,6 +905,44 @@ class _PlayerPageState extends State<PlayerPage> with TickerProviderStateMixin {
               ],
             );
           },
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLocalPlaybackHint() {
+    if (_localHintAnim.value <= 0) return const SizedBox.shrink();
+    final top = MediaQuery.paddingOf(context).top + 12;
+    return Positioned(
+      top: top,
+      left: 0,
+      right: 0,
+      child: IgnorePointer(
+        child: SlideTransition(
+          position: Tween<Offset>(
+            begin: const Offset(0, -1.4),
+            end: Offset.zero,
+          ).animate(CurvedAnimation(
+            parent: _localHintAnim,
+            curve: Curves.easeOutCubic,
+            reverseCurve: Curves.easeInCubic,
+          )),
+          child: Center(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: const Color(0xCC12151C),
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: const Color(0x33FFFFFF)),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                child: Text(
+                  _t(I18nKeys.offlinePlayingLocal),
+                  style: const TextStyle(color: FolioColors.ink, fontSize: 13, fontWeight: FontWeight.w500),
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );

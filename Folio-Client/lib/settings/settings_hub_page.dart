@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:folio/i18n/folio_i18n.dart';
 import 'package:folio/i18n/keys.generated.dart';
+import 'package:folio/router/router_path.dart';
 import 'package:folio/session/session_view_model.dart';
 import 'package:folio/theme/folio_theme.dart';
 import 'package:folio/widget/folio_widgets.dart';
@@ -25,6 +26,8 @@ class SettingsHubPage extends ConsumerWidget {
         _SettingsEntry('worker', folioT(context, 'settings.worker'), folioT(context, 'settings.hubWorkerSub'), Icons.bolt_outlined),
         _SettingsEntry('advanced', folioT(context, 'settings.advanced'), folioT(context, 'settings.hubAdvancedSub'), Icons.tune),
         _SettingsEntry('backup', folioT(context, 'settings.backup'), folioT(context, 'settings.hubBackupSub'), Icons.archive_outlined),
+        _SettingsEntry('logs', folioT(context, 'nav.logs'), folioT(context, 'settings.hubLogsSub'), Icons.article_outlined, path: RouterPath.logs),
+        _SettingsEntry('resources', folioT(context, I18nKeys.navResources), folioT(context, 'settings.hubResourcesSub'), Icons.monitor_heart_outlined, path: RouterPath.resources),
       ],
     ];
     return FolioBackdrop(
@@ -72,7 +75,7 @@ class SettingsHubPage extends ConsumerWidget {
                       title: Text(entry.title),
                       subtitle: Text(entry.subtitle, style: const TextStyle(color: FolioColors.inkMuted, fontSize: 12)),
                       trailing: const Icon(Icons.chevron_right, color: FolioColors.inkFaint),
-                      onTap: () => context.push('/settings/${entry.id}'),
+                      onTap: () => context.push(entry.path ?? '/settings/${entry.id}'),
                     );
                   },
                 ),
@@ -86,10 +89,11 @@ class SettingsHubPage extends ConsumerWidget {
 }
 
 class _SettingsEntry {
-  const _SettingsEntry(this.id, this.title, this.subtitle, this.icon);
+  const _SettingsEntry(this.id, this.title, this.subtitle, this.icon, {this.path});
 
   final String id;
   final String title;
   final String subtitle;
   final IconData icon;
+  final String? path;
 }

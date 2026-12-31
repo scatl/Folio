@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:folio/api/api_path.dart';
 import 'package:folio/api/entity/models.dart';
 import 'package:folio/http/api_client.dart';
+import 'package:folio/offline/offline_progress.dart';
 import 'package:folio/play/playback_catalog_context.dart';
 import 'package:folio/play/playback_prepare_meta.dart';
 import 'package:folio/play/player_page.dart';
@@ -43,16 +43,7 @@ Future<void> playLibraryFiles(
         );
   var resume = resumePositionMs;
   if (resume == null && fetchResume) {
-    try {
-      final progress = await api.get(
-        ApiPath.playback.progress,
-        queryParameters: {'libraryFileId': chosen.id},
-        parser: jsonParser(PlaybackProgress.fromJson),
-      );
-      resume = progress.resumePositionMs;
-    } on ApiFailure {
-      resume = null;
-    }
+    resume = await resolveResumePositionMs(api, chosen.id);
   }
   if (!context.mounted) return;
   await Navigator.of(context).push(
@@ -81,11 +72,12 @@ String formatRuntimeMs(int ms) {
 
 Future<LibraryFileBrief?> chooseLibraryFile(
   BuildContext context,
-  List<LibraryFileBrief> files,
-) {
+  List<LibraryFileBrief> files, {
+  String? title,
+}) {
   return FolioSelectDialog.show<LibraryFileBrief>(
     context,
-    title: folioTranslate('player.pickFile'),
+    title: title ?? folioTranslate('player.pickFile'),
     options: [
       for (final file in files) FolioSelectOption(value: file, label: file.fileName),
     ],

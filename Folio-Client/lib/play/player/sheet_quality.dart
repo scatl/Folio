@@ -13,6 +13,7 @@ extension _PlayerQualitySheet on _PlayerPageState {
   }
 
   Future<void> _applyPlaybackQuality(String id) async {
+    if (_localPlayback) return;
     if (id == _playbackQuality) return;
     await writePlaybackQuality(id);
     if (!mounted) return;

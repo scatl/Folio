@@ -7,6 +7,7 @@ abstract final class RouterPath {
   static const logs = '/logs';
   static const resources = '/resources';
   static const tasks = '/tasks';
+  static const downloads = '/downloads';
   static const createLibrary = '/libraries/create';
 
   static String library(int id) => '/libraries/$id';

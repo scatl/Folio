@@ -245,7 +245,8 @@ extension _PlayerSidePanel on _PlayerPageState {
       ),
       (Icons.audiotrack, folioTranslate('player.audioTrack'), _showAudioTracks),
       (Icons.subtitles_outlined, folioTranslate('videoInfo.subtitles'), _showSubtitles),
-      (Icons.hd_outlined, '${folioTranslate('player.quality')}\n${_qualityLabel(_playbackQuality)}', _showPlaybackQuality),
+      if (!_localPlayback)
+        (Icons.hd_outlined, '${folioTranslate('player.quality')}\n${_qualityLabel(_playbackQuality)}', _showPlaybackQuality),
       (Icons.speed, '${folioTranslate('player.speed')}\n${_rateLabel(_playbackRate)}', _showPlaybackRate),
       (Icons.skip_next, '${folioTranslate('player.skipTitle')}\n${skipModeLabel(_skipMode)}', _showSkipSettings),
       (

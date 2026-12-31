@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui';
 
@@ -205,6 +206,12 @@ int? folioMemCachePx(BuildContext context, double logical) {
   return bucket;
 }
 
+bool _isLocalImagePath(String url) {
+  if (url.startsWith('file:')) return true;
+  if (url.startsWith('/') && !url.startsWith('//')) return true;
+  return false;
+}
+
 class PosterImage extends StatefulWidget {
   const PosterImage({
     super.key,
@@ -300,22 +307,30 @@ class _PosterImageState extends State<PosterImage> {
             final height = constraints.hasBoundedHeight ? constraints.maxHeight : null;
             final fallbackBox = PosterImage.placeholder();
             final url = resolveFolioImageUrl(context, widget.url, kind: widget.sizeKind)?.trim();
-            Widget image = url == null || url.isEmpty
-                ? fallbackBox
-                : CachedNetworkImage(
-                    imageUrl: url,
-                    width: width,
-                    height: height,
-                    memCacheWidth: width == null ? null : folioMemCachePx(context, width),
-                    fit: widget.fit,
-                    fadeInDuration: Duration.zero,
-                    fadeOutDuration: Duration.zero,
-                    placeholder: (_, _) => fallbackBox,
-                    errorWidget: (_, _, error) {
-                      _logFail(url, error);
-                      return fallbackBox;
-                    },
-                  );
+            Widget image;
+            if (url == null || url.isEmpty) {
+              image = fallbackBox;
+            } else if (_isLocalImagePath(url)) {
+              final file = url.startsWith('file:') ? File.fromUri(Uri.parse(url)) : File(url);
+              image = file.existsSync()
+                  ? Image.file(file, width: width, height: height, fit: widget.fit)
+                  : fallbackBox;
+            } else {
+              image = CachedNetworkImage(
+                imageUrl: url,
+                width: width,
+                height: height,
+                memCacheWidth: width == null ? null : folioMemCachePx(context, width),
+                fit: widget.fit,
+                fadeInDuration: Duration.zero,
+                fadeOutDuration: Duration.zero,
+                placeholder: (_, _) => fallbackBox,
+                errorWidget: (_, _, error) {
+                  _logFail(url, error);
+                  return fallbackBox;
+                },
+              );
+            }
             if (blur) {
               image = ImageFiltered(
                 imageFilter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
